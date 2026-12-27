@@ -17,6 +17,11 @@
 # then to the JVM on PATH.
 set -eu
 
+# A JVM that finds its hsperfdata file locked prints a warning on STDOUT, where
+# the harness output is compared byte for byte. Every JVM below inherits this,
+# including the ones the Python drivers start.
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-XX:-UsePerfData"
+
 if [ -n "${SOFAB_KOTLIN_JDK:-}" ]; then
     JAVA_HOME="$SOFAB_KOTLIN_JDK"
     export JAVA_HOME

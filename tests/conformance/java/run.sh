@@ -6,6 +6,11 @@
 # Requires: go, javac/java (JDK 17+), mvn, git, python3.
 set -eu
 
+# A JVM that finds its hsperfdata file locked prints a warning on STDOUT, where
+# the harness output is compared byte for byte. Every JVM below inherits this,
+# including the ones the Python drivers start.
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-XX:-UsePerfData"
+
 # Corelib checkout + ref pinning (docs/CI.md).
 . "$(dirname "$0")/../lib/corelib.sh"
 
