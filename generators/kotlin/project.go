@@ -69,7 +69,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.sofabuffers:corelib-kotlin-mp:" + (findProperty("sofab.version") ?: "0.1.0"))
+    implementation("org.sofabuffers:corelib-kotlin-mp:" + (findProperty("sofab.version") ?: "0.12.0"))
 }
 
 kotlin {

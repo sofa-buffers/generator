@@ -319,7 +319,7 @@ Where it comes from:
 |---|---|
 | `emit: project` | the `sdk:` lower bound of the generated `pubspec.yaml` |
 | `emit: sources` (the default) | the `sdk:` lower bound of the `pubspec.yaml` above the output directory — your package's |
-| neither (the output directory is in no package) | 3.4 |
+| neither (the output directory is in no package) | 3.8 |
 
 So the files arrive in the style your own `dart format` over that package
 produces, and `dart format --output=none --set-exit-if-changed` over a tree

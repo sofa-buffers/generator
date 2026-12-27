@@ -40,7 +40,8 @@
 bench_build_ir() {
     local proj="$1" corelib="$2"
 
-    # The emitted package.json depends on "@sofa-buffers/corelib": "*", which would
+    # The emitted package.json takes "@sofa-buffers/corelib" from the
+    # registry, which would
     # resolve from the registry. Repoint it at the checkout, exactly as
     # tests/conformance/typescript/run.sh does.
     if [ ! -f "$corelib/dist/index.js" ]; then

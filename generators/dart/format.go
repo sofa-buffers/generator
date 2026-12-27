@@ -22,7 +22,7 @@ import (
 //
 // It is only the FALLBACK, because the package is usually knowable: see
 // languageVersion below.
-const LanguageVersion = "3.4"
+const LanguageVersion = "3.8"
 
 // Swappable for the tests: they point these at a stub binary rather than at a
 // real Dart SDK, so the pass is testable on a box with no Dart toolchain.

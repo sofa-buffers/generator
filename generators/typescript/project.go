@@ -32,12 +32,12 @@ const packageJSON = `{
   "private": true,
   "type": "module",
   "dependencies": {
-    "@sofa-buffers/corelib": "*"
+    "@sofa-buffers/corelib": ">=0.12.0"
   },
   "devDependencies": {
-    "tsx": "^4",
-    "typescript": "^5",
-    "@types/node": "^20"
+    "tsx": ">=4.0.0",
+    "typescript": ">=5.0.0",
+    "@types/node": ">=20.0.0"
   }
 }
 `
@@ -47,6 +47,7 @@ const tsconfig = `{
     "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "types": ["node"],
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true

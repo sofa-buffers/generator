@@ -150,7 +150,7 @@ func runDartDriver(t *testing.T, schema, driver, pass string) {
 			t.Fatal(err)
 		}
 	}
-	pubspec := "name: rt\npublish_to: none\nenvironment:\n  sdk: ^3.4.0\n" +
+	pubspec := "name: rt\npublish_to: none\nenvironment:\n  sdk: \">=3.8.0\"\n" +
 		"dependencies:\n  sofa_buffers_corelib:\n    path: " + abs + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "pubspec.yaml"), []byte(pubspec), 0o644); err != nil {
 		t.Fatal(err)
