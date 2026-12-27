@@ -1,6 +1,6 @@
 FROM ubuntu:26.04
 
-ARG GO_VERSION=1.24.4
+ARG GO_VERSION=1.27.5
 # Keep in lockstep with the mlugg/setup-zig version pinned by the lang-zig job
 # in .github/workflows/ci.yml and the zig bench row in .github/workflows/bench.yml.
 ARG ZIG_VERSION=0.16.0

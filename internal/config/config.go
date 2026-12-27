@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	generator "github.com/sofa-buffers/generator"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // Config is the parsed, schema-validated configuration. It is held generically

@@ -469,7 +469,7 @@ element is an **integer**, or a **quoted decimal string** where the value needs
 more than the double-safe range — above 2^63-1 the quoted form is the only
 spelling a `u64` element has that every reader of the definition can carry, since
 JSON has no unsigned 64-bit number. (A YAML reader that hands the validator an
-unsigned integer of its own — as `gopkg.in/yaml.v3` does — may accept the unquoted
+unsigned integer of its own — as `go.yaml.in/yaml/v3` does — may accept the unquoted
 literal too, and the generator does; a reimplementation is not obliged to.)
 Everything §8 says applies per element, the two additions above included: no
 fractional or exponent spelling, and for a `u64` no sign, so `"-0"` is refused
