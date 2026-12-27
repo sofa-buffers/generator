@@ -1,0 +1,26 @@
+name: govulncheck
+
+# Known vulnerabilities are published independently of this repo's commits, so
+# the scan runs on a schedule. It fails when sofabgen calls vulnerable code, in a
+# dependency or in the standard library.
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays, 04:00 UTC
+  workflow_dispatch:
+  # So that a change to this file is exercised before it reaches main.
+  pull_request:
+    paths: [.github/workflows/govulncheck.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          check-latest: true # a fixed stdlib must not be reported from a cached patch release
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

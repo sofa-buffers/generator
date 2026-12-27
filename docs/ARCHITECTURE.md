@@ -8581,6 +8581,11 @@ A reimplementation is **conformant** when it reproduces these gates:
 
 ---
 
+**Vulnerability scan.** `.github/workflows/govulncheck.yml` runs `govulncheck`
+over the generator every Monday, and goes red when sofabgen calls code with a
+known vulnerability. It is scheduled rather than part of `ci.yml` because
+findings appear independently of commits.
+
 ## 13. Repository structure & dependency rule
 
 ```
