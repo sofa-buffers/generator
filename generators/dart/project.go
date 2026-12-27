@@ -30,7 +30,7 @@ description: SofaBuffers generated encode/decode harness.
 publish_to: none
 version: 0.0.0
 environment:
-  sdk: ^3.4.0
+  sdk: ">=3.8.0"
 dependencies:
   sofa_buffers_corelib:
     path: ${SOFAB_DART_CORELIB}

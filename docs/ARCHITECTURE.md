@@ -6518,6 +6518,18 @@ target renders the same metadata as HTML page content
 
 ---
 
+### Dependency declarations in generated manifests
+
+A manifest the generator emits names only what the generated code needs, and
+names it as a **minimum** (`>=`), never as a fixed pin or a range that shuts out
+newer majors: the versions in use are the consumer's choice, and keeping the
+output working on newer ones is the generator's job. A floor is measured, not
+assumed, and rises only when generated code starts to need more; for a corelib
+it is the oldest release the conformance suite passes against. Where the format
+has no open minimum (Cargo's caret, Maven and Gradle plugin versions) the
+declared number is read as the floor. A new release of a dependency is therefore
+no reason to edit a template.
+
 ## 12. Testing & conformance strategy
 
 A reimplementation is **conformant** when it reproduces these gates:
@@ -8489,8 +8501,8 @@ A reimplementation is **conformant** when it reproduces these gates:
     being written, so it is read out of them — and otherwise the one of the
     `pubspec.yaml` above the output directory, which under the DEFAULT
     `emit: sources` is the user's own package. A constant would be wrong exactly
-    there: `dart.LanguageVersion` is 3.4, which selects the short style, while a
-    package today is almost always ≥3.7, so sources dropped into it would be
+    there: `dart.LanguageVersion` is one fixed version (3.8, the floor of the generated
+    pubspec), while a package may declare another, so sources dropped into it would be
     rewritten by the user's own `dart format` — the rewrite this pass exists to
     spare them, silently, even under `--format=require`. The constant remains as
     the fallback for an output directory that is in no package at all, and

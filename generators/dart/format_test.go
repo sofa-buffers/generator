@@ -195,7 +195,7 @@ func TestLanguageVersionMatchesTheGeneratedPubspec(t *testing.T) {
 	if spec == "" {
 		t.Fatal("no pubspec.yaml in the generated project")
 	}
-	if want := "sdk: ^" + LanguageVersion + "."; !strings.Contains(spec, want) {
+	if want := `sdk: ">=` + LanguageVersion + "."; !strings.Contains(spec, want) {
 		t.Errorf("pubspec does not declare an SDK constraint starting at %s (want %q):\n%s", LanguageVersion, want, spec)
 	}
 }
