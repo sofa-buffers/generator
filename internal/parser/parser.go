@@ -161,8 +161,10 @@ func (r *resolver) resolve(v any, path string, seen map[string]bool) (any, error
 			return r.resolve(target, refStr, next)
 		}
 		out := make(map[string]any, len(t))
-		for k, val := range t {
-			res, err := r.resolve(val, path+"/"+k, seen)
+		// In key order: the first bad $ref ends the walk, so the order picks
+		// which one gets reported.
+		for _, k := range sortedNames(t) {
+			res, err := r.resolve(t[k], path+"/"+k, seen)
 			if err != nil {
 				return nil, err
 			}

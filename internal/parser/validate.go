@@ -67,7 +67,15 @@ func Validate(resolved any) Errors {
 		return v.errs
 	}
 	v.validateRoot(root)
-	sort.SliceStable(v.errs, func(i, j int) bool { return v.errs[i].Loc < v.errs[j].Loc })
+	// By message within one location too: the checks range over maps, so the
+	// order errors were collected in differs from run to run.
+	sort.Slice(v.errs, func(i, j int) bool {
+		a, b := v.errs[i], v.errs[j]
+		if a.Loc != b.Loc {
+			return a.Loc < b.Loc
+		}
+		return a.Msg < b.Msg
+	})
 	if len(v.errs) == 0 {
 		return nil
 	}
@@ -213,7 +221,9 @@ func (v *validator) validateIDScope(node any, loc string) {
 	}
 	v.checkDistinct(namesAt(m, loc), "one payload, struct or union")
 	ids := map[int64]string{}
-	for name, val := range m {
+	// In name order, so a duplicate is always reported on the same field.
+	for _, name := range sortedNames(m) {
+		val := m[name]
 		floc := loc + "/" + name
 		v.checkName(name, floc)
 		id := v.validateField(val, floc)
@@ -733,7 +743,9 @@ func (v *validator) validateBitfieldDef(node any, loc string) uint64 {
 	}
 	v.checkDistinct(namesAt(m, loc), "one bitfield")
 	positions := map[int64]string{}
-	for name, val := range m {
+	// In name order, so a duplicate is always reported on the same flag.
+	for _, name := range sortedNames(m) {
+		val := m[name]
 		floc := loc + "/" + name
 		v.checkName(name, floc)
 		flag, ok := val.(map[string]any)

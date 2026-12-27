@@ -389,8 +389,8 @@ func assertNoExternalRefs(node any) error {
 				return fmt.Errorf("cross-file $ref %q requires a file path (load from disk, not in-memory)", ref)
 			}
 		}
-		for _, v := range t {
-			if err := assertNoExternalRefs(v); err != nil {
+		for _, k := range sortedNames(t) {
+			if err := assertNoExternalRefs(t[k]); err != nil {
 				return err
 			}
 		}
