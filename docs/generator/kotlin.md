@@ -77,6 +77,11 @@ of `isOpen` is named `setIsOpen__` on the JVM instead
 (`@set:kotlin.jvm.JvmName`). Kotlin code is not affected; only a Java caller
 sees the name.
 
+So adding a field `open` to a message that already has `isOpen` changes what
+Java code calls: `setOpen` set `isOpen` before and sets `open` from then on. If
+both fields have the same type, that Java code still compiles. Change its calls
+to `setIsOpen__` when you add such a field.
+
 ## Unions
 
 A `union` holds exactly one of its options. It is a class of its own whose
