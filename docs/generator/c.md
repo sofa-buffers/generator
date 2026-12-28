@@ -26,8 +26,10 @@ functions. A message `reading` with the default prefix becomes the type
 
 Set it to something project-specific when the generated code is linked
 alongside other C in the same binary — two schemas generated with the same
-prefix and an overlapping message name collide at link time. The prefix must
-start with a letter.
+prefix and an overlapping message name collide at link time, and the shared
+headers of two schemas with the same prefix have the same include guard, so a
+source file that includes both sees only the first. The prefix must start with a
+letter.
 
 ## Generated names
 
@@ -72,7 +74,11 @@ message header is still all a caller needs. Add `sofab-defs.c` to the build
 beside the message sources: it holds the descriptors of the shared types. A
 schema whose messages use no `$defs` type gets neither file.
 
-The two file names are fixed, so generate each schema into its own directory.
+The two file names are fixed, so generate each schema into its own directory, or
+generate them together in one run with `--in <dir>`. The generator stops with an
+error, and writes nothing, when the directory holds a message header that uses
+`sofab-defs.h` but is not part of the current schema. The same error appears for
+the leftover files of a message you removed or renamed: delete them.
 
 A type name that the prefix makes equal to a typedef of the C library or the
 corelib gets a trailing underscore: with `symbol_prefix: sofab_`, a message

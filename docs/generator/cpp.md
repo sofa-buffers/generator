@@ -227,7 +227,11 @@ defined once, in the shared header `sofab-defs.hpp`, however many messages use
 them. A message header that uses one includes it, so including the message
 header is still all a caller needs. A schema whose messages use no `$defs` type
 gets no shared header. Its name is fixed, so generate each schema into its own
-directory.
+directory, or generate them together in one run with `--in <dir>`. The generator
+stops with an error, and writes nothing, when the directory holds a message
+header that uses `sofab-defs.hpp` but is not part of the current schema. The
+same error appears for the leftover header of a message you removed or renamed:
+delete it.
 
 **Field members.** A field's member is the field's schema name. C++ has no way
 to escape a reserved name, so a field whose name the generated class cannot

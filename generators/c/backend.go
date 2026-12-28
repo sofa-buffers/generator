@@ -31,6 +31,9 @@ type Backend struct{}
 
 func (*Backend) Lang() string { return "c" }
 
+// SharedFile names the header holding the $defs types (generator.SharedFile).
+func (*Backend) SharedFile() string { return defsHeaderFile }
+
 // Generate emits one .h + one .c per message (file_per_message). When
 // cfg["emit"] == "project" it additionally scaffolds a buildable root project
 // (build files + devcontainer wiring + encode/decode harness, §9.1), with the
