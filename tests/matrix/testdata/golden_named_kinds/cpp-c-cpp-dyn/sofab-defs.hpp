@@ -554,7 +554,7 @@ public:
 private:
     Which _which = Which::tiny;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         struct _None { _None() noexcept {} };
         explicit _Opts(std::nullptr_t) noexcept : _none() {}
         ~_Opts() noexcept {}
@@ -837,7 +837,7 @@ public:
 private:
     Which _which = Which::pick;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         struct _None { _None() noexcept {} };
         explicit _Opts(std::nullptr_t) noexcept : _none() {}
         ~_Opts() noexcept {}
@@ -1120,7 +1120,7 @@ public:
 private:
     Which _which = Which::flags;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         struct _None { _None() noexcept {} };
         explicit _Opts(std::nullptr_t) noexcept : _none() {}
         ~_Opts() noexcept {}
@@ -1403,7 +1403,7 @@ public:
 private:
     Which _which = Which::short_;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         struct _None { _None() noexcept {} };
         explicit _Opts(std::nullptr_t) noexcept : _none() {}
         ~_Opts() noexcept {}

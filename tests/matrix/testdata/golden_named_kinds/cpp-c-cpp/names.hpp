@@ -106,7 +106,7 @@ struct Names : sofab::Message {
      * image. Any reference to this object stays valid.
      */
     void reset() noexcept {
-        this->~Names();
+        this->Names::~Names();
         ::new (static_cast<void *>(this)) Names();
     }
 
