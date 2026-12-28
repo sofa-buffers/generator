@@ -1,4 +1,4 @@
-name: "Version consistency"
+name: Version consistency
 
 # The git tag is the single source of truth for the release version (see
 # packaging/npm/PUBLISHING.md and packaging/pypi/PUBLISHING.md, "Version ↔
@@ -48,7 +48,7 @@ concurrency:
 
 jobs:
   check-versions:
-    name: Check doc-pinned versions against the tag
+    name: Check versions
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

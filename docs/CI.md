@@ -10,6 +10,9 @@
 (03:17 UTC, default branch) so a corelib change that breaks generated code is
 seen within a day without waiting for a generator change:
 
+The table lists job ids; GitHub shows readable names, such as **Generator tests** for
+`hermetic` and **C#** for `lang-csharp`.
+
 | job | what it proves |
 |---|---|
 | `hermetic` | the generator builds and its unit + matrix tests pass, with no network |
@@ -18,7 +21,7 @@ seen within a day without waiting for a generator change:
 | `lang-docs` | the `docs` target renders |
 | `build-binaries` | release artifacts (main only) |
 
-`.github/workflows/versions.yml` covers the versions around those. A `lang-<x>`
+The "Oldest and newest versions" workflow (`.github/workflows/versions.yml`) covers the versions around those. A `lang-<x>`
 job runs its whole suite on one version of the toolchain; `versions.yml` builds
 and runs a handful of generated projects (`tests/conformance/versions/run.sh`) on
 the **oldest** versions a generated project promises to work with, and on the

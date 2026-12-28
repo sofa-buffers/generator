@@ -30,6 +30,7 @@ jobs:
   # spending CI on ten cross-builds and a GitHub release. workflow_dispatch (no
   # tag) skips.
   check-version:
+    name: Check version
     runs-on: ubuntu-latest
     steps:
       - name: Tag must be a well-formed semantic version
@@ -45,6 +46,7 @@ jobs:
           fi
 
   build:
+    name: Build binaries (${{ matrix.goos }} ${{ matrix.goarch }})
     needs: check-version
     runs-on: ubuntu-latest
     strategy:
@@ -101,6 +103,7 @@ jobs:
   # instead keeps the placeholder and falls back to "latest" (see that
   # file's header for why that is the safe default there, not a hard error).
   cmake-package:
+    name: CMake package
     needs: check-version
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
@@ -130,6 +133,7 @@ jobs:
           path: dist/*
 
   release:
+    name: GitHub release
     needs: [build, cmake-package]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
@@ -187,6 +191,7 @@ jobs:
   # by hand (see packaging/npm/PUBLISHING.md); this job publishes all subsequent
   # versions.
   npm-publish:
+    name: Publish to npm
     needs: release
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
@@ -258,6 +263,7 @@ jobs:
   # filed the form) turns into a normal publisher on the first upload, so there is
   # no manual bootstrap — see packaging/pypi/PUBLISHING.md.
   pypi-publish:
+    name: Publish to PyPI
     needs: release
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
@@ -296,6 +302,7 @@ jobs:
   # release needs a follow-up — the tag is already public and both registries treat
   # a version as immutable.
   verify-published:
+    name: Verify
     needs: [npm-publish, pypi-publish]
     if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/verify-published.yml

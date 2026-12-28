@@ -1,4 +1,4 @@
-name: verify-published
+name: Published packages
 
 # Post-publish verification: install the packages **from the registries** and use
 # them. The npm/pypi smoke workflows build their artifact locally from the release
@@ -32,6 +32,7 @@ jobs:
   # missing at this version, or an optionalDependencies pin that does not match),
   # and it can only fail on the host it belongs to.
   npm:
+    name: Install from npm (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -109,6 +110,7 @@ jobs:
   # `pip install` on every OS: PyPI must serve a wheel whose tag matches the host,
   # and pip must land the binary on PATH, executable.
   pypi:
+    name: Install from PyPI (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -162,6 +164,7 @@ jobs:
   # it. Check the full set through the registry APIs, plus the provenance that is
   # supposed to come with trusted publishing.
   registries:
+    name: All files published
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

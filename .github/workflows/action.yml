@@ -1,4 +1,4 @@
-name: Setup Action
+name: Setup action
 
 # Exercises .github/actions/setup-sofabgen on every runner OS: it must install
 # the CLI, put it on PATH, and report a usable version. Uses the local action
@@ -19,6 +19,7 @@ on:
 
 jobs:
   setup-action:
+    name: Install sofabgen (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:

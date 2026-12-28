@@ -18,6 +18,7 @@ jobs:
   # Language-independent core: builds, vets, and runs the hermetic test suite
   # (no external toolchain or corelib needed).
   hermetic:
+    name: Generator tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -52,6 +53,7 @@ jobs:
   # corelib-c-cpp) and every lang-<x> suite reads its own corelib's copy. Fails,
   # naming the corelib, when a copy on main has drifted. Needs the GitHub API.
   vector-copies:
+    name: Test vectors up to date
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +66,7 @@ jobs:
   # zipfile), so its RECORD, tags and script layout are only as correct as these
   # tests. A wheel is immutable once uploaded — catch it here, not on PyPI.
   packaging:
+    name: Packaging
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -87,6 +90,7 @@ jobs:
   # real corelib with gcc, round-trips through the harness, and checks byte-exact
   # output against the shared wire vectors. tests/conformance/c/run.sh clones the corelib.
   lang-c:
+    name: C
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -111,6 +115,7 @@ jobs:
   # the real corelib, round-trips JSON, and checks byte-exact output against the
   # shared wire vectors. tests/conformance/go/run.sh clones the corelib.
   lang-go:
+    name: Go
     runs-on: ubuntu-latest
     # The formatter gate (ARCHITECTURE §12 gate 10) is optional on a box without
     # gofmt -- the suite then says loudly that it skipped it. Here it is not
@@ -138,6 +143,7 @@ jobs:
   # Language milestone: Python (corelib-py). Generates a module, syntax-checks,
   # round-trips JSON, and checks byte-exact output against the shared vectors.
   lang-python:
+    name: Python
     runs-on: ubuntu-latest
     # The formatter gate (ARCHITECTURE §12 gate 10) is optional on a box without
     # ruff -- the suite then says loudly that it skipped it. Here it is not
@@ -200,6 +206,7 @@ jobs:
   # module, typechecks (strict), round-trips JSON, and checks byte-exact output
   # against the shared vectors. tests/conformance/typescript/run.sh clones + builds corelib.
   lang-typescript:
+    name: TypeScript
     runs-on: ubuntu-latest
     # The formatter gate (ARCHITECTURE §12 gate 10) is optional on a box without
     # prettier -- the suite then says loudly that it skipped it. Here it is not
@@ -239,6 +246,7 @@ jobs:
   # (default) and the corelib-c-cpp C++ wrapper (corelib: c-cpp). run.sh clones
   # both corelibs.
   lang-cpp:
+    name: C++
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -273,6 +281,7 @@ jobs:
   # feature-gated; the corpus spans the no-std feature-subset matrix) and the
   # always-on std corelib-rs (corelib: rs). run.sh clones both.
   lang-rust:
+    name: Rust
     runs-on: ubuntu-latest
     # The formatter gate (ARCHITECTURE §12 gate 10) is optional on a box without
     # rustfmt -- the suite then says loudly that it skipped it. Here it is not
@@ -311,6 +320,7 @@ jobs:
   # with dotnet, round-trips JSON, and checks byte-exact output against the shared
   # vectors. run.sh clones corelib-cs.
   lang-csharp:
+    name: "C#"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -339,6 +349,7 @@ jobs:
   # generates a Maven project, builds a fat jar, round-trips JSON, and checks
   # byte-exact output against the shared vectors. run.sh clones corelib-java.
   lang-java:
+    name: Java
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -367,6 +378,7 @@ jobs:
   # the shared vectors. Gradle comes from the corelib's own wrapper, so only a
   # JDK is provisioned here. run.sh clones corelib-kotlin-mp.
   lang-kotlin:
+    name: Kotlin
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -395,6 +407,7 @@ jobs:
   # checks byte-exact output against the shared vectors. run.sh clones
   # corelib-zig.
   lang-zig:
+    name: Zig
     runs-on: ubuntu-latest
     # The formatter gate (ARCHITECTURE §12 gate 10) is optional on a box without
     # `zig fmt` -- the suite then says loudly that it skipped it. Here it is not
@@ -426,6 +439,7 @@ jobs:
   # package, resolves + compiles the harness, round-trips JSON, and checks
   # byte-exact output against the shared vectors. run.sh clones corelib-dart.
   lang-dart:
+    name: Dart
     runs-on: ubuntu-latest
     # The formatter gate (ARCHITECTURE §12 gate 10) is optional on a box without
     # `dart format` -- the suite then says loudly that it skipped it. Here it is
@@ -457,6 +471,7 @@ jobs:
   # executes. Renders the example + realworld + corpus definitions to the
   # self-contained HTML reference pages and attaches them as an artifact.
   lang-docs:
+    name: Docs target
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -479,6 +494,7 @@ jobs:
   # (not a tag), so `sofabgen --version` on these binaries is traceable but never
   # collides with a real release version.
   build-binaries:
+    name: Build binaries
     if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     strategy:
