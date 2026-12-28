@@ -76,7 +76,7 @@ jobs:
           - { name: Kotlin, lang: kotlin, version: JDK 17, java: "17" }
           - { name: Kotlin, lang: kotlin, version: newest Kotlin, java: "21", newest: true }
           # setup-python has no 3.9 build for Ubuntu 26.04 and later.
-          - { name: Python, lang: python, version: "3.9", python: "3.9", os: ubuntu-24.04 }
+          - { name: Python, lang: python, version: "3.9", python: "3.9", os: ubuntu-24.04, min: "1" }
           - { name: Rust, lang: rust, version: "1.70, heapless 0.8", rust: "1.70", min: heapless08 }
           - { name: Rust, lang: rust, version: "1.88", rust: "1.88", min: "1" }
           - { name: TypeScript, lang: typescript, version: "Node 20, TypeScript 5.0", node: "20", min: "1" }

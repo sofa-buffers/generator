@@ -33,6 +33,25 @@ if [ -n "$second" ]; then
     CORELIB_C=$(cd "$CORELIB_C" && pwd)
 fi
 
+# The corelib whose declared minimums the generated project has to match. For the
+# registries a generated manifest names a corelib release in, the minimum leg then
+# runs against exactly that release.
+MAIN=$CORELIB
+if [ -n "$MIN" ]; then
+    case "$LANG_" in
+        python) floor=$(sed -n 's/^dependencies = \["sofa-buffers-corelib>=\([0-9.]*\)"\]$/\1/p' "$ROOT/generators/python/project.go") ;;
+        typescript) floor=$(sed -n 's/^ *"@sofa-buffers\/corelib": ">=\([0-9.]*\)"$/\1/p' "$ROOT/generators/typescript/project.go") ;;
+        *) floor=none ;;
+    esac
+    [ -n "$floor" ] || { echo "FAIL: the generated $LANG_ manifest declares no minimum corelib version"; exit 1; }
+    if [ "$floor" != none ]; then
+        CORELIB="$WORK/corelib-min"
+        git clone -q --depth 1 --branch "v$floor" "https://github.com/sofa-buffers/$repo.git" "$CORELIB" 2>/dev/null \
+            || { echo "FAIL: $repo has no release v$floor, the minimum the generated manifest declares"; exit 1; }
+        echo "==> $repo release $floor"
+    fi
+fi
+
 ( cd "$ROOT" && go build -o "$WORK/sofabgen" ./cmd/sofabgen )
 
 # What differs most between toolchains: every field kind, unions, nested rows,
@@ -58,7 +77,7 @@ each() {
     for def in $DEFS; do
         name=$(basename "$def" .yaml); out="$WORK/$label/$name"
         generate "$config" "$def" "$out"
-        [ "$name" != unions ] || python3 "$ROOT/tests/conformance/versions/check_floors.py" "$LANG_" "$out" "$CORELIB" || exit 1
+        [ "$name" != unions ] || python3 "$ROOT/tests/conformance/versions/check_floors.py" "$LANG_" "$out" "$MAIN" || exit 1
         extra=; cwd=
         build "$out" > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; echo "FAIL: [$label] $name does not build"; exit 1; }
         # shellcheck disable=SC2086
@@ -153,7 +172,7 @@ rust)
     fi
     if [ "$MIN" != heapless08 ]; then
         dep=$CORELIB; each rust-rs-static "corelib: rs, allow_dynamic: false"
-        dep=$CORELIB_C; lib_only=1; CORELIB=$CORELIB_C; each rust-no-std "corelib: rs-no-std"
+        dep=$CORELIB_C; lib_only=1; MAIN=$CORELIB_C; each rust-no-std "corelib: rs-no-std"
     fi ;;
 typescript)
     node --version
