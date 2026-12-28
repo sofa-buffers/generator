@@ -125,8 +125,17 @@ jobs:
       - name: Newest Kotlin release
         if: matrix.lang == 'kotlin' && matrix.newest
         run: |
-          newest=$(curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml \
-            | grep -oE '<version>[0-9]+\.[0-9]+\.[0-9]+</version>' | grep -oE '[0-9.]+' | sort -V | tail -n 1)
+          # Maven Central refuses requests from shared runners at times (HTTP 429);
+          # the Gradle plugin portal lists the same releases.
+          for url in \
+            https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml \
+            https://plugins.gradle.org/m2/org/jetbrains/kotlin/multiplatform/org.jetbrains.kotlin.multiplatform.gradle.plugin/maven-metadata.xml
+          do
+            newest=$(curl -fsSL --retry 3 "$url" \
+              | grep -oE '<version>[0-9]+\.[0-9]+\.[0-9]+</version>' | grep -oE '[0-9.]+' | sort -V | tail -n 1)
+            [ -z "$newest" ] || break
+          done
+          [ -n "$newest" ] || { echo "::error::Could not look up the newest Kotlin release"; exit 1; }
           echo "SOFAB_KOTLIN=$newest" | tee -a "$GITHUB_ENV"
       - uses: ./.github/actions/corelib-refs
       - run: tests/conformance/versions/run.sh ${{ matrix.lang }}
