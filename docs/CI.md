@@ -18,6 +18,15 @@ seen within a day without waiting for a generator change:
 | `lang-docs` | the `docs` target renders |
 | `build-binaries` | release artifacts (main only) |
 
+`.github/workflows/versions.yml` covers the versions around those. A `lang-<x>`
+job runs its whole suite on one version of the toolchain; `versions.yml` builds
+and runs a handful of generated projects (`tests/conformance/versions/run.sh`) on
+the **oldest** versions a generated project promises to work with, and on the
+**newest** where the `lang-<x>` job uses something else. The same script compares
+every minimum the generated manifest declares with the corelib's
+(`check_floors.py`), so the two cannot drift apart: raise one, and the job fails
+until the other follows.
+
 Each `lang-<x>` job is a thin wrapper around `tests/conformance/<x>/run.sh`. The
 script is the source of truth and runs the same way locally — that is deliberate:
 a red CI job must be reproducible with one command.

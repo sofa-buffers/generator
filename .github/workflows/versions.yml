@@ -1,0 +1,136 @@
+name: Versions
+
+# The lang-* jobs in ci.yml run the full suites on one version of each toolchain.
+# Here generated projects are built and run on the oldest versions they promise to
+# work with, and on the newest where ci.yml does not use it already. See docs/CI.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 3 * * *" # daily, like ci.yml: the corelibs and the newest versions move
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versions-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # C and C++: the oldest compilers the corelibs promise are what Ubuntu 22.04
+  # ships; Arch has the current releases.
+  compilers:
+    name: C, C++ (${{ matrix.cxx }}${{ matrix.newest && ', newest' || '' }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.newest && 'archlinux:latest' || 'ubuntu:22.04' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: gcc-11, cxx: g++-11 }
+          - { cc: clang-14, cxx: clang++-14 }
+          - { cc: gcc, cxx: g++, newest: true }
+          - { cc: clang, cxx: clang++, newest: true }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - name: Install the oldest compilers
+        if: ${{ !matrix.newest }}
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git make python3 g++-11 clang-14
+          # The CMake minimum. Too old for a package, and only needed for C.
+          mkdir /opt/cmake
+          curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.10.3/cmake-3.10.3-Linux-x86_64.tar.gz \
+            | tar -xz --strip-components=1 -C /opt/cmake
+          echo "CMAKE=/opt/cmake/bin/cmake" >> "$GITHUB_ENV"
+      - name: Install the newest compilers
+        if: matrix.newest
+        run: pacman -Syu --noconfirm --needed gcc clang cmake make git python
+      - uses: actions/checkout@v7
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+      - uses: ./.github/actions/corelib-refs
+      - run: tests/conformance/versions/run.sh c
+      - run: tests/conformance/versions/run.sh cpp
+
+  versions:
+    name: ${{ matrix.lang }} (${{ matrix.version }})
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lang: csharp, version: newest .NET }
+          - { lang: dart, version: "3.8", dart: "3.8" }
+          - { lang: go, version: "1.21", go: go1.21.13 }
+          - { lang: java, version: JDK 17, java: "17" }
+          - { lang: java, version: newest JDK, java: latest }
+          - { lang: kotlin, version: JDK 17, java: "17" }
+          - { lang: kotlin, version: newest Kotlin, java: "21", newest: true }
+          # setup-python has no 3.9 build for Ubuntu 26.04 and later.
+          - { lang: python, version: "3.9", python: "3.9", os: ubuntu-24.04 }
+          - { lang: rust, version: "1.70, heapless 0.8", rust: "1.70", min: heapless08 }
+          - { lang: rust, version: "1.88", rust: "1.88", min: "1" }
+          - { lang: typescript, version: "Node 20, TypeScript 5.0", node: "20", min: "1" }
+          # A range, because `latest` can resolve to an alpha.
+          - { lang: typescript, version: newest Node, node: ">=26" }
+          - { lang: zig, version: newest Zig, zig: latest }
+    env:
+      SOFAB_VERSIONS_MIN: ${{ matrix.min }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+      - uses: actions/setup-dotnet@v6
+        if: matrix.lang == 'csharp'
+        with:
+          dotnet-version: latest
+      - uses: dart-lang/setup-dart@v1
+        if: matrix.dart
+        with:
+          sdk: ${{ matrix.dart }}
+      - uses: actions/setup-java@v6
+        if: matrix.java
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/setup-python@v7
+        if: matrix.python
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        if: matrix.node
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+      - uses: mlugg/setup-zig@v2
+        if: matrix.zig
+        with:
+          version: ${{ matrix.zig }}
+      - name: Rust ${{ matrix.rust }}
+        if: matrix.rust
+        # stable as well: it resolves dependencies the old compiler can build.
+        run: |
+          rustup toolchain install stable ${{ matrix.rust }} --profile minimal
+          echo "RUSTUP_TOOLCHAIN=${{ matrix.rust }}" >> "$GITHUB_ENV"
+      - name: Newest Kotlin release
+        if: matrix.lang == 'kotlin' && matrix.newest
+        run: |
+          newest=$(curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml \
+            | grep -oE '<version>[0-9]+\.[0-9]+\.[0-9]+</version>' | grep -oE '[0-9.]+' | sort -V | tail -n 1)
+          echo "SOFAB_KOTLIN=$newest" | tee -a "$GITHUB_ENV"
+      - uses: ./.github/actions/corelib-refs
+      - run: tests/conformance/versions/run.sh ${{ matrix.lang }}
+        env:
+          SOFAB_GO_TOOLCHAIN: ${{ matrix.go }}
+          # The newest .NET runtime installed, not the one the project targets.
+          DOTNET_ROLL_FORWARD: LatestMajor
