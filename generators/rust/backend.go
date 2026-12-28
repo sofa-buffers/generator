@@ -41,7 +41,7 @@ func (*Backend) Generate(s *ir.Schema, cfg map[string]any) ([]generator.File, er
 	// no heap to spare, a server target would rather hold what a message carries
 	// than its declared worst case.
 	allowDynamic := cfgBoolDefault(cfg, "allow_dynamic", corelib != "rs-no-std")
-	heapless, err := cfgEnum(cfg, "heapless", heapless08, heapless08, heapless09)
+	heapless, err := cfgEnum(cfg, "heapless", heapless09, heapless08, heapless09)
 	if err != nil {
 		return nil, err
 	}

@@ -16,7 +16,7 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp 5af4ede | cpp ed6b70e | cs afb6211 | dart b2a79cd | go 3197d96 | java 68bbd5a | kotlin-mp e3e43ca | py 96f210b | rs bff4f04 | rs-no-std e3c8a11 | ts 4c0ce57 | zig 4071af3
+# corelib:   c-cpp 5af4ede | cpp ed6b70e | cs afb6211 | dart b2a79cd | go 3197d96 | java 68bbd5a | kotlin-mp e3e43ca | py 96f210b | rs 5013f30 | rs-no-std 302e910 | ts 4c0ce57 | zig 4071af3
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
@@ -35,9 +35,9 @@ kotlin             maxspeed   subtract  17532         32772
 python             maxspeed   subtract  1068498       1977192
 python-native      maxspeed   subtract  111074        431336
 rust-rs            maxspeed   toggle    9573          16650
-rust-rs-no-std     footprint  toggle    9820          29688
+rust-rs-no-std     footprint  toggle    9820          30138
 rust-rs-no-std-dyn footprint  toggle    10229         38139
-rust-rs-static     maxspeed   toggle    9630          15846
+rust-rs-static     maxspeed   toggle    9630          15653
 rust-rs-unbounded  maxspeed   toggle    6850          12708
 ts-bigint          maxspeed   subtract  591542        718787
 ts-long            maxspeed   subtract  583737        719170
@@ -72,5 +72,5 @@ cpp-c-cpp          footprint  ARMv6-m         8436    0      181
 cpp-c-cpp          footprint  ARMv7-m+fp.dp   8092    0      181
 cpp-c-cpp-dyn      footprint  ARMv6-m         12668   0      301
 cpp-c-cpp-dyn      footprint  ARMv7-m+fp.dp   12146   0      301
-rust-rs-no-std     footprint  thumbv6m        9971    0      0
+rust-rs-no-std     footprint  thumbv6m        9887    0      0
 rust-rs-no-std-dyn footprint  thumbv6m        12073   0      4

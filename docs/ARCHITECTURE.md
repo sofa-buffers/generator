@@ -536,7 +536,7 @@ override.
 | `symbol_prefix` | c | Prefix on generated C symbols. |
 | `allow_dynamic` | cpp (both corelibs) | Storage for **bounded** fields: `true` = `std::string`/`std::vector`, `false` = inline `FixedString`/`FixedBytes`/`InlineVector`. Defaults `true` on `corelib: cpp`, `false` on `c-cpp`. On `c-cpp` bounds stay mandatory in both modes; on `cpp` an unbounded field simply keeps its dynamic container, so the switch applies per field and never fails a build (§9.3). |
 | `allow_dynamic` | rust (both corelibs) | Storage for **bounded** fields: `true` = `String`/`Vec`, `false` = fixed-capacity `heapless::String<N>`/`heapless::Vec<T, N>`. Defaults `true` on `corelib: rs`, `false` on `rs-no-std` — the same corelib-keyed default the C++ switch carries. On `rs-no-std` bounds stay mandatory in both modes and become decode-path checks; on `rs` an unbounded field simply keeps its dynamic container, so the switch applies per field and never fails a build (§9.3). Selecting it on `rs` adds a `heapless` dependency to the generated crate. |
-| `heapless` | rust | The heapless major (`"0.8"` default, `"0.9"`) of the generated crate's fixed-capacity containers, wherever it holds any (static storage, every `rs-no-std` crate). Project mode only moves `Cargo.toml` -- the crate's `heapless` dependency and the corelib feature with the matching `SeqVec` impl (`heapless` / `heapless09`); the generated source is identical for both (§9.5.6 *Two heapless majors*). `"0.9"` needs rustc 1.88, which its project-mode `Cargo.toml` declares as `rust-version`. A non-string or unknown value is a generation error. |
+| `heapless` | rust | The heapless major (`"0.9"` default, `"0.8"`) of the generated crate's fixed-capacity containers, wherever it holds any (static storage, every `rs-no-std` crate). Project mode only moves `Cargo.toml` -- the crate's `heapless` dependency and the corelib feature with the matching `SeqVec` impl (`heapless` / `heapless09`); the generated source is identical for both (§9.5.6 *Two heapless majors*). `"0.9"` needs rustc 1.88, which its project-mode `Cargo.toml` declares as `rust-version`. A non-string or unknown value is a generation error. |
 | `format` | docs (`html`) | Documentation output format of the non-code `docs` target; `html` is currently the only one. |
 | `no_std` | rust | With `corelib: rs-no-std`, emit the `#![no_std]` crate profile (default `true`). |
 | `max_message_size` | c, cpp, rust, go, java, kotlin, csharp, zig, dart, python, typescript | Ceiling on a message's encoded size (default 4096). Fills in for a message the schema cannot bound (emitted as `MAX_SIZE_LIMIT`); when set explicitly it is also a budget a computed worst case may not exceed (§9.6). |
@@ -5663,11 +5663,14 @@ impl is generic over `LenT`, so a destination with a narrower length type is
 covered too. The cost of 0.9 is its compiler floor: heapless 0.9 needs rustc 1.88,
 while both corelibs keep `rust-version = "1.70"` for every build without
 `heapless09` (their MSRV CI legs build the other features only, and a 1.88 leg
-covers `heapless09`). The default stays 0.8 for that reason. The conformance
+covers `heapless09`). The default is 0.9 all the same, declared as `0.9.4`: that
+is the first release without the 2026 RustSec soundness advisories, no 0.8
+release carries the fixes, and a default must not be a version with a published
+advisory. 0.8 remains an explicit choice for older compilers. The conformance
 suite runs the four heapless-holding legs (`rs-static`, `no-std-dynamic`,
-`no-std-static`, `no-std-std`) a second time as `-hl09` legs, plus the bare
+`no-std-static`, `no-std-std`) a second time as `-hl08` legs, plus the bare
 `#![no_std]` lib builds (static and dynamic, and serde without std on the static
-one), and asserts each built against heapless 0.9 alone.
+one), and asserts each built against heapless 0.8 alone.
 **Measured** (`tests/bench/run.sh --rows rust-rs,rust-rs-static,rust-rs-unbounded,rust-rs-no-std,rust-rs-no-std-dyn`,
 main vs this change, same corelib checkouts): every default row is identical to
 the instruction and the byte. Selecting 0.9 (one-off, the row configs plus
@@ -5677,6 +5680,10 @@ unchanged (12073 B, 10229 / 38139 Ir -- its heapless use is the decode stack and
 the encode buffer, not field storage); `rust-rs-static` encode 9630 -> 9625,
 decode 16104 -> 16125 (+0.13 %). The difference is heapless's own code, not the
 generator's: the generated source is the same.
+**Measured again when 0.9 became the default** (same corelib checkouts for both
+sides): `rust-rs-no-std` `.text` 9971 -> 9887 B (-84), encode Ir 9820 -> 9815,
+decode Ir 29695 -> 30138 (+1.5 %); `rust-rs-static` encode 9630 -> 9625, decode
+15846 -> 15653 (-1.2 %); the footprint row keeps the flash win over the Ir.
 
 **What moved, and what did not.** `place_elem` (string/blob element),
 `reserve_elem` (struct/union element — the corelib grows, the generated code keeps
@@ -8469,7 +8476,7 @@ A reimplementation is **conformant** when it reproduces these gates:
     The rust check is therefore not proving the emitters' layout, the way the go
     and zig ones do — it pins that the pass reached every `.rs` file, across all
     legs (`rs`, `rs-static`, `no-std-dynamic`, `no-std-static`, `no-std-std`
-    and the `-hl09` heapless-0.9 twins of the heapless-holding ones) and every
+    and the `-hl08` heapless-0.8 twins of the heapless-holding ones) and every
     corpus and realworld crate, at the rustfmt the `lang-rust` job ships. A file
     the pass misses, or a rustfmt release whose output has moved, surfaces here
     instead of in a user's CI.

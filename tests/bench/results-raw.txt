@@ -25,9 +25,9 @@ kotlin             maxspeed   subtract  17545         32773
 python             maxspeed   subtract  1068017       1979542
 python-native      maxspeed   subtract  111074        431284
 rust-rs            maxspeed   toggle    9573          16650
-rust-rs-no-std     footprint  toggle    9820          29688
+rust-rs-no-std     footprint  toggle    9815          30138
 rust-rs-no-std-dyn footprint  toggle    10229         38139
-rust-rs-static     maxspeed   toggle    9630          15846
+rust-rs-static     maxspeed   toggle    9625          15653
 rust-rs-unbounded  maxspeed   toggle    6856          12708
 ts-bigint          maxspeed   subtract  591552        718787
 ts-long            maxspeed   subtract  583746        719168

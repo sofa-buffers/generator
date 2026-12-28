@@ -145,12 +145,12 @@ IN='{"someu8":200,"someu16":4242,"someu32":3000000,"someu64":1844674407370955161
 
 # run_variant LABEL CFGBODY CORELIB_PATH
 #   CFGBODY - the targets.rust config block contents (e.g. "" or "corelib: rs").
-#   A LABEL ending in -hl09 is the same leg with `heapless: "0.9"` (generator#727):
+#   A LABEL ending in -hl08 is the same leg with `heapless: "0.8"` (generator#727):
 #   every per-profile decision below keys on $kind, the label without the suffix,
 #   while $label keeps each leg's crates in directories of their own.
 run_variant() {
     label=$1; cfgbody=$2; corelib=$3
-    kind=${label%-hl09}
+    kind=${label%-hl08}
     printf 'generic: { emit: project }\ntargets: { rust: { %s } }\n' "$cfgbody" > "$WORK/cfg-$label.yaml"
 
     rust_build() {  # def-or-yaml out-dir
@@ -186,25 +186,25 @@ run_variant() {
     rust_build "$EXAMPLE" "$WORK/ex-$label"
     rust_build "$WORK/conf.yaml" "$WORK/conf-$label"
 
-    # A -hl09 leg has to have built against heapless 0.9, or it proved nothing the
-    # 0.8 leg did not: the crate's own dependency and, where the profile holds
-    # heapless wrapper arrays, the corelib feature with the 0.9 SeqVec impl.
-    case "$label" in *-hl09)
-        grep -q '^heapless = { version = "0.9"' "$WORK/ex-$label/Cargo.toml" || {
-            echo "FAIL: [$label] the generated crate does not depend on heapless 0.9"; exit 1; }
-        if grep '^sofab = ' "$WORK/ex-$label/Cargo.toml" | grep -q '"heapless"'; then
-            echo "FAIL: [$label] the generated crate enables the corelib's heapless 0.8 impl"; exit 1
+    # A -hl08 leg has to have built against heapless 0.8, or it proved nothing the
+    # default leg did not: the crate's own dependency and, where the profile holds
+    # heapless wrapper arrays, the corelib feature with the 0.8 SeqVec impl.
+    case "$label" in *-hl08)
+        grep -q '^heapless = { version = "0.8"' "$WORK/ex-$label/Cargo.toml" || {
+            echo "FAIL: [$label] the generated crate does not depend on heapless 0.8"; exit 1; }
+        if grep '^sofab = ' "$WORK/ex-$label/Cargo.toml" | grep -q '"heapless09"'; then
+            echo "FAIL: [$label] the generated crate enables the corelib's heapless 0.9 impl"; exit 1
         fi
         case "$kind" in no-std-dynamic) ;; *)
-            grep '^sofab = ' "$WORK/ex-$label/Cargo.toml" | grep -q '"heapless09"' || {
-                echo "FAIL: [$label] the generated crate does not enable the corelib's heapless09 feature"; exit 1; } ;;
+            grep '^sofab = ' "$WORK/ex-$label/Cargo.toml" | grep -q '"heapless"' || {
+                echo "FAIL: [$label] the generated crate does not enable the corelib's heapless feature"; exit 1; } ;;
         esac
-        ( cd "$WORK/ex-$label" && cargo tree -q -i heapless@0.9 >/dev/null ) || {
-            echo "FAIL: [$label] heapless 0.9 is not in the built dependency graph"; exit 1; }
-        if ( cd "$WORK/ex-$label" && cargo tree -q -i heapless@0.8 >/dev/null 2>&1 ); then
-            echo "FAIL: [$label] heapless 0.8 is still in the dependency graph"; exit 1
+        ( cd "$WORK/ex-$label" && cargo tree -q -i heapless@0.8 >/dev/null ) || {
+            echo "FAIL: [$label] heapless 0.8 is not in the built dependency graph"; exit 1; }
+        if ( cd "$WORK/ex-$label" && cargo tree -q -i heapless@0.9 >/dev/null 2>&1 ); then
+            echo "FAIL: [$label] heapless 0.9 is still in the dependency graph"; exit 1
         fi
-        echo "==> [$label] built against heapless 0.9 only" ;;
+        echo "==> [$label] built against heapless 0.8 only" ;;
     esac
 
     # clippy with every lint it warns on denied, on the example and conformance
@@ -1980,17 +1980,18 @@ run_variant no-std-static "corelib: rs-no-std" "$NOSTD"
 # apply to it; the bounded-schema skips (label prefix no-std-) do.
 run_variant no-std-std "corelib: rs-no-std, no_std: false" "$NOSTD"
 
-# The same four heapless-holding legs over heapless 0.9 (generator#727). The
+# The same four heapless-holding legs over heapless 0.8 (generator#727), the
+# opt-in for compilers older than heapless 0.9 supports. The
 # option changes the generated Cargo.toml only -- the crate's heapless
 # dependency and the corelib feature carrying the matching SeqVec impl -- but a
 # heapless::Vec of 0.9 is a different type with a different API underneath, so
 # every leg that stores one runs the whole matrix again rather than a build.
 # `rs` is not here: with dynamic storage it holds no heapless at all.
-HL09='heapless: "0.9"'
-run_variant rs-static-hl09 "corelib: rs, allow_dynamic: false, $HL09" "$STD"
-run_variant no-std-dynamic-hl09 "corelib: rs-no-std, allow_dynamic: true, $HL09" "$NOSTD"
-run_variant no-std-static-hl09 "corelib: rs-no-std, $HL09" "$NOSTD"
-run_variant no-std-std-hl09 "corelib: rs-no-std, no_std: false, $HL09" "$NOSTD"
+HL08='heapless: "0.8"'
+run_variant rs-static-hl08 "corelib: rs, allow_dynamic: false, $HL08" "$STD"
+run_variant no-std-dynamic-hl08 "corelib: rs-no-std, allow_dynamic: true, $HL08" "$NOSTD"
+run_variant no-std-static-hl08 "corelib: rs-no-std, $HL08" "$NOSTD"
+run_variant no-std-std-hl08 "corelib: rs-no-std, no_std: false, $HL08" "$NOSTD"
 
 # The point of the no_std profile is a crate that builds as #![no_std] and
 # heap-free. A bin cannot be no_std on a hosted target, so prove it on the lib
@@ -2015,8 +2016,8 @@ sed -i "s#\${SOFAB_RS_CORELIB}#$NOSTD#" "$WORK/no-std-static/Cargo.toml"
 crate_bin_name "$WORK/no-std-static"
 
 # The heapless 0.9 firmware shapes have to be heap-free in the same way.
-if grep -q 'extern crate alloc' "$WORK/ex-no-std-static-hl09/src/lib.rs"; then echo "FAIL: no-std-static-hl09 crate must not pull alloc"; exit 1; fi
-grep -q 'extern crate alloc' "$WORK/ex-no-std-dynamic-hl09/src/lib.rs" || { echo "FAIL: no-std-dynamic-hl09 crate should pull extern crate alloc"; exit 1; }
+if grep -q 'extern crate alloc' "$WORK/ex-no-std-static-hl08/src/lib.rs"; then echo "FAIL: no-std-static-hl08 crate must not pull alloc"; exit 1; fi
+grep -q 'extern crate alloc' "$WORK/ex-no-std-dynamic-hl08/src/lib.rs" || { echo "FAIL: no-std-dynamic-hl08 crate should pull extern crate alloc"; exit 1; }
 
 # Building the no-std-static crate is not the same as running it. The heapless profile
 # has its own `acc` -- the buffer that reassembles a string/blob split across
@@ -2038,7 +2039,7 @@ NOSTD_TARGET=thumbv6m-none-eabi
 rustup target list --installed 2>/dev/null | grep -qx "$NOSTD_TARGET" || {
     echo "FAIL: rust target $NOSTD_TARGET is not installed (rustup target add $NOSTD_TARGET); the no_std lib builds need it"; exit 1; }
 echo "==> no_std libs build as real no_std ($NOSTD_TARGET) and on the host, with and without serde"
-for LIBDIR in ex-no-std-dynamic ex-no-std-static ex-no-std-dynamic-hl09 ex-no-std-static-hl09 no-std-static; do
+for LIBDIR in ex-no-std-dynamic ex-no-std-static ex-no-std-dynamic-hl08 ex-no-std-static-hl08 no-std-static; do
     for FEATS in "" "--features serde"; do
         # shellcheck disable=SC2086 # FEATS is deliberately word-split
         ( cd "$WORK/$LIBDIR" && cargo build -q --lib --no-default-features $FEATS ) \
@@ -2071,10 +2072,10 @@ guard_case() {  # missing-feature  "remaining features, comma-separated and quot
     missing=$1; remain=$2
     cp "$WORK/no-std-static/Cargo.toml.bak" "$WORK/no-std-static/Cargo.toml"
     # Only the five wire features are rewritten; the container feature that
-    # follows them (`heapless`, the sofab::seq SeqVec impl) stays as generated.
-    sed -i "s/features = \[\"array\", \"fixlen\", \"fp64\", \"sequence\", \"value64\", \"heapless\"\]/features = [$remain, \"heapless\"]/" \
+    # follows them (`heapless09`, the sofab::seq SeqVec impl) stays as generated.
+    sed -i "s/features = \[\"array\", \"fixlen\", \"fp64\", \"sequence\", \"value64\", \"heapless09\"\]/features = [$remain, \"heapless09\"]/" \
         "$WORK/no-std-static/Cargo.toml"
-    grep -q "features = \[$remain, \"heapless\"\]" "$WORK/no-std-static/Cargo.toml" || {
+    grep -q "features = \[$remain, \"heapless09\"\]" "$WORK/no-std-static/Cargo.toml" || {
         echo "FAIL: [$missing] could not rewrite the feature list -- the generated form changed"
         mv "$WORK/no-std-static/Cargo.toml.bak" "$WORK/no-std-static/Cargo.toml"; exit 1
     }
@@ -2170,8 +2171,8 @@ printf 'version: 1\nmessages:\n  tiny: { payload: { a: { id: 0, type: i32 }, b: 
 printf 'generic: { emit: project }\ntargets: { rust: { corelib: rs-no-std } }\n' > "$WORK/cfg-tiny.yaml"
 ( cd "$ROOT" && go run ./cmd/sofabgen --format=off --config "$WORK/cfg-tiny.yaml" --lang rust --in "$WORK/tiny.yaml" --out "$WORK/tiny" )
 FEATS=$(sed -n 's/^sofab = .*features = \[\(.*\)\].*/\1/p' "$WORK/tiny/Cargo.toml")
-[ "$FEATS" = '"array", "fixlen", "fp64", "sequence", "value64", "heapless"' ] || {
-    echo "FAIL: the varint-only crate's feature list is no longer the full set + heapless: [$FEATS]"
+[ "$FEATS" = '"array", "fixlen", "fp64", "sequence", "value64", "heapless09"' ] || {
+    echo "FAIL: the varint-only crate's feature list is no longer the full set + heapless09: [$FEATS]"
     echo "      If the generator now narrows it, run that subset like the C suite does (generator#659)."
     exit 1
 }

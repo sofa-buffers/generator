@@ -207,8 +207,8 @@
             "0.8",
             "0.9"
           ],
-          "default": "0.8",
-          "description": "Which major of the heapless crate the generated crate depends on, wherever it holds heapless containers (static storage, and every no_std crate). A heapless::Vec of 0.8 and one of 0.9 are different types, so pick the major the rest of your project uses. 0.8 (default) keeps the corelib's MSRV of rustc 1.70; 0.9 needs rustc 1.88. Project mode emits the matching heapless dependency and corelib feature (heapless / heapless09); the generated source is identical for both. Write the value quoted: an unquoted 0.9 is a YAML number."
+          "default": "0.9",
+          "description": "Which major of the heapless crate the generated crate depends on, wherever it holds heapless containers (static storage, and every no_std crate). A heapless::Vec of 0.8 and one of 0.9 are different types, so pick the major the rest of your project uses. 0.9 (default) declares heapless 0.9.4 as the minimum and needs rustc 1.88; 0.8 keeps the corelib's MSRV of rustc 1.70, but no 0.8 release fixes the RustSec soundness advisories published against it. 0.9 needs corelib 0.13.0 or later. Project mode emits the matching heapless dependency and corelib feature (heapless / heapless09); the generated source is identical for both. Write the value quoted: an unquoted 0.9 is a YAML number."
         },
         "max_dyn_array_count": {
           "$ref": "#/$defs/max_dyn_array_count"
