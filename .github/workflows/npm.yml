@@ -1,4 +1,4 @@
-name: npm
+name: npm package
 
 # Smoke-tests the npm distribution on every runner OS: build the host's
 # per-platform package from the LATEST published release (downloads the binary
@@ -23,6 +23,7 @@ on:
 
 jobs:
   smoke:
+    name: Install (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:

@@ -1,4 +1,4 @@
-name: Versions
+name: Oldest and newest versions
 
 # The lang-* jobs in ci.yml run the full suites on one version of each toolchain.
 # Here generated projects are built and run on the oldest versions they promise to
@@ -22,7 +22,7 @@ jobs:
   # C and C++: the oldest compilers the corelibs promise are what Ubuntu 22.04
   # ships; Arch has the current releases.
   compilers:
-    name: C, C++ (${{ matrix.cxx }}${{ matrix.newest && ', newest' || '' }})
+    name: C and C++ (${{ matrix.newest && 'newest ' || '' }}${{ matrix.newest && matrix.cc || matrix.cxx }})
     runs-on: ubuntu-latest
     container: ${{ matrix.newest && 'archlinux:latest' || 'ubuntu:22.04' }}
     timeout-minutes: 30
@@ -61,28 +61,28 @@ jobs:
       - run: tests/conformance/versions/run.sh cpp
 
   versions:
-    name: ${{ matrix.lang }} (${{ matrix.version }})
+    name: "${{ matrix.name }} (${{ matrix.version }})"
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { lang: csharp, version: newest .NET }
-          - { lang: dart, version: "3.8", dart: "3.8" }
-          - { lang: go, version: "1.21", go: go1.21.13 }
-          - { lang: java, version: JDK 17, java: "17" }
-          - { lang: java, version: newest JDK, java: latest }
-          - { lang: kotlin, version: JDK 17, java: "17" }
-          - { lang: kotlin, version: newest Kotlin, java: "21", newest: true }
+          - { name: "C#", lang: csharp, version: newest .NET }
+          - { name: Dart, lang: dart, version: "3.8", dart: "3.8" }
+          - { name: Go, lang: go, version: "1.21", go: go1.21.13 }
+          - { name: Java, lang: java, version: JDK 17, java: "17" }
+          - { name: Java, lang: java, version: newest JDK, java: latest }
+          - { name: Kotlin, lang: kotlin, version: JDK 17, java: "17" }
+          - { name: Kotlin, lang: kotlin, version: newest Kotlin, java: "21", newest: true }
           # setup-python has no 3.9 build for Ubuntu 26.04 and later.
-          - { lang: python, version: "3.9", python: "3.9", os: ubuntu-24.04 }
-          - { lang: rust, version: "1.70, heapless 0.8", rust: "1.70", min: heapless08 }
-          - { lang: rust, version: "1.88", rust: "1.88", min: "1" }
-          - { lang: typescript, version: "Node 20, TypeScript 5.0", node: "20", min: "1" }
+          - { name: Python, lang: python, version: "3.9", python: "3.9", os: ubuntu-24.04 }
+          - { name: Rust, lang: rust, version: "1.70, heapless 0.8", rust: "1.70", min: heapless08 }
+          - { name: Rust, lang: rust, version: "1.88", rust: "1.88", min: "1" }
+          - { name: TypeScript, lang: typescript, version: "Node 20, TypeScript 5.0", node: "20", min: "1" }
           # A range, because `latest` can resolve to an alpha.
-          - { lang: typescript, version: newest Node, node: ">=26" }
-          - { lang: zig, version: newest Zig, zig: latest }
+          - { name: TypeScript, lang: typescript, version: newest Node, node: ">=26" }
+          - { name: Zig, lang: zig, version: newest Zig, zig: latest }
     env:
       SOFAB_VERSIONS_MIN: ${{ matrix.min }}
     steps:

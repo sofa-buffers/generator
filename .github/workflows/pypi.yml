@@ -1,4 +1,4 @@
-name: pypi
+name: PyPI package
 
 # Smoke-tests the PyPI distribution on every runner OS: build the host's wheel
 # from the LATEST published release (downloads the binary and verifies its
@@ -24,6 +24,7 @@ on:
 
 jobs:
   smoke:
+    name: Install (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:

@@ -1,4 +1,4 @@
-name: Bench
+name: Benchmarks
 
 # Re-measures the bench rows and reports how they compare to the committed
 # tests/bench/results.txt (ARCHITECTURE §15).
@@ -32,6 +32,7 @@ concurrency:
 jobs:
   bench:
     # NOT ubuntu-latest, unlike ci.yml: when the image rolls, gcc/glibc change and
+    name: Measure ${{ matrix.row }}
     # every number in results.txt moves at once, with no signal that it was the
     # image rather than the generator.
     runs-on: ubuntu-26.04
@@ -117,6 +118,7 @@ jobs:
           path: bench-${{ matrix.row }}.txt
 
   report:
+    name: Report
     needs: bench
     if: always()
     runs-on: ubuntu-26.04
