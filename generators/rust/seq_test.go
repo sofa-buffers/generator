@@ -110,9 +110,9 @@ func TestRustSeqCorelibFeatures(t *testing.T) {
 		want, not string
 	}{
 		{map[string]any{"corelib": "rs"}, `package = "sofa-buffers-corelib", path = "${SOFAB_RS_CORELIB}" }`, "heapless"},
-		{map[string]any{"corelib": "rs", "allow_dynamic": false}, `package = "sofa-buffers-corelib", path = "${SOFAB_RS_CORELIB}", features = ["heapless"] }`, `"alloc"`},
-		{map[string]any{"corelib": "rs-no-std"}, `"value64", "heapless"]`, `"alloc"`},
-		{map[string]any{"corelib": "rs-no-std", "allow_dynamic": true}, `"value64", "alloc"]`, `"heapless"]`},
+		{map[string]any{"corelib": "rs", "allow_dynamic": false}, `package = "sofa-buffers-corelib", path = "${SOFAB_RS_CORELIB}", features = ["heapless09"] }`, `"alloc"`},
+		{map[string]any{"corelib": "rs-no-std"}, `"value64", "heapless09"]`, `"alloc"`},
+		{map[string]any{"corelib": "rs-no-std", "allow_dynamic": true}, `"value64", "alloc"]`, `heapless`},
 	} {
 		tc.cfg["emit"] = "project"
 		files, ok := generateFile(t, "../../tests/matrix/corpus/defs/seq_elements.yaml", tc.cfg)

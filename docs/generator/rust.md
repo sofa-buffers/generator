@@ -10,7 +10,7 @@ choice decides the whole profile — throughput or footprint.
 | `corelib` | `rs` \| `rs-no-std` | `rs` | Which Rust corelib the generated crate targets. |
 | `no_std` | boolean | `true` for `rs-no-std` | Emit a genuinely `#![no_std]`, heap-free crate. `corelib: rs-no-std` only. |
 | `allow_dynamic` | boolean | depends on `corelib` | Storage for schema-bounded fields: `String`/`Vec` or fixed-capacity `heapless` ones. |
-| `heapless` | `"0.8"` \| `"0.9"` | `"0.8"` | Which major of the `heapless` crate the generated crate's fixed-capacity fields come from. `"0.9"` needs rustc 1.88. |
+| `heapless` | `"0.8"` \| `"0.9"` | `"0.9"` | Which major of the `heapless` crate the generated crate's fixed-capacity fields come from. The default needs rustc 1.88. |
 
 The generic options apply here too — including `format`, which decides whether
 `sofabgen` runs `rustfmt` over what it emitted (see [Formatting](#formatting));
@@ -109,12 +109,19 @@ of the crate rather than two.
 
 | value | rustc | generated `Cargo.toml` |
 |---|---|---|
-| `"0.8"` (default) | 1.70 or newer | `heapless = "0.8"`, corelib feature `heapless` |
-| `"0.9"` | **1.88 or newer** (heapless 0.9's own minimum) | `heapless = "0.9"`, corelib feature `heapless09`, `rust-version = "1.88"` |
+| `"0.9"` (default) | **1.88 or newer** (heapless 0.9's own minimum) | `heapless = "0.9.4"`, corelib feature `heapless09`, `rust-version = "1.88"` |
+| `"0.8"` | 1.70 or newer | `heapless = "0.8"`, corelib feature `heapless` |
+
+> **Choosing `"0.8"`:** RustSec lists soundness advisories against heapless 0.8,
+> and no 0.8 release fixes them; they are fixed in 0.9.4. The generated code uses
+> only `heapless::Vec` and `heapless::String`, but the version you pin is also
+> the one the rest of your project gets for every other heapless type. Use 0.8
+> only when your compiler is older than 1.88 or your project cannot move yet.
 
 With `"0.9"`, the generated `Cargo.toml` declares `rust-version = "1.88"`, so
 cargo refuses an older toolchain up front instead of failing inside heapless.
-With `"0.8"` it declares no `rust-version`.
+With `"0.8"` it declares no `rust-version`. `"0.9"` needs corelib 0.13.0 or
+later.
 
 Write the value quoted: an unquoted `0.9` is a YAML number, which the config
 schema rejects, and generation fails rather than falling back to the default.
@@ -123,7 +130,7 @@ schema rejects, and generation fails rather than falling back to the default.
 targets:
   rust:
     corelib: rs-no-std
-    heapless: "0.9"
+    heapless: "0.8"
 ```
 
 The generated source is the same for both — it names `heapless::Vec` /

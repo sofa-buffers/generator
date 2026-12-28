@@ -2727,18 +2727,18 @@ func TestRustHeaplessMajor(t *testing.T) {
 	}{
 		{"rs-static", func() map[string]any { return map[string]any{"allow_dynamic": false} },
 			`features = ["heapless"]`, `features = ["heapless09"]`,
-			`heapless = { version = "0.8", features = ["serde"] }`, `heapless = { version = "0.9", features = ["serde"] }`},
+			`heapless = { version = "0.8", features = ["serde"] }`, `heapless = { version = "0.9.4", features = ["serde"] }`},
 		{"no-std-static", func() map[string]any { return map[string]any{"corelib": "rs-no-std"} },
 			`"value64", "heapless"]`, `"value64", "heapless09"]`,
-			`heapless = { version = "0.8", default-features = false }`, `heapless = { version = "0.9", default-features = false }`},
+			`heapless = { version = "0.8", default-features = false }`, `heapless = { version = "0.9.4", default-features = false }`},
 		// allow_dynamic: alloc::Vec destinations, so no corelib heapless feature;
 		// the crate still depends on heapless for its decode stack and encode buffer.
 		{"no-std-dynamic", func() map[string]any { return map[string]any{"corelib": "rs-no-std", "allow_dynamic": true} },
 			`"value64", "alloc"]`, `"value64", "alloc"]`,
-			`heapless = { version = "0.8", default-features = false }`, `heapless = { version = "0.9", default-features = false }`},
+			`heapless = { version = "0.8", default-features = false }`, `heapless = { version = "0.9.4", default-features = false }`},
 		{"no-std-std", func() map[string]any { return map[string]any{"corelib": "rs-no-std", "no_std": false} },
 			`"value64", "heapless"]`, `"value64", "heapless09"]`,
-			`heapless = { version = "0.8", features = ["serde"] }`, `heapless = { version = "0.9", features = ["serde"] }`},
+			`heapless = { version = "0.8", features = ["serde"] }`, `heapless = { version = "0.9.4", features = ["serde"] }`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			def := gen(tc.cfg())
@@ -2748,8 +2748,8 @@ func TestRustHeaplessMajor(t *testing.T) {
 			c09 := tc.cfg()
 			c09["heapless"] = "0.9"
 			v09 := gen(c09)
-			if def["Cargo.toml"] != v08["Cargo.toml"] {
-				t.Error(`heapless: "0.8" must be the default`)
+			if def["Cargo.toml"] != v09["Cargo.toml"] {
+				t.Error(`heapless: "0.9" must be the default`)
 			}
 			for _, w := range []string{tc.feat08, tc.dep08} {
 				if !strings.Contains(v08["Cargo.toml"], w) {
