@@ -769,7 +769,7 @@ func (g *gen) emitReset(f *hfile, name string, fields []*ir.Field, isMessage boo
 		f.line("     * image. Any reference to this object stays valid.")
 		f.line("     */")
 		f.line("    void reset() noexcept {")
-		f.line("        this->~%s();", name)
+		f.line("        this->%s::~%s();", name, name) // qualified: Clang warns about a possible subclass otherwise
 		f.line("        ::new (static_cast<void *>(this)) %s();", name)
 		f.line("    }")
 		f.blank()

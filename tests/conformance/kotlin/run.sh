@@ -940,7 +940,7 @@ pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
 dependencyResolutionManagement { repositories { mavenLocal(); mavenCentral() } }
 YAML
 cat > "$WORK/mp/build.gradle.kts" <<KTS
-plugins { kotlin("multiplatform") version "2.4.10" }
+plugins { kotlin("multiplatform") version "2.2.21" }
 repositories { mavenLocal(); mavenCentral() }
 kotlin {
     jvm()
@@ -978,10 +978,11 @@ pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
 dependencyResolutionManagement { repositories { mavenLocal(); mavenCentral() } }
 YAML
 cat > "$WORK/corpus/build.gradle.kts" <<KTS
-plugins { kotlin("jvm") version "2.4.10"; application }
+plugins { kotlin("jvm") version "2.2.21"; application }
 repositories { mavenLocal(); mavenCentral() }
 dependencies { implementation("org.sofabuffers:corelib-kotlin-mp:$VER") }
-kotlin { jvmToolchain((findProperty("sofab.jdk") as String? ?: "21").toInt()) }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 application { mainClass.set("corpus.scalars._MainKt") }
 KTS
 ( cd "$WORK/corpus" && "$GRADLEW" --console=plain -q $KT_STRICT installDist ) \

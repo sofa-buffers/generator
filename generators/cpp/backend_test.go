@@ -1531,7 +1531,7 @@ func TestCppFixedProfileDecodesIntoTheDestination(t *testing.T) {
 		"    void reset() noexcept {",
 		// Every field is inline on this profile, so reset() is the constructor
 		// again rather than a second copy of the defaults (generator#744).
-		"        this->~M();",
+		"        this->M::~M();",
 		"        ::new (static_cast<void *>(this)) M();",
 		"        _out.reset();",
 		"        sofab::IStreamInto<M> _in{_out};",

@@ -255,13 +255,14 @@ func (g *gen) emitUnion(f *hfile, name string, nt *ir.NamedType) {
 	f.line("private:")
 	if g.clib {
 		// The tag leads, as in the C target's layout. default_id at its default
-		// is the union's initial member through its default member initializer,
-		// and the union's default constructor stays defaulted: see
-		// emitUnionSpecials for why neither the class nor the union provides
-		// one. Both choices are measured on cpp-c-cpp-dyn (ARCHITECTURE §11).
+		// is the union's initial member through its default member initializer.
+		// The union's default constructor has an empty body rather than being
+		// defaulted, which GCC 11 and 12 delete when another option has a
+		// constructor of its own. The class's stays defaulted, and that is the
+		// one that decides what `T{}` zero-initializes: see emitUnionSpecials.
 		f.line("    Which _which = Which::%s;", dopt.base)
 		f.line("    union _Opts {")
-		f.line("        _Opts() noexcept = default;")
+		f.line("        _Opts() noexcept {}")
 		if dopt.copy {
 			// The copy constructor's start: no option alive. A union
 			// constructor that names no variant member would initialize
@@ -390,7 +391,7 @@ func (g *gen) emitUnionAccessors(f *hfile, o *unionOpt) {
 //
 // The default constructor is never user-provided. default_id is placed by its
 // default member initializer inside the nested union, whose own default
-// constructor is defaulted (emitUnion), and the tag by its own, so the class
+// constructor does nothing else (emitUnion), and the tag by its own, so the class
 // keeps the implicit -- or, beside a user-declared copy constructor, the
 // defaulted -- one. That is what keeps `T{}` a
 // zero-initialization, exactly as for a struct: the corelib's containers reset
