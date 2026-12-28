@@ -938,12 +938,17 @@ a reimplementation should emit code that honors all of them:
     macros of the headers the code includes (`NULL`, `EOF`, `UINT8_MAX`, the C23
     `*_WIDTH` family, gnu17's `linux`/`unix`). C++: every macro, object-like and function-like, of the headers the generated
     code and its harness include, measured with `-dM -E` as the union over glibc and
-    newlib (each with libstdc++), both corelibs, `c++20` and `gnu++20` —
-    `TestHeaderMacrosAreListed` re-measures it wherever `g++`, `arm-none-eabi-g++` and
-    both corelibs are present and fails on a missing name, and the conformance suite
-    syntax-checks the collision schema with `arm-none-eabi-g++`; plus every
-    `SOFAB_*`/`SOFABGEN_*` name, escaped by prefix. A C library other than those two
-    is covered only for the names it shares with them.
+    newlib (each with libstdc++), musl, MinGW and macOS (each with libc++, through
+    `zig c++`), both corelibs, `c++20` and `gnu++20` — `TestHeaderMacrosAreListed`
+    re-measures it wherever `g++`, `arm-none-eabi-g++`, `zig` and both corelibs are
+    present and fails on a missing name, and the conformance suite compiles the
+    collision schema for each of these platforms; plus every
+    `SOFAB_*`/`SOFABGEN_*` name, escaped by prefix. Another C library (picolibc,
+    the MSVC runtime) is covered only for the names it shares with them. The
+    boundary is what the generated code **includes**: `<windows.h>` is a header the
+    user brings, its 20,000+ macros include common words (`near`, `interface`,
+    `ERROR`), and escaping them would rename members on every platform — so they
+    are documented (`docs/generator/cpp.md`), not escaped.
 
   Each backend keeps these in **one list of its own**, `generators/<lang>/reserved.go`,
   read by the struct path and the union path alike; a union adds only the members
@@ -1144,7 +1149,11 @@ Two targets deviate where the language forbids a spelling:
   macro, or one of the namespaces the code qualifies with (`std`, `sofab`,
   `sofabgen`) is a config error — inside `sofab` a message `OStream` would
   redefine the corelib's, and a component `std`/`sofab` further down would capture
-  the qualified references.
+  the qualified references. The first component is declared at global scope, so it
+  is also refused when the included headers declare that name there (`printf`,
+  `time`, `tm`): `generators/cpp/globals.go`, measured by compiling every identifier
+  of the headers as a namespace on the same platforms as the macro list
+  (`TestGlobalNamesAreListed`).
 
 **Imports bound privately (Python).** A name the module imports is a name it
 uses unqualified, so it would take the **escape** — and every name the corelib

@@ -65,10 +65,12 @@ holds generated code to a formatter sets `SOFAB_FORMAT_STRICT=1`, which turns
 that banner — and the suite's own skipped formatter gates — back into failures,
 so in CI nothing is skipped either way.
 
-`lang-cpp` also needs the ARM newlib toolchain (`arm-none-eabi-g++`), for the leg
-that re-measures the header-macro escape list on newlib and syntax-checks
-`reserved.yaml` for the embedded profiles. Without it the suite
-fails: the Go backend tests in `generators/cpp` skip when the toolchain is absent,
+`lang-cpp` also needs the ARM newlib toolchain (`arm-none-eabi-g++`) and `zig`,
+whose `zig c++` brings the C library headers of musl, Windows (MinGW) and macOS.
+With them it re-measures two lists on every one of these platforms — the header
+macros a name is escaped for, and the global names a top-level `namespace`
+cannot take — and compiles `reserved.yaml` for each. Without them the suite
+fails: the Go backend tests in `generators/cpp` skip when a toolchain is absent,
 and the lang-job guard in `tests/conformance/lib/backend_tests.sh` turns any
 unexplained skip into a failure.
 

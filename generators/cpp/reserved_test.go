@@ -234,14 +234,16 @@ func TestReservedNamesAreMangled(t *testing.T) {
 // component sofab puts the types into the corelib's namespace (a message
 // `OStream` redefines sofab::OStream); sofabgen meets the RawArray helper's;
 // std, or either of them further down, makes the qualified `std::` /
-// `sofab::` references find the configured namespace. Any other namespace is
-// accepted.
+// `sofab::` references find the configured namespace. A first component the
+// headers already declare globally (printf, tm) redeclares it; further down the
+// same name is fine. Any other namespace is accepted.
 func TestNamespaceConfig(t *testing.T) {
 	src := "version: 1\nmessages:\n  OStream:\n    payload:\n" +
 		"      e: { id: 0, type: array, items: { type: enum, count: 2, enum: { a: 0, b: 1 } } }\n"
 	for _, ns := range []string{
 		"sofab", "sofabgen", "std", "a::sofab", "sofab::a", "a::std", "a::sofabgen",
 		"class", "NULL", "SOFAB_X", "a.b", "a::", "::a", "1a", "a__b", "_X",
+		"printf", "time", "tm", "size_t", "FILE", "index", "link", "printf::a", "sofab_ostream_t",
 	} {
 		_, err := genHeader(t, src, "ostream.hpp", map[string]any{"namespace": ns})
 		if err == nil {
@@ -250,7 +252,8 @@ func TestNamespaceConfig(t *testing.T) {
 			t.Errorf("namespace %q: the error does not name the config: %v", ns, err)
 		}
 	}
-	for _, ns := range []string{"message", "sofabuffers", "myproj::msg", "Message", "Sofab", "sofab_x", "a::OStream"} {
+	for _, ns := range []string{"message", "sofabuffers", "myproj::msg", "Message", "Sofab", "sofab_x", "a::OStream",
+		"a::printf", "app::time", "Printf", "min", "max", "data"} {
 		if _, err := genHeader(t, src, "ostream.hpp", map[string]any{"namespace": ns}); err != nil {
 			t.Errorf("namespace %q: refused: %v", ns, err)
 		}

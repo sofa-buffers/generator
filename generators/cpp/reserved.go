@@ -181,27 +181,38 @@ var cppIdent = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // generates under the default namespace and under any namespace this accepts.
 // Each "::"-separated component must be a C++ identifier that is not reserved
 // to the implementation ("__", "_" + upper case), not a keyword, not a macro
-// of the headers the code includes, and not one of qualifierNamespaces.
+// of the headers the code includes, and not one of qualifierNamespaces. The
+// first one is declared at global scope, so it is also not a name those headers
+// declare there (cppGlobalNames).
 func checkNamespace(ns string) error {
-	for _, p := range strings.Split(ns, "::") {
-		var why string
-		switch {
-		case !cppIdent.MatchString(p):
-			why = "is not a C++ identifier"
-		case strings.Contains(p, "__") || (len(p) > 1 && p[0] == '_' && p[1] >= 'A' && p[1] <= 'Z'):
-			why = "is reserved to the C++ implementation"
-		case cppKeywords[p]:
-			why = "is a C++ keyword"
-		case isMacro(p):
-			why = "is a macro of the headers the generated code includes"
-		case qualifierNamespaces[p]:
-			why = "is a namespace the generated code refers to (std, sofab, sofabgen)"
+	for i, p := range strings.Split(ns, "::") {
+		why := namespaceNameFault(p)
+		if why == "" && i == 0 && cppGlobalNames[p] {
+			why = "is already a global name in the headers the generated code includes"
 		}
 		if why != "" {
 			return fmt.Errorf("cpp: config namespace %q: component %q %s; choose another namespace", ns, p, why)
 		}
 	}
 	return nil
+}
+
+// namespaceNameFault says why p cannot be a component of the namespace at any
+// depth, or "".
+func namespaceNameFault(p string) string {
+	switch {
+	case !cppIdent.MatchString(p):
+		return "is not a C++ identifier"
+	case strings.Contains(p, "__") || (len(p) > 1 && p[0] == '_' && p[1] >= 'A' && p[1] <= 'Z'):
+		return "is reserved to the C++ implementation"
+	case cppKeywords[p]:
+		return "is a C++ keyword"
+	case isMacro(p):
+		return "is a macro of the headers the generated code includes"
+	case qualifierNamespaces[p]:
+		return "is a namespace the generated code refers to (std, sofab, sofabgen)"
+	}
+	return ""
 }
 
 // assignNames fills the namespace-level identifiers from the schema paths

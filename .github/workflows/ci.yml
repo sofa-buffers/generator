@@ -253,10 +253,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
-      # arm-none-eabi-g++ with newlib is not optional here: the macro escape list
-      # is measured on glibc AND newlib (the footprint profile ships to newlib),
-      # TestHeaderMacrosAreListed re-measures it, and a lang job runs every gated
-      # test instead of skipping it.
+      # Neither arm-none-eabi-g++ (newlib) nor zig (musl, MinGW and macOS headers)
+      # is optional here: the macro and global-name lists are measured on all of
+      # those C libraries, the Go tests re-measure them, and a lang job runs every
+      # gated test instead of skipping it.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
       - name: Toolchain
         run: |
           sudo apt-get update -qq
