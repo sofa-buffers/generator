@@ -78,9 +78,12 @@ c)
     each c "" ;;
 cpp)
     "${CXX:-g++}" --version | head -1
+    # corelib-c-cpp's message base has no virtual destructor, to save flash, and
+    # nothing deletes through it. Clang warns wherever a std::vector holds one.
+    quiet=; case "${CXX:-g++}" in clang*) quiet=-Wno-delete-non-abstract-non-virtual-dtor ;; esac
     build() {
         make -C "$1" SOFAB_CPP_DIR="$CORELIB" SOFAB_C_DIR="$CORELIB_C" CC="${CC:-gcc}" CXX="${CXX:-g++}" \
-            CXXFLAGS="-O2 -Werror" || return 1
+            CXXFLAGS="-O2 -Werror $quiet" || return 1
         RUN="$1/harness/harness"
     }
     each cpp "corelib: cpp"
