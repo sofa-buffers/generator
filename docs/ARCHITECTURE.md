@@ -1204,7 +1204,12 @@ message descriptors that nest it), C++ `sofab-defs.hpp`. A message header holds
 what the message declares inline and includes the shared header when its tree
 reaches a `$defs` type. The split is by the first path segment (messages and
 `$defs` are one scope), so it needs no usage count, and the files a schema
-produces do not change when a second message starts using a type. The shared
+produces do not change when a second message starts using a type. The file name
+is fixed, because a schema has no name of its own, so a second schema generated
+into the same folder would replace the file under the first one's messages. The
+CLI refuses that before it writes anything (`generator.CheckSharedFile`, for a
+backend that implements `generator.SharedFile`): it looks for a generated file
+that includes the shared one and is not part of the run. The shared
 header is self-contained (a `$defs` type never uses a message's inline type)
 and in dependency order (post-order per message, merged in message order); it
 carries its own capability, API-version and id-width guards, over its own

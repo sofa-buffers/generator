@@ -192,6 +192,14 @@ func run(args []string, stdout, stderr *os.File) int {
 			fmt.Fprintf(stderr, "error: %v\n", err)
 			return 1
 		}
+		if b, ok := generator.Lookup(*lang); ok {
+			if sf, ok := b.(generator.SharedFile); ok {
+				if err := generator.CheckSharedFile(sf.SharedFile(), files, out); err != nil {
+					fmt.Fprintf(stderr, "error: %v\n", err)
+					return 1
+				}
+			}
+		}
 		if err := writeFiles(out, files); err != nil {
 			fmt.Fprintf(stderr, "error: %v\n", err)
 			return 1

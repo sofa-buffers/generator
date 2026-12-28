@@ -34,6 +34,9 @@ type Backend struct{}
 
 func (*Backend) Lang() string { return "cpp" }
 
+// SharedFile names the header holding the $defs types (generator.SharedFile).
+func (*Backend) SharedFile() string { return defsHeaderFile }
+
 // Generate emits one header-only .hpp per message (with its reachable types).
 func (*Backend) Generate(s *ir.Schema, cfg map[string]any) ([]generator.File, error) {
 	clib := cfgString(cfg, "corelib", "cpp") == "c-cpp"
