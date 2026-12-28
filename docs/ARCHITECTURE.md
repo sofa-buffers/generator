@@ -9073,7 +9073,7 @@ devcontainer yielded `bin/` first; the runners yielded `obj/…/refint/` first �
 metadata-only reference assembly with no `runtimeconfig.json`, so the host aborts with
 "`libhostpolicy.so` not found" (~2.5M Ir, identical at every rep count) → zero slope →
 `!`. Anchoring to `bin/` picks the one runnable app regardless of order. `Major` then
-lets that `net9.0` app run on a newer major runtime if that is all the runner has, and
+lets that `net8.0` app run on a newer major runtime if that is all the runner has, and
 the AVX-512 knobs are the same guard as zig's baseline (512-bit RyuJIT codegen would
 SIGILL under the runner's older Callgrind). All are no-ops on the devcontainer, so
 `results.txt` (generated there) is unchanged but for the one zig row baseline moved.

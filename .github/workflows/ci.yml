@@ -319,7 +319,10 @@ jobs:
           go-version: "1.27"
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "11.0.101"
+          # 8.0 is what generated projects target; the newest SDK builds them.
+          dotnet-version: |
+            8.0.x
+            latest
       - uses: ./.github/actions/corelib-refs
       - name: C# backend — generate, build, round-trip, conformance
         run: ./tests/conformance/csharp/run.sh

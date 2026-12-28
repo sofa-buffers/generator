@@ -42,13 +42,13 @@ bench_build_ir() {
 # "libhostpolicy.so not found" (~2.5M Ir, identical at every rep count) → zero slope →
 # `!`. Anchoring to bin/ picks the single runnable dll regardless of find order.
 #
-# --roll-forward Major (a host option, before the dll): the harness targets net9.0 and
+# --roll-forward Major (a host option, before the dll): the harness targets net8.0 and
 # a runner may carry only a newer major runtime, which a framework-dependent app will
-# not cross by default. No-op where a 9.0 runtime is present (the devcontainer).
+# not cross by default. No-op where an 8.0 runtime is present (the devcontainer).
 bench_cmd_ir() {
     local dll
     dll="$(find "$1" -name 'harness.dll' -path '*/bin/Release/*' 2>/dev/null | head -1)"
-    echo "dotnet --roll-forward Major ${dll:-$1/bin/Release/net9.0/harness.dll} bench $2"
+    echo "dotnet --roll-forward Major ${dll:-$1/bin/Release/net8.0/harness.dll} bench $2"
 }
 
 # bench_ir_env <proj> <corelib>

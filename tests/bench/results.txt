@@ -16,7 +16,7 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp 5af4ede | cpp ed6b70e | cs afb6211 | dart b2a79cd | go 3197d96 | java 68bbd5a | kotlin-mp e3e43ca | py 96f210b | rs 5013f30 | rs-no-std 302e910 | ts 4c0ce57 | zig 4071af3
+# corelib:   c-cpp 5af4ede | cpp ed6b70e | cs 5b643ed | dart b2a79cd | go 3197d96 | java 68bbd5a | kotlin-mp e3e43ca | py 96f210b | rs 5013f30 | rs-no-std 302e910 | ts 4c0ce57 | zig 4071af3
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
@@ -26,7 +26,7 @@ cpp-c-cpp-dyn      footprint  toggle    33368         45781
 cpp-cpp            maxspeed   toggle    11546         27850
 cpp-cpp-static     maxspeed   toggle    10527         21284
 cpp-cpp-unbounded  maxspeed   toggle    8476          21460
-csharp             maxspeed   subtract  29546         70166
+csharp             maxspeed   subtract  30382         70861
 dart               maxspeed   subtract  24711         39094
 go                 maxspeed   toggle    18605         39724
 go-unbounded       maxspeed   toggle    13156         29532

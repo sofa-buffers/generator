@@ -759,7 +759,7 @@ exists partly to keep them visible.
     the runners hit `obj/…/refint/` first, and that metadata-only assembly has no
     `runtimeconfig.json`, so the host aborts with "`libhostpolicy.so` not found"
     (~2.5M Ir, identical at every rep count) → zero slope → `!`. `Major` then lets the
-    `net9.0` app run on a newer major runtime if that is all a runner has.
+    `net8.0` app run on a newer major runtime if that is all a runner has.
 
   All of these knobs are no-ops on the AVX-512-less devcontainer, so `results.txt` is
   unchanged but for the zig decode value baseline moved. When a row does fail to
