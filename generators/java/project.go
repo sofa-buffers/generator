@@ -128,25 +128,14 @@ func (g *gen) emitBench(f *jfile, s *ir.Schema) {
 	f.line("    private static long benchSink = 0;")
 	f.blank()
 	f.line("    static int benchMain(String w, int reps, byte[] input) throws Exception {")
+	f.line("        switch (w) {")
 	for _, m := range s.Messages {
-		mt := g.harnessType(messageIdent(m.Name))
 		low := strings.ToLower(m.Name)
-		f.line("        if (w.equals(\"encode_%s\") || w.equals(\"decode_%s\")) {", low, low)
-		f.line("            JsonObject j = JsonParser.parseString(new String(input, StandardCharsets.UTF_8)).getAsJsonObject();")
-		f.line("            %s obj = new %s(); Json.from(j, obj);", mt, mt)
-		f.line("            byte[] wire = obj.encode(); // setup: the decode input")
-		f.line("            boolean enc = w.equals(\"encode_%s\");", low)
-		f.line("            for (int i = 0; i < WARMUP; i++) benchOp_%s(enc, obj, wire);", low)
-		f.line("            for (int i = 0; i < reps; i++) benchOp_%s(enc, obj, wire);", low)
-		f.line("            System.err.println(\"sink=\" + benchSink + \" bytes=\" + wire.length);")
-		f.line("            StringBuilder hx = new StringBuilder();")
-		f.line("            for (byte b : wire) hx.append(String.format(\"%%02x\", b));")
-		f.line("            System.err.println(\"wire_hex=\" + hx);")
-		f.line("            return 0;")
-		f.line("        }")
+		f.line("        case \"encode_%s\": return bench_%s(true, reps, input);", low, low)
+		f.line("        case \"decode_%s\": return bench_%s(false, reps, input);", low, low)
 	}
-	f.line("        System.err.println(\"unknown workload: \" + w);")
-	f.line("        return 2;")
+	f.line("        default: System.err.println(\"unknown workload: \" + w); return 2;")
+	f.line("        }")
 	f.line("    }")
 	f.blank()
 
@@ -155,7 +144,7 @@ func (g *gen) emitBench(f *jfile, s *ir.Schema) {
 		low := strings.ToLower(m.Name)
 		sink := benchSinkField(m)
 		// encode()/decode() declare their refusal (generator#748); nothing here
-		// handles one, so it travels out through benchMain's own clause.
+		// handles one, so it travels out through the callers' own clauses.
 		// IOException covers both: decode()'s SofabException is a subclass of it.
 		f.line("    private static void benchOp_%s(boolean enc, %s obj, byte[] wire) throws IOException {", low, mt)
 		f.line("        if (enc) {")
@@ -169,9 +158,25 @@ func (g *gen) emitBench(f *jfile, s *ir.Schema) {
 		f.line("        }")
 		f.line("    }")
 		f.blank()
+		f.line("    private static int bench_%s(boolean enc, int reps, byte[] input) throws Exception {", low)
+		f.line("        JsonObject j = JsonParser.parseString(new String(input, StandardCharsets.UTF_8)).getAsJsonObject();")
+		f.line("        %s obj = new %s(); Json.from(j, obj);", mt, mt)
+		f.line("        byte[] wire = obj.encode(); // setup: the decode input")
+		f.line("        for (int i = 0; i < WARMUP; i++) benchOp_%s(enc, obj, wire);", low)
+		f.line("        for (int i = 0; i < reps; i++) benchOp_%s(enc, obj, wire);", low)
+		f.line("        System.err.println(\"sink=\" + benchSink + \" bytes=\" + wire.length);")
+		f.line("        StringBuilder hx = new StringBuilder();")
+		f.line("        for (byte b : wire) hx.append(String.format(\"%%02x\", b));")
+		f.line("        System.err.println(\"wire_hex=\" + hx);")
+		f.line("        return 0;")
+		f.line("    }")
+		f.blank()
 	}
 }
 
+// mainHarness emits Main. Each message has methods of its own and main only
+// dispatches: the JVM caps a method at 64 KiB of bytecode, which the modes of
+// some 400 messages filled when they were all written into main.
 func (g *gen) mainHarness(s *ir.Schema) []byte {
 	f := &jfile{}
 	g.header(f)
@@ -182,45 +187,34 @@ func (g *gen) mainHarness(s *ir.Schema) []byte {
 	f.blank()
 	f.line("public class Main {")
 	g.emitBench(f, s)
-	f.line("    public static void main(String[] args) throws Exception {")
-	f.line("        String mode = args.length > 0 ? args[0] : \"\";")
-	f.line("        String name = args.length > 1 ? args[1] : %q;", defaultMessage(s))
-	f.line("        ByteArrayOutputStream bos = new ByteArrayOutputStream();")
-	f.line("        byte[] tmp = new byte[8192]; int n; while ((n = System.in.read(tmp)) > 0) bos.write(tmp, 0, n);")
-	f.line("        byte[] input = bos.toByteArray();")
-	f.line("        // `bench <workload> <reps>` takes a workload, not a message name.")
-	f.line("        if (mode.equals(\"bench\")) {")
-	f.line("            System.exit(benchMain(name, args.length > 2 ? Integer.parseInt(args[2]) : 1000, input));")
-	f.line("        }")
-	f.line("        switch (name) {")
 	for _, m := range s.Messages {
 		mt := g.harnessType(messageIdent(m.Name))
-		f.line("        case %q: {", m.Name)
-		f.line("            if (mode.equals(\"encode\")) {")
-		f.line("                JsonObject j = JsonParser.parseString(new String(input, StandardCharsets.UTF_8)).getAsJsonObject();")
-		f.line("                %s obj = new %s(); Json.from(j, obj);", mt, mt)
-		f.line("                System.out.write(obj.encode());")
+		f.line("    private static void run_%s(String mode, String[] args, byte[] input) throws Exception {", strings.ToLower(m.Name))
+		f.line("        if (mode.equals(\"encode\")) {")
+		f.line("            JsonObject j = JsonParser.parseString(new String(input, StandardCharsets.UTF_8)).getAsJsonObject();")
+		f.line("            %s obj = new %s(); Json.from(j, obj);", mt, mt)
+		f.line("            System.out.write(obj.encode());")
 		// The encode twin of streamdecode: the same message through a sink, drained
 		// into a buffer the harness owns. Window 0 is the generated one-shot
 		// `encode()`; any other window is an OStream of that size (raised to the
 		// corelib's floor) driven through the generated `encodeTo`, so a drain lands
 		// on every kind of boundary. tests/conformance/lib/check_stream_encode.py
 		// sweeps it.
-		f.line("            } else if (mode.equals(\"streamencode\")) {")
-		f.line("                JsonObject j = JsonParser.parseString(new String(input, StandardCharsets.UTF_8)).getAsJsonObject();")
-		f.line("                %s obj = new %s(); Json.from(j, obj);", mt, mt)
-		f.line("                int win = args.length > 2 ? Integer.parseInt(args[2]) : 0;")
-		f.line("                if (win == 0) {")
-		f.line("                    System.out.write(obj.encode());")
-		f.line("                } else {")
-		f.line("                    ByteArrayOutputStream so = new ByteArrayOutputStream();")
-		f.line("                    obj.encodeTo(new org.sofabuffers.sofab.OStream(new byte[Math.max(win, org.sofabuffers.sofab.Sofab.MIN_OUTPUT_BUFFER)], 0, so::write));")
-		f.line("                    System.out.write(so.toByteArray());")
-		f.line("                }")
-		f.line("            } else if (mode.equals(\"decode\")) {")
-		f.line("                %s obj = %s.decode(input);", mt, mt)
-		f.line("                StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")
-		f.line("                System.out.write(sb.toString().getBytes(StandardCharsets.UTF_8)); System.out.write('\\n');")
+		f.line("        } else if (mode.equals(\"streamencode\")) {")
+		f.line("            JsonObject j = JsonParser.parseString(new String(input, StandardCharsets.UTF_8)).getAsJsonObject();")
+		f.line("            %s obj = new %s(); Json.from(j, obj);", mt, mt)
+		f.line("            int win = args.length > 2 ? Integer.parseInt(args[2]) : 0;")
+		f.line("            if (win == 0) {")
+		f.line("                System.out.write(obj.encode());")
+		f.line("            } else {")
+		f.line("                ByteArrayOutputStream so = new ByteArrayOutputStream();")
+		f.line("                obj.encodeTo(new org.sofabuffers.sofab.OStream(new byte[Math.max(win, org.sofabuffers.sofab.Sofab.MIN_OUTPUT_BUFFER)], 0, so::write));")
+		f.line("                System.out.write(so.toByteArray());")
+		f.line("            }")
+		f.line("        } else if (mode.equals(\"decode\")) {")
+		f.line("            %s obj = %s.decode(input);", mt, mt)
+		f.line("            StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")
+		f.line("            System.out.write(sb.toString().getBytes(StandardCharsets.UTF_8)); System.out.write('\\n');")
 		// The same bytes through the incremental decoder (PLAN §5.6), fed ONE BYTE
 		// per feed. A whole-buffer feed would exercise the Decoder's signature
 		// without ever making it suspend and resume, which is the half that can
@@ -228,10 +222,10 @@ func (g *gen) mainHarness(s *ir.Schema) []byte {
 		// skipped payload included -- into a boundary the parse state has to
 		// survive. The JSON printed here is compared against `decode`'s by the
 		// conformance runner.
-		f.line("            } else if (mode.equals(\"streamdecode\")) {")
-		f.line("                %s.Decoder dec = %s.decoder();", mt, mt)
-		f.line("                %s obj;", mt)
-		f.line("                try {")
+		f.line("        } else if (mode.equals(\"streamdecode\")) {")
+		f.line("            %s.Decoder dec = %s.decoder();", mt, mt)
+		f.line("            %s obj;", mt)
+		f.line("            try {")
 		// INCOMPLETE mid-stream is the normal verdict for a chunk that ended
 		// mid-field: it says the BYTES ended there, not that the message is bad.
 		// Only finish() decides on the message as a whole.
@@ -242,13 +236,13 @@ func (g *gen) mainHarness(s *ir.Schema) []byte {
 		// message in one go -- the degenerate split, which separates "the
 		// streaming path is wrong" from "it is wrong when it suspends".
 		// tests/conformance/lib/check_chunk_invariance.py drives the sweep.
-		f.line("                    int csz = args.length > 2 ? Integer.parseInt(args[2]) : 1;")
-		f.line("                    int step = csz > 0 ? csz : Math.max(input.length, 1);")
-		f.line("                    for (int off = 0; off < input.length; off += step) {")
-		f.line("                        dec.feed(input, off, Math.min(step, input.length - off));")
-		f.line("                    }")
-		f.line("                    obj = dec.finish();")
-		f.line("                } catch (Exception e) {")
+		f.line("                int csz = args.length > 2 ? Integer.parseInt(args[2]) : 1;")
+		f.line("                int step = csz > 0 ? csz : Math.max(input.length, 1);")
+		f.line("                for (int off = 0; off < input.length; off += step) {")
+		f.line("                    dec.feed(input, off, Math.min(step, input.length - off));")
+		f.line("                }")
+		f.line("                obj = dec.finish();")
+		f.line("            } catch (Exception e) {")
 		// What finish answers AFTER the refusal is printed, not just the throwable.
 		// A refusal is terminal: the corelib latched it -- through either carrier,
 		// the bare SofabException or the UncheckedIOException a Visitor guard has
@@ -262,29 +256,43 @@ func (g *gen) mainHarness(s *ir.Schema) []byte {
 		// that had refused one. It cannot be a leftover from an earlier call the
 		// way the old remembered status could (#528) -- nothing but this finish
 		// produces it.
-		f.line("                    String fin;")
-		f.line("                    try { dec.finish(); fin = \"RETURNED\"; }")
-		f.line("                    catch (org.sofabuffers.sofab.SofabException fe) { fin = fe.error().name(); }")
-		f.line("                    catch (java.io.UncheckedIOException fe) {")
-		f.line("                        fin = fe.getCause() instanceof org.sofabuffers.sofab.SofabException c")
-		f.line("                            ? c.error().name() : fe.getClass().getSimpleName();")
-		f.line("                    }")
-		f.line("                    catch (Exception fe) { fin = fe.getClass().getSimpleName(); }")
-		f.line("                    System.err.println(")
-		f.line("                        \"decode error: \" + e + \" [finish=\" + fin + \"]\");")
-		f.line("                    System.exit(1); return;")
+		f.line("                String fin;")
+		f.line("                try { dec.finish(); fin = \"RETURNED\"; }")
+		f.line("                catch (org.sofabuffers.sofab.SofabException fe) { fin = fe.error().name(); }")
+		f.line("                catch (java.io.UncheckedIOException fe) {")
+		f.line("                    fin = fe.getCause() instanceof org.sofabuffers.sofab.SofabException c")
+		f.line("                        ? c.error().name() : fe.getClass().getSimpleName();")
 		f.line("                }")
-		f.line("                StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")
-		f.line("                System.out.write(sb.toString().getBytes(StandardCharsets.UTF_8)); System.out.write('\\n');")
-		f.line("            } else if (mode.equals(\"trydecode\")) {")
-		f.line("                %s obj = new %s();", mt, mt)
-		f.line("                org.sofabuffers.sofab.DecodeStatus st = %s.tryDecode(input, obj);", mt)
-		f.line("                System.out.write((st.name() + \"\\n\").getBytes(StandardCharsets.UTF_8));")
-		f.line("                StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")
-		f.line("                System.out.write(sb.toString().getBytes(StandardCharsets.UTF_8)); System.out.write('\\n');")
-		f.line("            } else { System.err.println(\"unknown mode\"); System.exit(2); }")
-		f.line("            break;")
-		f.line("        }")
+		f.line("                catch (Exception fe) { fin = fe.getClass().getSimpleName(); }")
+		f.line("                System.err.println(")
+		f.line("                    \"decode error: \" + e + \" [finish=\" + fin + \"]\");")
+		f.line("                System.exit(1); return;")
+		f.line("            }")
+		f.line("            StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")
+		f.line("            System.out.write(sb.toString().getBytes(StandardCharsets.UTF_8)); System.out.write('\\n');")
+		f.line("        } else if (mode.equals(\"trydecode\")) {")
+		f.line("            %s obj = new %s();", mt, mt)
+		f.line("            org.sofabuffers.sofab.DecodeStatus st = %s.tryDecode(input, obj);", mt)
+		f.line("            System.out.write((st.name() + \"\\n\").getBytes(StandardCharsets.UTF_8));")
+		f.line("            StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")
+		f.line("            System.out.write(sb.toString().getBytes(StandardCharsets.UTF_8)); System.out.write('\\n');")
+		f.line("        } else { System.err.println(\"unknown mode\"); System.exit(2); }")
+		f.line("    }")
+		f.blank()
+	}
+	f.line("    public static void main(String[] args) throws Exception {")
+	f.line("        String mode = args.length > 0 ? args[0] : \"\";")
+	f.line("        String name = args.length > 1 ? args[1] : %q;", defaultMessage(s))
+	f.line("        ByteArrayOutputStream bos = new ByteArrayOutputStream();")
+	f.line("        byte[] tmp = new byte[8192]; int n; while ((n = System.in.read(tmp)) > 0) bos.write(tmp, 0, n);")
+	f.line("        byte[] input = bos.toByteArray();")
+	f.line("        // `bench <workload> <reps>` takes a workload, not a message name.")
+	f.line("        if (mode.equals(\"bench\")) {")
+	f.line("            System.exit(benchMain(name, args.length > 2 ? Integer.parseInt(args[2]) : 1000, input));")
+	f.line("        }")
+	f.line("        switch (name) {")
+	for _, m := range s.Messages {
+		f.line("        case %q: run_%s(mode, args, input); break;", m.Name, strings.ToLower(m.Name))
 	}
 	f.line("        default: System.err.println(\"unknown message\"); System.exit(2);")
 	f.line("        }")
