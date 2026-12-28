@@ -28,7 +28,10 @@ the **oldest** versions a generated project promises to work with, and on the
 **newest** where the `lang-<x>` job uses something else. The same script compares
 every minimum the generated manifest declares with the corelib's
 (`check_floors.py`), so the two cannot drift apart: raise one, and the job fails
-until the other follows.
+until the other follows. Python and TypeScript manifests also name a minimum
+corelib release, and the oldest leg runs against exactly that one. When the
+generator starts to need something newer from a corelib, release the corelib
+first, then raise the minimum in `generators/<lang>/project.go`.
 
 Each `lang-<x>` job is a thin wrapper around `tests/conformance/<x>/run.sh`. The
 script is the source of truth and runs the same way locally — that is deliberate:
