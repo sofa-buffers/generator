@@ -219,16 +219,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         picolibc-riscv64-unknown-elf \
     && rm -rf /var/lib/apt/lists/*
 
-# .NET SDK 9 + 10 — Ubuntu's apt does not provide either, so install from
+# .NET SDK 8 + 10 — Ubuntu's apt does not provide either, so install from
 # Microsoft's official script (self-contained under /usr/share/dotnet). BOTH are
-# required: the generated C# harness targets net9.0 (so the net9.0 runtime must be
-# present to run it), while corelib-cs multi-targets net9.0;net10.0 — and an SDK
+# required: the generated C# harness targets net8.0 (so the net8.0 runtime must be
+# present to run it), while corelib-cs multi-targets net8.0;net10.0 — and an SDK
 # that predates net10.0 cannot even evaluate that TFM (NETSDK1045), so `dotnet
 # build` of the harness fails during restore of the referenced corelib without the
 # .NET 10 SDK. Installing both channels into the same dir yields one `dotnet` that
-# offers the 9.0 and 10.0 SDKs and the 9.0 + 10.0 runtimes.
+# offers the 8.0 and 10.0 SDKs and the 8.0 + 10.0 runtimes.
 RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
-    && bash /tmp/dotnet-install.sh --channel 9.0 --install-dir /usr/share/dotnet \
+    && bash /tmp/dotnet-install.sh --channel 8.0 --install-dir /usr/share/dotnet \
     && bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet \
     && rm /tmp/dotnet-install.sh \
     && ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet

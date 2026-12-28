@@ -80,7 +80,7 @@ build "$WORK/conf.yaml" "$WORK/conf"
 
 echo "==> JSON encode -> decode round-trip"
 IN='{"someu8":200,"someu16":4242,"someu32":3000000,"someu64":18446744073709551614,"somei8":-42,"somei16":31000,"somei32":123456789,"somei64":-9223372036854775807,"somefp32":1.5,"somefp64":-2.5,"somebool":false,"somestring":"round trip","someblob":[1,2,3,4],"someenum":33,"somebitfield":1,"someuintarray":[9,8,7,6],"someintarray":[-1,-2,-3,-4,-5],"somefloatarray":[0.5,0.25,-0.75],"somestringarray":["a","bb","ccc"],"someblobarray":[[1],[2,3]],"somestruct":{"nestedint":12,"nestedstring":"deep","nestedstruct":{"deepint":99}},"someunion":{"option1":4242},"somestructwitharray":{"label":"lbl","values":[9,9,9,9]},"somestructarray":[{"x":1,"y":2},{"x":-3,"y":-4}],"somematrix":[[1,2,3,4],[5,6,7,8]],"someunionarray":[{"asint":7},{"asint":-8}],"someenumarray":[1,0,2,1],"someboolarray":[false,false,true],"somebitfieldarray":[1,2,3],"somemap":[{"key":"k","value":5}]}'
-H="dotnet $WORK/ex/bin/Debug/net9.0/harness.dll"
+H="dotnet $WORK/ex/bin/Debug/net8.0/harness.dll"
 OUT=$(printf '%s' "$IN" | $H encode myfirstmessage | $H decode myfirstmessage)
 echo "$OUT" | grep -q '"someu64":18446744073709551614' || { echo "FAIL: u64 round-trip"; exit 1; }
 echo "$OUT" | grep -q '"deepint":99' || { echo "FAIL: nested struct round-trip"; exit 1; }
@@ -132,7 +132,7 @@ printf 'version: 1\nmessages:\n' > "$WORK/reuse.yaml"
 python3 "$ROOT/tests/conformance/lib/check_reused_destination.py" --emit-schema >> "$WORK/reuse.yaml"
 build "$WORK/reuse.yaml" "$WORK/reuse"
 python3 "$ROOT/tests/conformance/lib/check_reused_destination.py" "csharp: own schema" \
-    -- dotnet "$WORK/reuse/bin/Debug/net9.0/harness.dll" || exit 1
+    -- dotnet "$WORK/reuse/bin/Debug/net8.0/harness.dll" || exit 1
 
 # The BOUNDED encode arm (CORELIB_PLAN §5.1, ARCHITECTURE §9.6, generator#415).
 # Generated code owns the output buffer and the corelib never grows or
@@ -150,9 +150,9 @@ echo "==> bounded encode buffer is exactly MAX_SIZE (ARCHITECTURE §9.6)"
 build "$ROOT/tests/conformance/lib/maxsize_fill.yaml" "$WORK/fill"
 check_maxsize_constant csharp "$WORK/fill/Message.cs" \
     "public const int MaxSize = $SOFAB_MAXSIZE_FILL_BYTES;\$"
-check_maxsize_fill csharp dotnet "$WORK/fill/bin/Debug/net9.0/harness.dll" encode fill
-check_maxsize_fill_decode csharp dotnet "$WORK/fill/bin/Debug/net9.0/harness.dll" decode fill
-check_maxsize_fill_decode csharp/stream dotnet "$WORK/fill/bin/Debug/net9.0/harness.dll" streamdecode fill
+check_maxsize_fill csharp dotnet "$WORK/fill/bin/Debug/net8.0/harness.dll" encode fill
+check_maxsize_fill_decode csharp dotnet "$WORK/fill/bin/Debug/net8.0/harness.dll" decode fill
+check_maxsize_fill_decode csharp/stream dotnet "$WORK/fill/bin/Debug/net8.0/harness.dll" streamdecode fill
 
 # Over-count scalar array (generator#100): someuintarray declares count: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
@@ -486,7 +486,7 @@ echo "==> unpaired surrogate is refused by the encoder (CORELIB_PLAN §6.4.1, ge
 rm "$WORK/sur/Program.cs"
 cp "$ROOT/tests/conformance/csharp/SurrogateCheck.cs" "$WORK/sur/"
 dbuild "$WORK/sur"
-dotnet "$WORK/sur/bin/Debug/net9.0/harness.dll" \
+dotnet "$WORK/sur/bin/Debug/net8.0/harness.dll" \
     || { echo "FAIL: the encoder accepted or mis-categorised an unpaired surrogate"; exit 1; }
 
 # S7.3 x S7.4, array wrapper (generator#174 + generator#175): "An occurrence
@@ -535,7 +535,7 @@ dbuild "$WORK/refusal"
 for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_refusal_category.py" "csharp" \
         --verb "$surface" --limit-pattern 'LimitExceeded' --invalid-pattern 'InvalidMessage' \
-        -- dotnet "$WORK/refusal/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/refusal/bin/Debug/net8.0/harness.dll"
 done
 
 # A refusal is TERMINAL, and the corelib is what holds that (CORELIB_PLAN 5.2 for
@@ -561,7 +561,7 @@ done
 echo "==> a refusal is terminal: Finish refuses under the same code (generator#541, #647)"
 python3 "$ROOT/tests/conformance/lib/check_terminal_refusal.py" "csharp" \
     --marker finish --invalid-name InvalidMessage --limit-name LimitExceeded \
-    -- dotnet "$WORK/refusal/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/refusal/bin/Debug/net8.0/harness.dll"
 
 # The shared header-ceiling and invalid-UTF-8 tables (generator#651): a declared
 # length or count and then end of input, at the top level and inside open sequences,
@@ -582,10 +582,10 @@ for surface in decode streamdecode; do
     [ "$surface" = streamdecode ] && MARK="--marker finish --invalid-name InvalidMessage --limit-name LimitExceeded"
     python3 "$ROOT/tests/conformance/lib/check_header_limits.py" "$TABLES" "csharp" \
         --verb "$surface" --limit-pattern 'LimitExceeded' --invalid-pattern 'InvalidMessage' $MARK \
-        -- dotnet "$WORK/tables/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/tables/bin/Debug/net8.0/harness.dll"
     python3 "$ROOT/tests/conformance/lib/check_invalid_utf8.py" "$TABLES" "csharp" \
         --verb "$surface" --limit-pattern 'LimitExceeded' --invalid-pattern 'InvalidMessage' \
-        -- dotnet "$WORK/tables/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/tables/bin/Debug/net8.0/harness.dll"
 done
 
 # Receiver-side decode limits (generator#102): `a` is a count-less array
@@ -608,8 +608,8 @@ YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-limit.yaml" --lang csharp --in "$WORK/dyn.yaml" --out "$WORK/dynlim" )
 dbuild "$WORK/dynlim"
 build "$WORK/dyn.yaml" "$WORK/dynfree"
-HL="dotnet $WORK/dynlim/bin/Debug/net9.0/harness.dll"
-HF="dotnet $WORK/dynfree/bin/Debug/net9.0/harness.dll"
+HL="dotnet $WORK/dynlim/bin/Debug/net8.0/harness.dll"
+HF="dotnet $WORK/dynfree/bin/Debug/net8.0/harness.dll"
 printf '\003\005\001\002\003\004\005' > "$WORK/overlimit.bin"
 printf '\003\004\001\002\003\004' > "$WORK/atlimit.bin"
 if $HL decode dyn < "$WORK/overlimit.bin" >/dev/null 2>&1; then
@@ -693,7 +693,7 @@ YAML
 rm "$WORK/skipblob/Program.cs"
 cp "$ROOT/tests/conformance/csharp/SkippedBlobAlloc.cs" "$WORK/skipblob/"
 dbuild "$WORK/skipblob"
-dotnet "$WORK/skipblob/bin/Debug/net9.0/harness.dll" \
+dotnet "$WORK/skipblob/bin/Debug/net8.0/harness.dll" \
     || { echo "FAIL: a skipped blob must not be materialised"; exit 1; }
 echo "==> skipped-blob allocation OK"
 
@@ -720,7 +720,7 @@ echo "==> a decoded message owns its bytes (CORELIB_PLAN §6.7, generator#412)"
 rm "$WORK/own/Program.cs"
 cp "$ROOT/tests/conformance/csharp/OwnershipCheck.cs" "$WORK/own/"
 dbuild "$WORK/own"
-dotnet "$WORK/own/bin/Debug/net9.0/harness.dll" \
+dotnet "$WORK/own/bin/Debug/net8.0/harness.dll" \
     || { echo "FAIL: a decoded field aliased the buffer it was decoded from"; exit 1; }
 echo "==> decode ownership OK"
 
@@ -752,7 +752,7 @@ generic: { emit: project, max_dyn_string_len: 8, max_dyn_blob_len: 8 }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-caps.yaml" --lang csharp --in "$WORK/caps.yaml" --out "$WORK/caps" )
 dbuild "$WORK/caps"
-HP="dotnet $WORK/caps/bin/Debug/net9.0/harness.dll"
+HP="dotnet $WORK/caps/bin/Debug/net8.0/harness.dll"
 
 # 1. 9 bytes into the uncapped-by-schema string: one over max_dyn_string_len 8.
 printf '\002\112aaaaaaaaa' > "$WORK/cap_str_over.bin"
@@ -859,7 +859,7 @@ echo "==> shared-vector encode conformance"
 # `serialized_sparse` column (generator#650).
 python3 "$ROOT/tests/conformance/lib/check_vectors_encode.py" \
     "$CORELIB/assets/test_vectors.json" "C#" --inf-json infinity \
-    -- dotnet "$WORK/conf/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/conf/bin/Debug/net8.0/harness.dll"
 
 # ...and the other direction (generator#444): feed each vector's DENSE bytes
 # into a message that declares u64 on the anchors and nothing else, so every
@@ -874,7 +874,7 @@ echo "==> shared-vector decode conformance (skip matrix)"
 for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" \
         "$CORELIB/assets/test_vectors.json" "C#" --mode "$surface" \
-        -- dotnet "$WORK/conf/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/conf/bin/Debug/net8.0/harness.dll"
 done
 
 # ...and the VALUES: the same dense bytes into the message the encode driver derives
@@ -884,11 +884,11 @@ echo "==> shared-vector typed decode conformance"
 for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" --typed \
         "$CORELIB/assets/test_vectors.json" "C#" --mode "$surface" \
-        -- dotnet "$WORK/conf/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/conf/bin/Debug/net8.0/harness.dll"
 done
 
 echo "==> §7 decode status through the generated API (generator#105)"
-HC="dotnet $WORK/conf/bin/Debug/net9.0/harness.dll"
+HC="dotnet $WORK/conf/bin/Debug/net8.0/harness.dll"
 ST=$(printf '\200' | $HC trydecode vecu | head -n1)   # lone 0x80: dangling varint
 [ "$ST" = "INCOMPLETE" ] || { echo "FAIL: lone 0x80 -> $ST (want INCOMPLETE)"; exit 1; }
 ST=$(printf '' | $HC trydecode vecu | head -n1)       # empty message: valid
@@ -904,7 +904,7 @@ for def in "$ROOT"/tests/matrix/corpus/defs/*.yaml "$ROOT"/examples/messages/rea
     build "$def" "$WORK/corpus/$name"
     # ...and run: every message of the definition, encoded and decoded on both
     # surfaces (generator#655).
-    corpus_roundtrip C# csharp "$def" "$WORK/corpus.tally" -- dotnet "$WORK/corpus/$name/bin/Debug/net9.0/harness.dll"
+    corpus_roundtrip C# csharp "$def" "$WORK/corpus.tally" -- dotnet "$WORK/corpus/$name/bin/Debug/net8.0/harness.dll"
 done
 echo "==> corpus builds ($(ls "$ROOT"/tests/matrix/corpus/defs/*.yaml | wc -l) definitions + $(ls "$ROOT"/examples/messages/realworld/*.yaml | wc -l) realworld files)"
 corpus_roundtrip_summary C# "$WORK/corpus.tally"
@@ -920,7 +920,7 @@ mkdir -p "$WORK/analyzers"
 cat > "$WORK/analyzers/analyzers.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AnalysisMode>All</AnalysisMode>
@@ -945,7 +945,7 @@ echo "==> consumer analyzers OK"
 # schema name.
 echo "==> reserved names: every listed name as a field builds and round-trips"
 build "$ROOT/tests/conformance/csharp/reserved.yaml" "$WORK/reserved"
-RH="dotnet $WORK/reserved/bin/Debug/net9.0/harness.dll"
+RH="dotnet $WORK/reserved/bin/Debug/net8.0/harness.dll"
 $RH encode m < "$ROOT/tests/conformance/csharp/reserved.json" > "$WORK/reserved.bin" \
     || { echo "FAIL: reserved.json did not encode"; exit 1; }
 $RH decode m < "$WORK/reserved.bin" > "$WORK/reserved.out" \
@@ -971,7 +971,7 @@ printf 'generic: { emit: project }\n' > "$WORK/names-cfg.yaml"
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/names-cfg.yaml" --lang csharp \
     --in "$ROOT/tests/conformance/lib/names.yaml" --out "$WORK/names" )
 dbuild "$WORK/names"
-NH="dotnet $WORK/names/bin/Debug/net9.0/harness.dll"
+NH="dotnet $WORK/names/bin/Debug/net8.0/harness.dll"
 $NH encode m < "$ROOT/tests/conformance/lib/names.json" > "$WORK/names.bin" \
     || { echo "FAIL: names.json did not encode"; exit 1; }
 $NH decode m < "$WORK/names.bin" > "$WORK/names.out" \
@@ -1088,7 +1088,7 @@ dbuild "$WORK/closed"
 python3 "$ROOT/tests/conformance/lib/check_declared_width_kinds.py" "csharp" \
     --invalid-pattern 'InvalidMessage' \
     --stream-verb streamdecode --stream-sizes 1,2,3,0 \
-    -- dotnet "$WORK/closed/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/closed/bin/Debug/net8.0/harness.dll"
 
 # CORELIB_PLAN S7.2 item 8 -- the shared file's `sequence_growth` block
 # (generator#449). A wrapper array carries no element count: its length is
@@ -1108,7 +1108,7 @@ dbuild "$WORK/growth"
 # the cases' indices are offsets onto it, so a mismatch moves the boundary.
 python3 "$ROOT/tests/conformance/lib/check_growth.py" \
     "$CORELIB/assets/test_vectors.json" "C#" --cap 4 \
-    -- dotnet "$WORK/growth/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/growth/bin/Debug/net8.0/harness.dll"
 
 # max_message_size (generator#637, ARCHITECTURE §9.6): for an unbounded message the
 # key is an imposed ceiling, so it must neither size the encode buffer nor refuse an
@@ -1125,8 +1125,8 @@ build "$WORK/mms.yaml" "$WORK/mms-default"
 dbuild "$WORK/mms-small"
 check_max_size_limit csharp 4096 "$WORK/mms-default/Message.cs" 'MaxSizeLimit = @@;$'
 check_max_size_limit csharp 64 "$WORK/mms-small/Message.cs" 'MaxSizeLimit = @@;$'
-check_max_message_size csharp 4096 -- dotnet "$WORK/mms-default/bin/Debug/net9.0/harness.dll"
-check_max_message_size csharp 64 -- dotnet "$WORK/mms-small/bin/Debug/net9.0/harness.dll"
+check_max_message_size csharp 4096 -- dotnet "$WORK/mms-default/bin/Debug/net8.0/harness.dll"
+check_max_message_size csharp 64 -- dotnet "$WORK/mms-small/bin/Debug/net8.0/harness.dll"
 check_max_message_budget csharp csharp 'namespace: Sofabuffers'
 
 # Multi-drain encode (generator#653, ARCHITECTURE §9.2/§9.6): an unbounded
@@ -1137,7 +1137,7 @@ check_max_message_budget csharp csharp 'namespace: Sofabuffers'
 echo "==> stream encode: a multi-KB message through the drain path (generator#653)"
 stream_encode_schema "$WORK/stream.yaml"
 build "$WORK/stream.yaml" "$WORK/stream"
-check_stream_encode csharp --base64-bytes -- dotnet "$WORK/stream/bin/Debug/net9.0/harness.dll"
+check_stream_encode csharp --base64-bytes -- dotnet "$WORK/stream/bin/Debug/net8.0/harness.dll"
 
 
 # CORELIB_PLAN S5.2/S6.0/S5.2.3, one property: the verdict AND the decoded value
@@ -1189,7 +1189,7 @@ printf 'version: 1\nmessages:\n' > "$WORK/repeated.yaml"
 python3 "$ROOT/tests/conformance/lib/check_repeated_id.py" --emit-schema >> "$WORK/repeated.yaml"
 build "$WORK/repeated.yaml" "$WORK/repeated"
 python3 "$ROOT/tests/conformance/lib/check_repeated_id.py" "C#" \
-    -- dotnet "$WORK/repeated/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/repeated/bin/Debug/net8.0/harness.dll"
 
 # MESSAGE_SPEC §4.2 / §7.4.1 (generator#608): a union holds exactly ONE option.
 # A fresh one holds default_id at that option's default; a held option other
@@ -1203,7 +1203,7 @@ echo "==> §4.2/§7.4.1 tagged unions: one option held, last option wins (genera
 python3 "$ROOT/tests/conformance/lib/check_union.py" --emit-schema > "$WORK/union.yaml"
 build "$WORK/union.yaml" "$WORK/union"
 python3 "$ROOT/tests/conformance/lib/check_union.py" "C#" \
-    -- dotnet "$WORK/union/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/union/bin/Debug/net8.0/harness.dll"
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
 # the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
@@ -1214,7 +1214,7 @@ echo "==> §7.3 before §7.1: a mistyped element past the bound is skipped (gene
 python3 "$ROOT/tests/conformance/lib/check_skip_before_bound.py" --emit-schema > "$WORK/sbb.yaml"
 build "$WORK/sbb.yaml" "$WORK/sbb"
 python3 "$ROOT/tests/conformance/lib/check_skip_before_bound.py" "C#" \
-    -- dotnet "$WORK/sbb/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/sbb/bin/Debug/net8.0/harness.dll"
 
 # CORELIB_PLAN §4.9/§6.2 (generator#646): MAX_DEPTH is 255.
 # This backend tracks the decode scope in generated code beside the
@@ -1227,7 +1227,7 @@ python3 "$ROOT/tests/conformance/lib/check_max_depth.py" --emit-schema > "$WORK/
 build "$WORK/deep.yaml" "$WORK/deep"
 python3 "$ROOT/tests/conformance/lib/check_max_depth.py" "C#" \
     --invalid-pattern 'InvalidMessage' \
-    -- dotnet "$WORK/deep/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/deep/bin/Debug/net8.0/harness.dll"
 
 # CORELIB_PLAN §4.4 (generator#644): every non-zero boolean reads as true and
 # re-encodes as 1, with no width bound -- 2, 256 and 2^64-1 included. The driver
@@ -1241,7 +1241,7 @@ build "$WORK/booltol.yaml" "$WORK/booltol"
 for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_boolean_tolerant.py" "C#" \
         "$CORELIB/assets/test_vectors.json" --verb "$surface" \
-        -- dotnet "$WORK/booltol/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/booltol/bin/Debug/net8.0/harness.dll"
 done
 
 # Nested defaults (generator#609): absence reads as the schema's defaults at every
@@ -1252,7 +1252,7 @@ printf 'version: 1\nmessages:\n' > "$WORK/defaults.yaml"
 python3 "$ROOT/tests/conformance/lib/check_defaults.py" --emit-schema >> "$WORK/defaults.yaml"
 build "$WORK/defaults.yaml" "$WORK/defaults"
 python3 "$ROOT/tests/conformance/lib/check_defaults.py" "C#" \
-    -- dotnet "$WORK/defaults/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/defaults/bin/Debug/net8.0/harness.dll"
 
 # A message with NO fields round-trips (generator#738): MESSAGE_SPEC §2 makes the
 # all-default message the empty byte string, so `payload: {}` is a legal schema --
@@ -1264,7 +1264,7 @@ printf 'version: 1\nmessages:\n' > "$WORK/emptypl.yaml"
 python3 "$ROOT/tests/conformance/lib/check_empty_payload.py" --emit-schema >> "$WORK/emptypl.yaml"
 build "$WORK/emptypl.yaml" "$WORK/emptypl"
 python3 "$ROOT/tests/conformance/lib/check_empty_payload.py" "C#" \
-    -- dotnet "$WORK/emptypl/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/emptypl/bin/Debug/net8.0/harness.dll"
 
 # Float defaults (generator#636): a float is compared with its default by bit
 # pattern, so -0.0 is written next to a default of 0. The expectations are wire
@@ -1274,7 +1274,7 @@ printf 'version: 1\nmessages:\n' > "$WORK/fdef.yaml"
 python3 "$ROOT/tests/conformance/lib/check_float_default.py" --emit-schema >> "$WORK/fdef.yaml"
 build "$WORK/fdef.yaml" "$WORK/fdef"
 python3 "$ROOT/tests/conformance/lib/check_float_default.py" "C#" --backend csharp \
-    -- dotnet "$WORK/fdef/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/fdef/bin/Debug/net8.0/harness.dll"
 
 # A native array round-trips at every length, for every element kind
 # (generator#550, #643): lengths either side of 16, empty, and 257 elements for
@@ -1287,7 +1287,7 @@ python3 "$ROOT/tests/conformance/lib/check_array_lengths.py" --emit-schema >> "$
 build "$WORK/arrlen.yaml" "$WORK/arrlen"
 for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_array_lengths.py" "C#" --verb "$surface" \
-        -- dotnet "$WORK/arrlen/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/arrlen/bin/Debug/net8.0/harness.dll"
 done
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
@@ -1299,7 +1299,7 @@ printf 'version: 1\nmessages:\n' > "$WORK/encbnd.yaml"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --emit-schema >> "$WORK/encbnd.yaml"
 build "$WORK/encbnd.yaml" "$WORK/encbnd"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" "C#" --backend csharp \
-    -- dotnet "$WORK/encbnd/bin/Debug/net9.0/harness.dll"
+    -- dotnet "$WORK/encbnd/bin/Debug/net8.0/harness.dll"
 
 # Explicit empty is not absent (MESSAGE_SPEC §2; generator#645): an empty array,
 # string or blob whose declared default is non-empty is a value, written as a
@@ -1312,7 +1312,7 @@ python3 "$ROOT/tests/conformance/lib/check_empty_vs_absent.py" --emit-schema >> 
 build "$WORK/emptyabs.yaml" "$WORK/emptyabs"
 for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_empty_vs_absent.py" "C#" --verb "$surface" \
-        -- dotnet "$WORK/emptyabs/bin/Debug/net9.0/harness.dll"
+        -- dotnet "$WORK/emptyabs/bin/Debug/net8.0/harness.dll"
 done
 
 # The backend's own Go tests, unfiltered, against this corelib: any skip fails
