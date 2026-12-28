@@ -6532,7 +6532,10 @@ names it as a **minimum** (`>=`), never as a fixed pin or a range that shuts out
 newer majors: the versions in use are the consumer's choice, and keeping the
 output working on newer ones is the generator's job. A floor is measured, not
 assumed, and rises only when generated code starts to need more; for a corelib
-it is the oldest release the conformance suite passes against. Where the format
+it is the oldest release the conformance suite passes against. A language or
+toolchain floor is the corelib's own, neither higher (it would shut users out for
+nothing) nor lower (it could not work); `tests/conformance/versions` holds the
+two together and runs generated projects on both ends of the range. Where the format
 has no open minimum (Cargo's caret, Maven and Gradle plugin versions) the
 declared number is read as the floor. A new release of a dependency is therefore
 no reason to edit a template.

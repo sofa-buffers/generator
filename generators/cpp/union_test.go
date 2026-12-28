@@ -172,7 +172,7 @@ func TestCppUnionTaggedShapeCCpp(t *testing.T) {
 			"case Which::s: ::new (&_u.s) " + str + "(_o._u.s); break;",
 			"Which which() const noexcept { return _which; }",
 			"bool has_arr() const noexcept { return _which == Which::arr; }",
-			"    Which _which = Which::pt;\n    union _Opts {\n        _Opts() noexcept = default;\n        struct _None { _None() noexcept {} };\n        explicit _Opts(std::nullptr_t) noexcept : _none() {}",
+			"    Which _which = Which::pt;\n    union _Opts {\n        _Opts() noexcept {}\n        struct _None { _None() noexcept {} };\n        explicit _Opts(std::nullptr_t) noexcept : _none() {}",
 			"        " + vec + " arr;",
 			"        _None _none;\n    } _u;\n};",
 			"std::uint16_t num() const noexcept { return has_num() ? _u.num : 5; }",
@@ -409,7 +409,7 @@ messages:
 	for _, dyn := range []bool{false, true} {
 		h := unionFiles(t, src, map[string]any{"corelib": "c-cpp", "allow_dynamic": dyn})["m.hpp"]
 		s := section(t, h, "M_S")
-		for _, want := range []string{"_Opts() noexcept = default;", "float analog{0.0f};", "Which _which = Which::analog;"} {
+		for _, want := range []string{"_Opts() noexcept {}", "float analog{0.0f};", "Which _which = Which::analog;"} {
 			if !strings.Contains(s, want) {
 				t.Errorf("dyn=%v: scalar union does not start at analog = 0 (%q):\n%s", dyn, want, s)
 			}
