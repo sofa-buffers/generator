@@ -106,7 +106,7 @@ struct Widths : sofab::Message {
      * image. Any reference to this object stays valid.
      */
     void reset() noexcept {
-        this->~Widths();
+        this->Widths::~Widths();
         ::new (static_cast<void *>(this)) Widths();
     }
 

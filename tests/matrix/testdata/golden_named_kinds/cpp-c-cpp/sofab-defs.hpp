@@ -508,7 +508,7 @@ struct Choice_default_Tiny : sofab::Message {
 private:
     Which _which = Which::tiny;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         Tiny tiny{Tiny::MIN};
         Short short_;
         std::uint64_t bits;
@@ -742,7 +742,7 @@ struct Choice_default_Pick : sofab::Message {
 private:
     Which _which = Which::pick;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         Tiny tiny;
         Short short_;
         std::uint64_t bits;
@@ -976,7 +976,7 @@ struct Choice_default_Flags : sofab::Message {
 private:
     Which _which = Which::flags;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         Tiny tiny;
         Short short_;
         std::uint64_t bits;
@@ -1210,7 +1210,7 @@ struct Choice_default_Short : sofab::Message {
 private:
     Which _which = Which::short_;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         Tiny tiny;
         Short short_{Short::ABOVE};
         std::uint64_t bits;

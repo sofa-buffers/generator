@@ -317,7 +317,7 @@ struct Positions_UInline : sofab::Message {
 private:
     Which _which = Which::inb;
     union _Opts {
-        _Opts() noexcept = default;
+        _Opts() noexcept {}
         Level lvl;
         std::uint64_t inb{9223372036854775808ULL};
         Positions_UInline_Ine ine;
@@ -397,7 +397,7 @@ struct Positions : sofab::Message {
      * image. Any reference to this object stays valid.
      */
     void reset() noexcept {
-        this->~Positions();
+        this->Positions::~Positions();
         ::new (static_cast<void *>(this)) Positions();
     }
 
