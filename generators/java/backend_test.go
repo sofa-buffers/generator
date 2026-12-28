@@ -2837,3 +2837,33 @@ messages:
 		t.Error("pom.xml must compile with -Xlint:all")
 	}
 }
+
+// TestJavaHarnessMainOnlyDispatches: the JVM caps a method at 64 KiB of
+// bytecode, so what main and benchMain hold per message has to stay one switch
+// arm; each message's modes live in methods of its own.
+func TestJavaHarnessMainOnlyDispatches(t *testing.T) {
+	src := func(n int) string {
+		b := "version: 1\nmessages:\n"
+		for i := range n {
+			b += fmt.Sprintf("  m%d: { payload: { a: { id: 0, type: u8 } } }\n", i)
+		}
+		return b
+	}
+	gen := func(n int) string {
+		return genJavaFromYAML(t, src(n), map[string]any{"package": "p", "emit": "project"})["src/main/java/p/harness/Main.java"]
+	}
+	one, three := gen(1), gen(3)
+	for _, c := range []struct {
+		method string
+		lines  int // added per message
+	}{{"public static void main(", 1}, {"static int benchMain(", 2}} {
+		lines := func(src string) int {
+			body, _, _ := strings.Cut(javaMethod(t, src, c.method), "\n    }\n")
+			return strings.Count(body, "\n")
+		}
+		a, b := lines(one), lines(three)
+		if b-a != 2*c.lines {
+			t.Errorf("%s) grows by %d lines for two more messages, want %d", c.method, b-a, 2*c.lines)
+		}
+	}
+}
