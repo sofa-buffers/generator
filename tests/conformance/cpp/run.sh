@@ -2123,35 +2123,44 @@ g++ -std=c++20 $WARNFLAGS $BIG -I"$CC/src/include" -I"$WORK/wideid" \
 }
 echo "==> [c-cpp] value-width id guard fired as expected (both controls built)"
 
-# Header macros on newlib. The escape list of macros a schema name cannot take
-# as an identifier is measured on glibc AND newlib; newlib defines names glibc
-# does not (EFTYPE, fast_putc, fropen, ...), so a list taken on the host alone
-# builds here and breaks on the embedded target the c-cpp profile ships to.
-# Where the ARM toolchain is installed: re-measure the list against these
-# corelibs (the Go test fails on any macro missing from it), and syntax-check
-# the collision schema's headers with it, on all four profiles.
-if command -v arm-none-eabi-g++ >/dev/null 2>&1; then
-    echo "==> header macros: re-measured on glibc and newlib"
-    ( cd "$ROOT" && SOFAB_CPP_DIR="$CPP" SOFAB_C_DIR="$CC" \
-        go test ./generators/cpp -run '^TestHeaderMacrosAreListed$' -count=1 ) || {
-        echo "FAIL: a header macro is missing from the C++ escape list"; exit 1; }
-    for prof in "cpp:" "cpp-static:allow_dynamic: false" \
-                "c-cpp-dynamic:corelib: c-cpp, allow_dynamic: true" "c-cpp-static:corelib: c-cpp"; do
-        label=${prof%%:*}; opts=${prof#*:}
-        printf 'targets: { cpp: { namespace: sofabuffers%s } }\n' "${opts:+, $opts}" > "$WORK/cfg-newlib-$label.yaml"
-        rm -rf "$WORK/newlib-$label"
-        ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-newlib-$label.yaml" --lang cpp \
-            --in "$ROOT/tests/conformance/cpp/reserved.yaml" --out "$WORK/newlib-$label" ) >/dev/null
-        for h in "$WORK/newlib-$label"/*.hpp; do printf '#include "%s"\n' "$h"; done > "$WORK/newlib-$label.cpp"
-        case "$label" in c-cpp*) inc="$CC/src/include" ;; *) inc="$CPP/include" ;; esac
-        for std in c++20 gnu++20; do
-            arm-none-eabi-g++ -std=$std $WARNFLAGS -I"$inc" -fsyntax-only "$WORK/newlib-$label.cpp" || {
-                echo "FAIL: [$label] reserved.yaml does not build on newlib (-std=$std)"; exit 1; }
-        done
+# Header macros on every platform. The macros a schema name cannot take as an
+# identifier are measured on glibc, newlib, musl, MinGW and macOS
+# (generators/cpp/macros.go; the Go tests above re-measured the list): each C
+# library defines names the others do not (newlib EFTYPE, macOS DOMAIN), so a
+# list taken on the host alone builds here and breaks elsewhere. Compile the
+# collision schema's headers for each of them, on all four profiles.
+for tool in arm-none-eabi-g++ zig; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "FAIL: $tool not on PATH (needed to build reserved.yaml for the other platforms)"; exit 1; }
+done
+# check_reserved_on <label> <include dir> <compiler...>: syntax only, but as a
+# real object, because zig reports a missing output for -fsyntax-only.
+check_reserved_on() {
+    _label=$1; _inc=$2; shift 2
+    for std in c++20 gnu++20; do
+        "$@" -std=$std $WARNFLAGS -I"$_inc" -c "$WORK/platform-$_label.cpp" -o "$WORK/platform-$_label.$$.o" || {
+            echo "FAIL: [$_label] reserved.yaml does not build with: $* -std=$std"; return 1; }
     done
-    echo "==> reserved.yaml builds on newlib on all four profiles"
-else
-    echo "==> SKIP header macros on newlib: arm-none-eabi-g++ not on PATH"
-fi
+}
+for prof in "cpp:" "cpp-static:allow_dynamic: false" \
+            "c-cpp-dynamic:corelib: c-cpp, allow_dynamic: true" "c-cpp-static:corelib: c-cpp"; do
+    label=${prof%%:*}; opts=${prof#*:}
+    printf 'targets: { cpp: { namespace: sofabuffers%s } }\n' "${opts:+, $opts}" > "$WORK/cfg-platform-$label.yaml"
+    rm -rf "$WORK/platform-$label"
+    ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-platform-$label.yaml" --lang cpp \
+        --in "$ROOT/tests/conformance/cpp/reserved.yaml" --out "$WORK/platform-$label" ) >/dev/null
+    for h in "$WORK/platform-$label"/*.hpp; do printf '#include "%s"\n' "$h"; done > "$WORK/platform-$label.cpp"
+    case "$label" in c-cpp*) inc="$CC/src/include" ;; *) inc="$CPP/include" ;; esac
+    # One platform per process, each with its own object file.
+    pids=""
+    for cxx in "arm-none-eabi-g++" "zig c++ -target x86_64-linux-musl" \
+               "zig c++ -target x86_64-windows-gnu" "zig c++ -target aarch64-macos"; do
+        tag=$(printf '%s' "$cxx" | tr -c 'a-z0-9' '_')
+        cp "$WORK/platform-$label.cpp" "$WORK/platform-$label$tag.cpp"
+        check_reserved_on "$label$tag" "$inc" $cxx &
+        pids="$pids $!"
+    done
+    for pid in $pids; do wait "$pid" || exit 1; done
+done
+echo "==> reserved.yaml builds on newlib, musl, MinGW and macOS on all four profiles"
 
 echo "PASS"

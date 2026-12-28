@@ -3087,8 +3087,9 @@ func TestCppCCppEnumBitfieldStayCorelibEnforced(t *testing.T) {
 	for _, want := range []string{
 		"_is.read(reinterpret_cast<std::int8_t &>(e));",
 		"_is.read(f);",
-		// The storage the C runtime measures against is the implied width.
-		"enum class M_E : std::int8_t",
+		// The storage the C runtime measures against is the implied width. The
+		// type is M_E_: M_E is a macro of <math.h>, which libc++ headers include.
+		"enum class M_E_ : std::int8_t",
 		"std::uint8_t f = 0ULL;",
 	} {
 		if !strings.Contains(h, want) {

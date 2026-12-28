@@ -196,6 +196,12 @@ Each `::`-separated component must be a C++ identifier that is not a keyword,
 not reserved to the implementation (containing `__`, or `_` followed by an
 upper-case letter), not a macro of the included headers, and not `std`,
 `sofab` or `sofabgen` — the namespaces the generated code refers to by name.
+The first component must also not be a global name of the C library, such as
+`printf`, `time`, `index` or `system`: C++ does not allow a namespace and a
+function or type of one name side by side. The check covers Linux (glibc and
+musl), Windows (MinGW), macOS and newlib together, so a namespace is accepted or
+refused alike on every platform. Further down such a name is fine:
+`myproj::time`.
 Any other namespace is refused with a configuration error before generation
 starts; every valid schema generates under every namespace that is accepted.
 
@@ -247,9 +253,10 @@ take as a member gets a trailing underscore — the field `class` is the member
 - every macro of the headers the generated code includes (`NULL`, `EOF`,
   `INT8_MAX`, `errno`, `stdin`, ...; in GNU mode also `linux` and `unix`), and
   every name starting with `SOFAB_` or `SOFABGEN_`. The macro set covers
-  glibc and newlib (each with libstdc++), including the names only one of them
-  defines (`SYS_read` on glibc, `EFTYPE` on newlib); on another C library a
-  macro of its own that neither defines is not escaped;
+  glibc, musl, newlib, MinGW and macOS together, including the names only one of
+  them defines (`SYS_read` on glibc, `EFTYPE` on newlib, `DOMAIN` on macOS). A
+  macro that only another C library defines is not escaped, and neither are the
+  macros of `<windows.h>` (see below);
 - the name of any type or bitfield flag the schema generates, so that a field
   named like its own message, or like a type its class uses, is `Point_`.
 
@@ -260,12 +267,21 @@ underscore.
 **Reserved type names.** A type whose name is one a generated class already
 sees — `Which`, `Message`, `OStreamMessage`, `IStreamMessage`, `Context` --
 or a macro, or a component of the configured `namespace`, gets a trailing
-underscore: message `message` is `Message_`. The same holds for a bitfield flag
+underscore: message `message` is `Message_`. An inline type can meet a macro
+too: `M_E` and `M_PI` are constants of `<math.h>`, so the enum of field `e` in
+message `m` is `M_E_`. The same holds for a bitfield flag
 spelled like a macro.
 
 **Parameters and locals** of the generated member functions all start with an
 underscore (`_os`, `_is`, `_id`, `_data`, `_len`, `_out`), so no field can
 collide with one.
+
+**`<windows.h>`.** No generated file includes it, but your own code may, and it
+defines macros with everyday names: `near`, `far`, `interface`, `IN`, `OUT`,
+`ERROR`, `DELETE`. The generator does not rename fields for them. If your schema
+uses such a name, `#undef` the macro after `<windows.h>` and before the generated
+header. Also define `NOMINMAX` before including `<windows.h>`: its `min` and
+`max` macros break the standard library calls in the corelib.
 
 ## Unions
 
