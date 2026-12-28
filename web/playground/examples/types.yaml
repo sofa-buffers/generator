@@ -1,0 +1,36 @@
+# Enum, bitfield, union, blob and arrays of structs.
+# Two messages: pick the one to encode above the payload.
+version: 1
+$defs:
+  enum:
+    Gear: { PARK: 0, REVERSE: 1, NEUTRAL: 2, DRIVE: 3 }
+  bitfield:
+    Warnings:
+      ENGINE:  { pos: 0 }
+      BATTERY: { pos: 1 }
+      BRAKES:  { pos: 2 }
+messages:
+  vehicle:
+    payload:
+      odometer: { id: 0, type: u64, unit: m }
+      gear:     { id: 1, type: enum, enum: { $ref: '#/$defs/enum/Gear' } }
+      warnings: { id: 2, type: bitfield, bits: { $ref: '#/$defs/bitfield/Warnings' } }
+      energy:
+        id: 3
+        type: union
+        oneof:
+          electric:   { id: 0, type: fp32, unit: kWh }
+          combustion: { id: 1, type: fp32, unit: l }
+      signature: { id: 4, type: blob, maxlen: 16 }
+      trips:
+        id: 5
+        type: array
+        items:
+          type: struct
+          count: 4
+          fields:
+            distance: { id: 0, type: u32 }
+            driver:   { id: 1, type: string, maxlen: 16 }
+  ping:
+    payload:
+      sequence: { id: 0, type: u32 }

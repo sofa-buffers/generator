@@ -1,0 +1,16 @@
+# Change anything: a name, a type, an id.
+version: 1
+messages:
+  sensor:
+    payload:
+      id:          { id: 0, type: u32 }
+      name:        { id: 1, type: string, maxlen: 32 }
+      temperature: { id: 2, type: fp32, unit: "°C" }
+      active:      { id: 3, type: boolean }
+      samples:     { id: 4, type: array, items: { type: i16, count: 8 } }
+      position:
+        id: 5
+        type: struct
+        fields:
+          latitude:  { id: 0, type: fp64 }
+          longitude: { id: 1, type: fp64 }

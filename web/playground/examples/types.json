@@ -1,0 +1,11 @@
+{
+  "odometer": "48213077",
+  "gear": 3,
+  "warnings": 5,
+  "energy": { "electric": 61.5 },
+  "signature": [222, 173, 190, 239],
+  "trips": [
+    { "distance": 1200, "driver": "Ada" },
+    { "distance": 860, "driver": "Linus" }
+  ]
+}

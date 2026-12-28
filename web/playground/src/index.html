@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SofaBuffers playground</title>
+<meta name="description" content="Write a SofaBuffers schema, fill in a payload and see the bytes on the wire.">
+<link rel="icon" href="sofabuffers_icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1><img src="sofabuffers_icon.png" alt="" width="36" height="36">SofaBuffers playground</h1>
+  <label>Example
+    <select id="example"></select>
+  </label>
+  <button id="share" type="button">Copy link</button>
+  <a href="https://github.com/sofa-buffers/generator">Source on GitHub</a>
+</header>
+<main>
+  <section aria-labelledby="schema-title">
+    <div class="bar"><h2 id="schema-title">Schema</h2></div>
+    <textarea id="schema" aria-labelledby="schema-title" aria-describedby="schema-status" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <p class="status" id="schema-status" role="status">Loading the generator…</p>
+  </section>
+  <section aria-labelledby="payload-title">
+    <div class="bar">
+      <h2 id="payload-title">Payload</h2>
+      <select id="message" aria-label="Message to encode"></select>
+      <button id="sample" type="button">Sample values</button>
+    </div>
+    <textarea id="payload" aria-labelledby="payload-title" aria-describedby="payload-status" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <p class="status" id="payload-status" role="status"></p>
+  </section>
+  <section aria-labelledby="bytes-title">
+    <div class="bar">
+      <h2 id="bytes-title">Message</h2>
+      <button id="copy" type="button">Copy hex</button>
+    </div>
+    <div id="dump" tabindex="0" role="region" aria-labelledby="bytes-title"></div>
+    <p class="status" id="bytes-status" role="status"></p>
+    <form id="decode">
+      <label for="hex">Decode a message</label>
+      <textarea id="hex" rows="3" placeholder="00 ac 02" aria-describedby="decode-status" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <button type="submit">Decode into payload</button>
+      <p class="status" id="decode-status" role="status"></p>
+    </form>
+  </section>
+</main>
+</body>
+</html>

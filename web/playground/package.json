@@ -1,0 +1,19 @@
+{
+  "name": "sofabuffers-playground",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "./build.sh",
+    "test": "node --test test/*.test.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "@sofa-buffers/corelib": "^0.12.0",
+    "sucrase": "^3.35.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0"
+  }
+}

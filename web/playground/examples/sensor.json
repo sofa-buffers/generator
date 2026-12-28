@@ -1,0 +1,11 @@
+{
+  "id": 300,
+  "name": "Küche",
+  "temperature": 21.5,
+  "active": true,
+  "samples": [-1, 2, 300],
+  "position": {
+    "latitude": 48.137,
+    "longitude": 11.575
+  }
+}

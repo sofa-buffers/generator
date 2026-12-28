@@ -203,6 +203,8 @@ sofabgen --config <file> --lang <c|cpp|rust|go|python|java|kotlin|csharp|typescr
 ```
 .
 ├── cmd/sofabgen/        # the `sofabgen` CLI entry point
+├── cmd/playground/      # the generator as WebAssembly, for web/playground
+├── web/playground/      # web page: schema + JSON payload → message as hex dump
 ├── generators/        # one backend per target (c, cpp, rust, golang, python, java, kotlin, csharp, typescript, zig, dart, docs)
 ├── internal/          # parser, validator, IR, analysis, generation pipeline
 ├── schema/            # the message-definition JSON Schema (draft-07)

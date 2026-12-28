@@ -52,6 +52,12 @@ func Run(opts Options) (*Result, error) {
 	} else if doc, err = parser.Load(opts.DefPath); err != nil {
 		return nil, err
 	}
+	return RunDocument(doc, opts)
+}
+
+// RunDocument executes the pipeline for a document that is already in memory;
+// opts.DefPath only names it in messages. It is Run without the file system.
+func RunDocument(doc *parser.Document, opts Options) (*Result, error) {
 	resolved, err := doc.Resolve()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", opts.DefPath, err)

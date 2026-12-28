@@ -8626,6 +8626,8 @@ findings appear independently of commits.
 
 ```
 cmd/sofabgen/            CLI entrypoint (the sofabgen binary)
+cmd/playground/          WebAssembly entrypoint of web/playground: schema text in, TypeScript
+                         out (pipeline.RunDocument, TypeScript backend only, no file access)
 internal/                GENERIC, language-independent core (imports no backend)
   pipeline/              orchestrates stages [1]–[5] (stage [6] formatting lives inside each
                          backend, or — where the formatter is an external program — in the CLI
@@ -8644,6 +8646,9 @@ docs/                    ARCHITECTURE.md (this — living source of truth), gene
                          PLAN.md (HISTORICAL original plan; rationale lifted into this file),
                          plans/ (feature design docs)
 examples/                example config + message definitions (incl. the multi-file realworld/ set)
+web/playground/          static web page: schema + JSON payload → message as hex dump, by
+                         running the generated TypeScript against the published corelib-ts
+                         in the browser; dist/ is git-ignored (npm run build)
 assets/                  project logo/icon (README images)
 tests/                   conformance/<lang>/run.sh harnesses + matrix/ hermetic Go tests (+ README);
                          gen-artifacts.sh builds the per-language CI artifact bundle;
