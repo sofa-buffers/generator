@@ -16,7 +16,7 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp 5af4ede | cpp ed6b70e | cs 5b643ed | dart b2a79cd | go 3197d96 | java 68bbd5a | kotlin-mp e3e43ca | py 96f210b | rs 5013f30 | rs-no-std 302e910 | ts 4c0ce57 | zig 4071af3
+# corelib:   c-cpp 70af44e | cpp b542165 | cs 5b643ed | dart b2a79cd | go 3197d96 | java 68bbd5a | kotlin-mp e3e43ca | py 96f210b | rs 5013f30 | rs-no-std 302e910 | ts 4c0ce57 | zig 4071af3
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
@@ -68,9 +68,9 @@ row                profile    arch            text    data   bss
 c                  footprint  ARMv6-m         4978    0      1
 c                  footprint  ARMv7-m+fp.dp   4964    0      1
 c                  footprint  RV32IMC         5550    0      1
-cpp-c-cpp          footprint  ARMv6-m         8436    0      181
-cpp-c-cpp          footprint  ARMv7-m+fp.dp   8092    0      181
-cpp-c-cpp-dyn      footprint  ARMv6-m         12668   0      301
-cpp-c-cpp-dyn      footprint  ARMv7-m+fp.dp   12146   0      301
+cpp-c-cpp          footprint  ARMv6-m         8432    0      181
+cpp-c-cpp          footprint  ARMv7-m+fp.dp   8096    0      181
+cpp-c-cpp-dyn      footprint  ARMv6-m         12698   0      301
+cpp-c-cpp-dyn      footprint  ARMv7-m+fp.dp   12132   0      301
 rust-rs-no-std     footprint  thumbv6m        9887    0      0
 rust-rs-no-std-dyn footprint  thumbv6m        12073   0      4
