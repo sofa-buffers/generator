@@ -194,9 +194,8 @@ class _Names__Visitor implements Visitor {
     private int afill = 0;              // elements still expected by an armed native-array fill (S7.3)
     private int atgt = 0;               // which destination the armed fill writes into
     private Object abulk;               // destination offered to Visitor.arrayBulk, null when not offered
-    private int[] stk = new int[16];    // sequence scope stack (unboxed, was ArrayDeque<Integer>)
+    private int[] stk = new int[1];    // sequence scope stack (unboxed, was ArrayDeque<Integer>)
     private int sp = 0;
-    private final PayloadAcc acc = new PayloadAcc();
     _Names__Visitor(Names msg) { m = msg; }
 
     public void unsigned(int id, long value) {
@@ -271,8 +270,8 @@ class _Names__Visitor implements Visitor {
     }
     public Object arrayBulk(int id, ArrayKind kind, int count) {
         // Offered iff arrayBegin sized a schema-bounded destination just now.
-        // Its element width IS the declared width, so the decoder checks and
-        // narrows in the pass that decodes.
+        // Its element type IS the declared one, so the decoder checks and
+        // narrows an integer in the pass that decodes.
         return abulk;
     }
     public void arrayBulkEnd(int id, int n) {

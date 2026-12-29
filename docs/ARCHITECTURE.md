@@ -1353,6 +1353,15 @@ route by `(scope, id)` and are forward-compatible (skip unknown ids).
    reinterpretation of the field's own storage — and the corelib takes the
    signedness from the array header's `ArrayKind`, not from the destination type.
 
+   On `java` the offer covers **float arrays** too: an `array<fp32>` field hands
+   over its `float[]`, an `array<fp64>` field its `double[]`, and the corelib copies
+   the payload in one go. There is no width to check, so nothing but the copy
+   remains per element. The `fp32`/`fp64` element arms stay emitted for a corelib
+   that offers integer arrays only. A `java` visitor also allocates only what its
+   message needs: the `PayloadAcc` for a message with a string or blob, and a scope
+   stack of sixteen for one with a nested scope (one slot otherwise, growing if an
+   unknown sequence nests).
+
    **The destination's width is a bound**, which is why the return type is
    `Object` rather than four overloads: handing back a narrower array than
    `long[]` says the elements are declared that wide, so a value that does not fit

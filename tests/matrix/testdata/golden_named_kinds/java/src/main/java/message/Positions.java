@@ -504,7 +504,6 @@ class _Positions__Visitor implements Visitor {
     private byte[] _arowByte = Seq.EMPTY_BYTES;  // primitive matrix row currently being filled
     private short[] _arowShort = Seq.EMPTY_SHORTS;  // primitive matrix row currently being filled
     private long[] _arowLong = Seq.EMPTY_LONGS;  // primitive matrix row currently being filled
-    private final PayloadAcc acc = new PayloadAcc();
     // Schema capacities of this message's wrapper arrays: an element index at
     // or past its array's count is INVALID_MSG, compared by the corelib call
     // that places the element, before the list grows.
@@ -738,8 +737,8 @@ class _Positions__Visitor implements Visitor {
     }
     public Object arrayBulk(int id, ArrayKind kind, int count) {
         // Offered iff arrayBegin sized a schema-bounded destination just now.
-        // Its element width IS the declared width, so the decoder checks and
-        // narrows in the pass that decodes.
+        // Its element type IS the declared one, so the decoder checks and
+        // narrows an integer in the pass that decodes.
         return abulk;
     }
     public void arrayBulkEnd(int id, int n) {

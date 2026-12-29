@@ -581,7 +581,7 @@ messages:
 		// reserves the capped amount and grows, since its count is untrusted.
 		`case 0: if (kind != ArrayKind.UNSIGNED) break; if (count > 5) throw Sofab.invalid("ua: array count above schema capacity 5"); askip = 0; afill = count; atgt = 1; abulk = m.ua = new byte[count]; break;`,
 		`case 1: if (kind != ArrayKind.SIGNED) break; if (count > 5) throw Sofab.invalid("ia: array count above schema capacity 5"); askip = 0; afill = count; atgt = 1; abulk = m.ia = new byte[count]; break;`,
-		`case 2: if (kind != ArrayKind.FP32) break; if (count > 3) throw Sofab.invalid("fa: array count above schema capacity 3"); askip = 0; afill = count; atgt = 1; m.fa = new float[count]; break;`,
+		`case 2: if (kind != ArrayKind.FP32) break; if (count > 3) throw Sofab.invalid("fa: array count above schema capacity 3"); askip = 0; afill = count; atgt = 1; abulk = m.fa = new float[count]; break;`,
 		// A boolean array is a List: clearing it is decoding into it too, so the
 		// kind test fronts the clear as well. boolean maps to the UNSIGNED kind.
 		`case 3: if (kind != ArrayKind.UNSIGNED) break; if (count > 2) throw Sofab.invalid("ba: array count above schema capacity 2"); askip = 0; afill = count; atgt = 2; m.ba.clear(); break;`,
@@ -634,8 +634,8 @@ func TestJavaFixlenArrayKindPerSubtype(t *testing.T) {
 		// does not declare an array of exactly that subtype.
 		"        askip = count;\n        afill = 0;\n        abulk = null;",
 		// The kind test fronts the allocation and the schema bound sits behind it.
-		`case 0: if (kind != ArrayKind.FP32) break; if (count > 3) throw Sofab.invalid("fa: array count above schema capacity 3"); askip = 0; afill = count; atgt = 1; m.fa = new float[count]; break;`,
-		`case 1: if (kind != ArrayKind.FP64) break; if (count > 4) throw Sofab.invalid("da: array count above schema capacity 4"); askip = 0; afill = count; atgt = 1; m.da = new double[count]; break;`,
+		`case 0: if (kind != ArrayKind.FP32) break; if (count > 3) throw Sofab.invalid("fa: array count above schema capacity 3"); askip = 0; afill = count; atgt = 1; abulk = m.fa = new float[count]; break;`,
+		`case 1: if (kind != ArrayKind.FP64) break; if (count > 4) throw Sofab.invalid("da: array count above schema capacity 4"); askip = 0; afill = count; atgt = 1; abulk = m.da = new double[count]; break;`,
 	} {
 		if !strings.Contains(m, want) {
 			t.Errorf("M.java missing fixlen subtype arm %q", want)
@@ -2686,34 +2686,34 @@ func TestJavaWidthAdmitsUndeclaredValues(t *testing.T) {
 // The bulk decision is pinned in the same table, because it follows from exactly
 // this mapping: the offer's only bound is the destination's width, so it may be
 // taken wherever that width IS the declared one — which, now that the two kinds
-// have one, is every integer element.
+// have one, is every integer element. Float arrays take it as well.
 func TestJavaEnumBitfieldArrayElementWidth(t *testing.T) {
 	for _, tc := range []struct {
 		name, decl, want string
-		bulk             bool
 	}{
 		// enum: the extremes decide, so one constant at the edge of a width is
 		// enough to take the array up to it.
-		{"enum_i8", `{ type: enum, count: 4, enum: { A: -128, B: 127 } }`, "byte", true},
-		{"enum_i16", `{ type: enum, count: 4, enum: { A: 0, B: 128 } }`, "short", true},
-		{"enum_i16_low", `{ type: enum, count: 4, enum: { A: -129, B: 0 } }`, "short", true},
-		{"enum_i32", `{ type: enum, count: 4, enum: { A: 0, B: 32768 } }`, "int", true},
-		{"enum_i32_max", `{ type: enum, count: 4, enum: { A: 0, B: 2147483647 } }`, "int", true},
+		{"enum_i8", `{ type: enum, count: 4, enum: { A: -128, B: 127 } }`, "byte"},
+		{"enum_i16", `{ type: enum, count: 4, enum: { A: 0, B: 128 } }`, "short"},
+		{"enum_i16_low", `{ type: enum, count: 4, enum: { A: -129, B: 0 } }`, "short"},
+		{"enum_i32", `{ type: enum, count: 4, enum: { A: 0, B: 32768 } }`, "int"},
+		{"enum_i32_max", `{ type: enum, count: 4, enum: { A: 0, B: 2147483647 } }`, "int"},
 		// bitfield: the highest declared position decides.
-		{"bf_u8", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "byte", true},
-		{"bf_u16", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "short", true},
-		{"bf_u32", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "int", true},
+		{"bf_u8", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "byte"},
+		{"bf_u16", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "short"},
+		{"bf_u32", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "int"},
 		// u64 is the accumulator's own width: `long[]` states it, and there is no
 		// bound left for the offer to lose — the position array<u64> is in.
-		{"bf_u64", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "long", true},
-		{"bf_u64_top", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "long", true},
+		{"bf_u64", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "long"},
+		{"bf_u64_top", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "long"},
 		// The references the derivation has to match, narrow and wide.
-		{"i8_ref", `{ type: i8, count: 4 }`, "byte", true},
-		{"u8_ref", `{ type: u8, count: 4 }`, "byte", true},
-		{"u64_ref", `{ type: u64, count: 4 }`, "long", true},
-		// fp is the one integer-array offer still declined: those elements arrive
-		// through the decoder's fixlen loop, which the offer does not cover.
-		{"fp32_ref", `{ type: fp32, count: 4 }`, "float", false},
+		{"i8_ref", `{ type: i8, count: 4 }`, "byte"},
+		{"u8_ref", `{ type: u8, count: 4 }`, "byte"},
+		{"u64_ref", `{ type: u64, count: 4 }`, "long"},
+		// A float array has no width to state; the corelib copies its payload into
+		// the destination.
+		{"fp32_ref", `{ type: fp32, count: 4 }`, "float"},
+		{"fp64_ref", `{ type: fp64, count: 4 }`, "double"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := genJavaFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
@@ -2723,17 +2723,8 @@ func TestJavaEnumBitfieldArrayElementWidth(t *testing.T) {
 				t.Errorf("the field is not backed by %s[]; missing %q:\n%s", tc.want, want, m)
 			}
 			alloc := "m.a = new " + tc.want + "[count]"
-			if tc.bulk {
-				if !strings.Contains(m, "abulk = "+alloc) {
-					t.Errorf("a %s[] destination states the declared width, so the bulk offer must be taken:\n%s", tc.want, m)
-				}
-			} else {
-				if strings.Contains(m, "abulk") {
-					t.Errorf("the bulk offer must not be made for a %s[] destination:\n%s", tc.want, m)
-				}
-				if !strings.Contains(m, alloc) {
-					t.Errorf("declining the offer must not change how the destination is sized:\n%s", m)
-				}
+			if !strings.Contains(m, "abulk = "+alloc) {
+				t.Errorf("a %s[] destination states the declared type, so the bulk offer must be taken:\n%s", tc.want, m)
 			}
 		})
 	}
@@ -2865,5 +2856,33 @@ func TestJavaHarnessMainOnlyDispatches(t *testing.T) {
 		if b-a != 2*c.lines {
 			t.Errorf("%s) grows by %d lines for two more messages, want %d", c.method, b-a, 2*c.lines)
 		}
+	}
+}
+
+// A message with no nested scope and no string or blob carries neither a deep
+// scope stack nor a payload accumulator: both would be allocated per decode for
+// nothing. One that has them keeps them.
+func TestJavaVisitorAllocatesOnlyWhatTheMessageNeeds(t *testing.T) {
+	const acc = "private final PayloadAcc acc = new PayloadAcc();"
+	for _, tc := range []struct {
+		name, field, stack string
+		acc                bool
+	}{
+		{"flat", "{ id: 0, type: fp32 }", "stk = new int[1];", false},
+		{"string", "{ id: 0, type: string, maxlen: 4 }", "stk = new int[1];", true},
+		{"blob", "{ id: 0, type: blob, maxlen: 4 }", "stk = new int[1];", true},
+		{"strings", "{ id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }", "stk = new int[16];", true},
+		{"nested", "{ id: 0, type: struct, fields: { b: { id: 0, type: fp32 } } }", "stk = new int[16];", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := genJavaFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n      a: "+tc.field+"\n",
+				map[string]any{})["src/main/java/message/W.java"]
+			if !strings.Contains(m, tc.stack) {
+				t.Errorf("missing %q:\n%s", tc.stack, m)
+			}
+			if got := strings.Contains(m, acc); got != tc.acc {
+				t.Errorf("payload accumulator emitted: %v, want %v:\n%s", got, tc.acc, m)
+			}
+		})
 	}
 }
