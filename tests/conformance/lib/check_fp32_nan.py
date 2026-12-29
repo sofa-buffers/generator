@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""An fp32 payload survives decode -> re-encode BIT-FOR-BIT (generator#468).
+"""Every fp32 NaN is re-encoded as the canonical one, and nothing else changes.
 
 Usage:
   check_fp32_nan.py <label> --schema PATH
@@ -10,15 +10,12 @@ Usage:
                     [--expect N] [--expect-normalize N]
                     -- <harness argv...>
 
-CORELIB_PLAN §6.5 states one rule: for every implementation, decode ->
-re-encode of any fp32 payload -- a signaling NaN included -- MUST reproduce the
-exact 4 wire bytes, at every fp32 position. The rule is universal; the HAZARD is
-not. It belongs to the three targets whose only float type is a double:
-TypeScript, Python and Dart. Widening an fp32 signaling NaN into a double is not
-bit-preserving -- IEEE widening SETS the quiet bit and keeps the payload
-(§6.5's diagram: 0x7F800001 -> 0x7FC00001) -- so the signaling-ness is gone the
-instant the value passes through the wider float, and no later code can recover
-it. The fix, in all three, is a raw-bits channel beside the numeric one.
+CORELIB_PLAN §4.6 / §6.5 state one rule: decode accepts every NaN, and encode
+writes every NaN as `0x7FC00000`, whatever its sign, kind or payload, at every
+fp32 position. Every other value goes out with its exact bits. The corelib does
+this; what a generated layer can still get wrong is to drop a NaN, to stop at one,
+or to re-emit wire bytes it kept beside the value without going through the
+corelib's float writers.
 
 ## Why this is a driver and not three shell blocks
 
@@ -33,34 +30,29 @@ one driver per CONCERN; the concern here is one sentence of §6.5, and the only
 thing that differed between the three was how a suite spawns its harness. That
 is absorbed after `--`, the way `check_chunk_invariance.py` absorbs it.
 
-The verb has to be wire -> wire. A block over `encode`/`decode` would be
-vacuous or falsely red: JSON has no rendering for an fp32 NaN's payload bits
-(python's `json.dumps` writes the bare token `NaN`, ts writes `null`), and
-`decode | encode` of a signaling NaN measurably comes back as the canonical
-payload-less quiet NaN 0x7FC00000.
+The verb has to be wire -> wire. JSON has no one rendering for an fp32 NaN
+(python's `json.dumps` writes the bare token `NaN`, ts writes `null`), so a block
+over `encode`/`decode` would test the harness's JSON dialect as well.
 
 ## The table, and why each row is in it
 
-    scalar sNaN     0x7F800001    exact
-    scalar qNaN     0x7FC00001    exact
-    scalar -qNaN    0xFFC00001    exact
-    scalar -sNaN    0xFF800001    exact
+    scalar sNaN     0x7F800001    canonical
+    scalar qNaN     0x7FC00001    canonical
+    scalar -qNaN    0xFFC00001    canonical
+    scalar -sNaN    0xFF800001    canonical
     scalar 2.5      (control)     exact
-    array  sNaN | 1.0 | -sNaN     exact
-    array  sNaN | qNaN | -qNaN    exact
+    array  sNaN | 1.0 | -sNaN     canonical | exact | canonical
+    array  sNaN | qNaN | -qNaN    canonical
     scalar declared default       normalizes away (§2)
     array  all-zero fp32[3]       exact, where no array default is declared
     array  declared default       normalizes away (§2)
 
-§6.5 asks for a signaling, a quiet and a negative NaN "at both a scalar and an
-array position". Sign bit, quiet bit and 23-bit payload are three separate
-things a lossy path loses separately, so the negatives are their own rows rather
-than a variation: a target that copies the raw bits but rebuilds the sign from
-the number would pass the first two rows and fail the third. `2.5` is the
+Sign bit, quiet bit and 23-bit payload are three separate things an encoder can
+let through separately, so the negatives are their own rows rather than a
+variation. `2.5` is the
 control that says nothing regressed for the ordinary values a double carries
 exactly, and the `1.0` wedged BETWEEN two array NaNs pins that the element loop
-does not stop at the first NaN -- neither is decoration, both are rows a
-raw-bits path has broken in this family before.
+does not stop at the first NaN and touches nothing else.
 
 The two §2 rows are the mistake that is easiest to make the moment a target
 starts carrying raw wire bytes beside a value: bytes on the wire must NOT be
@@ -87,14 +79,14 @@ hard-coded id would keep passing after the schema moved out from under it.
 
 That also bounds how vacuous a §2 row can be. A wrong id makes the field
 unknown, so it is skipped and re-encodes to nothing -- which passes a §2 row and
-FAILS every exact row, because they carry the very same header.
+FAILS every other row, because they carry the very same header.
 
 The array §2 row is derived from a DECLARED array default, so it needs a field
 that has one. Where the suite's array subject does not -- ts and dart point at a
 `vecf32a` whose whole job is to be unbounded by a default -- the suite names a
 second fp32-array field with `--array-default-message/--array-default-field`,
 and the row is built from that one instead. Both suites do; the two targets that
-keep a per-ARRAY raw-bits companion (a `Uint8Array | null` in ts, a bit-exact
+keep a per-ARRAY raw-bits companion (a `Uint8Array | null` in ts, a
 `Float32List` copy in dart) are exactly where a presence flag is most likely to
 be flipped by "raw bytes were captured" rather than by "value != default".
 
@@ -113,13 +105,10 @@ on a `default:` key whose value it cannot read.
 
 ## What this driver does NOT assert
 
-The second oracle §6.5's testing clause names -- "across decode -> re-encode AND
-any materialized walk" -- is not reachable from a wire -> wire verb: it needs
-in-process field access. §6.5 calls dropping it out by name ("a port that guards
-its round-trip path but not its value path is the defect class this section
-exists to prevent"), so it stays with the suite that can express it (python's
-`tests/conformance/python/fp32_nan_check.py`, which imports THIS table so the
-fixtures have one definition). The streaming decode surface is likewise
+The value the caller reads after a decode is not visible to a wire -> wire verb: it
+needs in-process field access. So it stays with the suite that can express it
+(python's `tests/conformance/python/fp32_nan_check.py`, which imports THIS table so
+the fixtures have one definition). The streaming decode surface is likewise
 suite-local: `recode` is one-shot in all three harnesses.
 """
 
@@ -138,8 +127,9 @@ WT_ARRAY_FIXLEN = 5
 SUB_FP32 = 0
 FP32_WIDTH = 4
 
-# The NaNs, as fp32 bit patterns. Three things a lossy path loses separately:
-# the quiet bit (sNaN vs qNaN), the payload (the trailing 1), the sign.
+# The one NaN an encoder may write (§4.6), and four it may only read. They differ
+# from it in the quiet bit, the payload (the trailing 1) and the sign.
+CANONICAL_NAN = 0x7FC00000
 SNAN = 0x7F800001
 QNAN = 0x7FC00001
 NEG_QNAN = 0xFFC00001
@@ -147,7 +137,9 @@ NEG_SNAN = 0xFF800001
 F_2_5 = 0x40200000            # 2.5, the ordinary-value control
 F_1_0 = 0x3F800000            # 1.0, wedged between two array NaNs
 
-Row = collections.namedtuple("Row", "kind label message field wire words exact")
+# `wire` is what the harness reads and `want` what it must write back: `wire` with
+# every NaN made canonical, or nothing for a §2 row.
+Row = collections.namedtuple("Row", "kind label message field wire words want")
 Field = collections.namedtuple("Field", "message name id default count")
 
 
@@ -176,8 +168,16 @@ def bits_of(value):
         die("declared default %r is not an fp32 value: %s" % (value, exc))
 
 
+def is_nan(word):
+    return (word & 0x7FFFFFFF) > 0x7F800000
+
+
 def words_bytes(words):
     return b"".join(struct.pack("<I", w) for w in words)
+
+
+def canonical_bytes(words):
+    return words_bytes(CANONICAL_NAN if is_nan(w) else w for w in words)
 
 
 # ---------------------------------------------------------------------------
@@ -341,22 +341,23 @@ def parse_fp32_field(path, message, field, want_array):
 # the table
 # ---------------------------------------------------------------------------
 
-def _scalar_row(field, label, word, exact=True):
+def _scalar_row(field, label, word, present=True):
     hdr = varint((field.id << 3) | WT_FIXLEN) + \
         varint((FP32_WIDTH << 3) | SUB_FP32)
-    return Row("scalar", label, field.message, field.name,
-               hdr + struct.pack("<I", word), (word,), exact)
+    words = (word,)
+    return Row("scalar", label, field.message, field.name, hdr + words_bytes(words),
+               words, hdr + canonical_bytes(words) if present else b"")
 
 
-def _array_row(field, label, words, exact=True):
+def _array_row(field, label, words, present=True):
     # §3: the wire count IS the array's length; the declared count is only its
     # capacity, so a 3-element fixture is legal in any array declaring room for
     # 3 or more.
     words = tuple(words)
     hdr = varint((field.id << 3) | WT_ARRAY_FIXLEN) + varint(len(words)) + \
         varint((FP32_WIDTH << 3) | SUB_FP32)
-    return Row("array", label, field.message, field.name,
-               hdr + words_bytes(words), words, exact)
+    return Row("array", label, field.message, field.name, hdr + words_bytes(words),
+               words, hdr + canonical_bytes(words) if present else b"")
 
 
 def build_table(scalar, array, array_default=None):
@@ -385,7 +386,7 @@ def build_table(scalar, array, array_default=None):
         # §2: an explicitly-encoded default is still an ABSENT field.
         _scalar_row(scalar, "scalar default   (§2 normalizes away)",
                     bits_of(scalar.default if scalar.default is not None else 0.0),
-                    exact=False),
+                    present=False),
     ]
     if array.default is not None:
         if array_default is not None:
@@ -393,7 +394,7 @@ def build_table(scalar, array, array_default=None):
                 "is built from it; --array-default-* names a second subject and "
                 "the driver cannot choose" % array.name)
         rows.append(_array_row(array, "array  default   (§2 normalizes away)",
-                               [bits_of(v) for v in array.default], exact=False))
+                               [bits_of(v) for v in array.default], present=False))
     else:
         # No declared default: the default is the EMPTY array, so an all-zero
         # one is a value and must survive verbatim -- count word included. This
@@ -413,7 +414,7 @@ def build_table(scalar, array, array_default=None):
         rows.append(_array_row(array_default,
                                "array  default   (§2 normalizes away)",
                                [bits_of(v) for v in array_default.default],
-                               exact=False))
+                               present=False))
     return rows
 
 
@@ -472,8 +473,8 @@ def main():
                      if ad_msg else None)
     rows = build_table(scalar, array, array_default)
 
-    exact_rows = sum(1 for r in rows if r.exact)
-    empty_rows = len(rows) - exact_rows
+    written_rows = sum(1 for r in rows if r.want)
+    empty_rows = len(rows) - written_rows
     if expect is not None and len(rows) != int(expect):
         print("FAIL: expected %s fixtures, built %d" % (expect, len(rows)))
         return 1
@@ -488,10 +489,10 @@ def main():
               % (expect_norm, empty_rows))
         return 1
     # One-sided tables prove nothing: a harness that echoed stdin passes every
-    # exact row, one that printed nothing passes every §2 row.
-    if not (exact_rows and empty_rows):
-        print("FAIL: table is one-sided (%d exact / %d normalize-away)"
-              % (exact_rows, empty_rows))
+    # control row, one that printed nothing passes every §2 row.
+    if not (written_rows and empty_rows):
+        print("FAIL: table is one-sided (%d written / %d normalize-away)"
+              % (written_rows, empty_rows))
         return 1
 
     # One process per row; startup dominates (an `npx tsx` costs far more than
@@ -509,11 +510,11 @@ def main():
                   % (row.label, rc, ": " + detail if detail else ""))
             failures += 1
             continue
-        if row.exact:
-            if out != row.wire:
-                print("FAIL %s: not bit-exact -- an fp32 payload was altered"
-                      % row.label)
-                print("  want %s" % row.wire.hex())
+        if row.want:
+            if out != row.want:
+                print("FAIL %s: wrong bytes -- a NaN must be written as 0x%08X "
+                      "and anything else unchanged" % (row.label, CANONICAL_NAN))
+                print("  want %s" % row.want.hex())
                 print("  got  %s" % out.hex())
                 failures += 1
         elif out:
@@ -524,9 +525,9 @@ def main():
 
     if failures:
         return 1
-    print("%s fp32 bit-exactness: %d fixtures through `%s` "
-          "(%d bit-exact, %d §2 normalize-away); scalar id %d, array id %d"
-          % (label, len(rows), verb, exact_rows, empty_rows, scalar.id, array.id))
+    print("%s fp32 NaN: %d fixtures through `%s` "
+          "(%d written, %d §2 normalize-away); scalar id %d, array id %d"
+          % (label, len(rows), verb, written_rows, empty_rows, scalar.id, array.id))
     return 0
 
 

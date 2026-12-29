@@ -7825,27 +7825,15 @@ A reimplementation is **conformant** when it reproduces these gates:
    (`ReadOnlySpan<byte>`/`ReadOnlyMemory<byte>` in C#), which is the regression
    this leg exists to catch early.
 
-   **An `fp32` payload survives decode bit-for-bit — into the value, and back
-   out onto the wire.** CORELIB_PLAN §6.5 states the outcome universally — the
-   exact 4 wire bytes, signaling NaNs included, at a scalar `fp32` and at every
-   element of an `fp32` array — and the §6.5 table assigns only the *obligation
-   to build a raw path* to the targets whose one float type is a double:
-   **TypeScript, Python, Dart**. Widening an fp32 sNaN into a double is where
-   the payload dies, because IEEE widening **sets the quiet bit** while keeping
-   the payload (§6.5's diagram: `0x7F800001` → `0x7FC00001`) and no later code
-   can recover the signaling-ness. The oracle is wire → object → wire with **no
-   JSON detour**, because JSON renders every NaN the same and cannot tell a
-   signaling one from a quiet one — measured on python, where `decode | encode`
-   returns the *payload-less* canonical quiet NaN `0x7FC00000`, a second and
-   different loss.
+   **Every `fp32` NaN is written as the canonical one.** CORELIB_PLAN §4.6/§6.5:
+   decode accepts any NaN, encode writes each one as `0x7FC00000`, and every other
+   value keeps its exact bits, at a scalar `fp32` and at every element of an `fp32`
+   array. The corelib does this in its float writers. What generated code can get
+   wrong is to drop a NaN or to re-emit wire bytes it kept beside the value without
+   going through those writers. The oracle is wire → object → wire with **no JSON
+   detour**, because JSON has no one rendering for a NaN.
 
-   Each of the three pinned this after a real defect and each wrote its own
-   block — ts and dart as shell loops over their harness `recode` verb (#235,
-   #226), python as an in-process driver (#414), because
-   `generators/python/project.go` emitted no `recode` verb at all — and no two
-   of the three tables agreed: dart had no control value and no §2 row, ts had
-   no quiet NaN at an array position, only python had both §2 rows. One shared
-   driver now carries the concern for all three (#468):
+   One shared driver carries the concern for TypeScript, Python and Dart (#468):
    `tests/conformance/lib/check_fp32_nan.py` takes the harness argv after `--`
    the way `check_chunk_invariance.py` does, and python's harness emits the
    `recode` verb the other two already had. Every fixture byte is **derived from
@@ -7858,35 +7846,25 @@ A reimplementation is **conformant** when it reproduces these gates:
    read: returning "no default declared" there would swap the §2 row for a
    weaker one and keep the suite green, so the reformat of a schema must not be
    able to delete an assertion. Nothing is hard-coded, and a wrong id fails the
-   exact rows because they carry the very same header. Each suite also
+   other rows because they carry the very same header. Each suite also
    contributes a different **encode arm** to the same table: ts's and dart's
    `vecf32`/`vecf32a`/`vecf32ad` are bounded, so the re-encode runs through the
    exactly-sized `MAX_SIZE` buffer, while python's `example.yaml` is unbounded
    and drains a scratch through a sink.
 
-   §6.5's testing clause names **two** oracles — "across decode → re-encode
-   **and** any materialized walk" — and calls the second one out by name: "a
-   port that guards its round-trip path but not its value path is the defect
-   class this section exists to prevent". A wire → wire verb reaches only the
-   first, so the second stays where a target can express it:
-   `tests/conformance/python/fp32_nan_check.py` requires the materialized
-   `msg.somefp32` / `somefloatarray[i]` to be the fp64 image of the wire word,
-   sign, quiet bit and 23-bit payload intact. It also drives the **streaming**
-   surface — §6.5 asks for the outcome on *every* decode surface, and `recode`
-   is one-shot in all three harnesses — at chunk widths 1, 3 and 4096, where 3
-   splits the 4-byte fp32 word rather than landing beside it. (That sweep cannot
-   move to `check_chunk_invariance.py` either: that driver compares parsed JSON
-   values, and two separately parsed NaNs are never equal in python.) It runs
-   inside the engine loop and re-asserts `sofab.IMPL` in its own process,
-   because corelib-py's pure and native halves narrow and widen fp32 with
-   separate code and the shared driver — a subprocess inheriting
-   `SOFAB_PUREPYTHON` — selects an engine but cannot assert one. It **imports
-   the shared fixture table** rather than carrying one, so the rows python
-   checks and the rows the family checks cannot drift apart again. The two
-   oracles coincide in python today — the dataclass value *is* what the
-   re-encode narrows — and stop coinciding the moment a target stashes raw bits
-   beside a canonical value, which is exactly what §6.5 tells a double-only port
-   to build.
+   A wire → wire verb does not see the value the caller reads, so that check stays
+   where a target can express it: `tests/conformance/python/fp32_nan_check.py`
+   requires the materialized `msg.somefp32` / `somefloatarray[i]` to be a NaN where
+   the wire held one, and the exact number everywhere else. It also drives the
+   **streaming** surface — `recode` is one-shot in all three harnesses — at chunk
+   widths 1, 3 and 4096, where 3 splits the 4-byte fp32 word rather than landing
+   beside it. (That sweep cannot move to `check_chunk_invariance.py`: that driver
+   compares parsed JSON values, and two separately parsed NaNs are never equal in
+   python.) It runs inside the engine loop and re-asserts `sofab.IMPL` in its own
+   process, because corelib-py's pure and native halves narrow and widen fp32 with
+   separate code and the shared driver — a subprocess inheriting `SOFAB_PUREPYTHON`
+   — selects an engine but cannot assert one. It **imports the shared fixture
+   table** rather than carrying one, so the two cannot drift apart.
 
    Two more things the ports state rather than imply. Carrying raw wire bytes
    must **not** be read as "the field was present": MESSAGE_SPEC §2 decides
@@ -7899,7 +7877,7 @@ A reimplementation is **conformant** when it reproduces these gates:
    dart declare `vecf32ad` — the same `fp32[3]` as `vecf32a` but with a default
    — beside their existing subject, so all three now carry the array §2 row.
    That row matters most exactly there: ts and dart are the two ports keeping a
-   per-**array** raw-bits companion (a `Uint8Array | null`, a bit-exact
+   per-**array** raw-bits companion (a `Uint8Array | null`, a
    `Float32List` copy), which is the code most likely to derive presence from
    "raw bytes were captured" rather than from "value ≠ default". Beside it, and
    independent of it, ts and dart keep the **inverse** row on the
@@ -7907,24 +7885,8 @@ A reimplementation is **conformant** when it reproduces these gates:
    must re-encode **verbatim**, count word included (measured green in both).
    Because those two rows can substitute for each other, each suite pins the
    number of rows of **each kind** (`--expect` *and* `--expect-normalize`), not
-   just the total. And the python leg pins an
-   **outcome, not a mechanism**: generated python overrides no raw-bits hook
-   (`backend.go` emits `write_float32`, `visitor.go` routes `on_float32`), so
-   what holds the bits together is corelib-py's hand-written widening on the
-   ordinary path, and on x86-64 even *that* is invisible — bare `struct`
-   round-trips an sNaN unharmed because SSE moves do not quiet, so deleting the
-   manual path stays green here and would only fail where the platform
-   normalizes (measured, three ways: promoting a signaling NaN to quiet in the
-   **emitted encode path** turns each suite red on the shared driver and on
-   nothing else — 2 rows in ts and dart, where the mutation can be exact, and 4
-   in python, where a NaN can only be quieted by replacing it wholesale; the
-   same promotion in the emitted **decode** path turns the python driver's value
-   oracle red on all four surfaces, 16 value failures beside 16 re-encode ones;
-   and a corelib copy whose `_pack_f32_bits` returns `0x7FC00000` turns six
-   fixtures red on the re-encode oracle only, the value oracle staying green,
-   which is the two legs being independent). The eight native-`fp32` targets are
-   untested for the same rule; §6.5 says the natural implementation meets it on
-   its own, which is an implementation note rather than a coverage exemption.
+   just the total. The other targets do not run this table yet; their corelibs'
+   own suites cover the rule.
 
    **Kotlin is native-`fp32` on two of its three targets and double-only on the
    third.** On Kotlin/JS a `Float` is a JS number, so the same widening quiets a
