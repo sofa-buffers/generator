@@ -366,8 +366,8 @@ func TestGoArrayElementWidth(t *testing.T) {
 		// u64 spans the callback parameter's own range: nothing to bound, and the
 		// element is stored as delivered.
 		"case 2:\n\t\tm.Wa = append(m.Wa, v)",
-		// fp32 has no integer width at all.
-		"case 4:\n\t\tm.Fa = append(m.Fa, v)",
+		// fp32 has no integer width at all, so its slice goes to the corelib.
+		"case 4:\n\t\treturn &m.Fa",
 	} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("m.go missing element width guard %q:\n%s", want, msg)
@@ -1600,4 +1600,38 @@ func between(src, start, end string) string {
 		return rest[:j]
 	}
 	return rest
+}
+
+// A float array hands its slice to the corelib instead of taking one callback
+// per element, in a struct and in a union alike. The assertion beside it turns a
+// corelib that never asks for the slice into a compile error.
+func TestGoFloatArraysNameTheirDestination(t *testing.T) {
+	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
+		"      fa: { id: 0, type: array, items: { type: fp32, count: 5 } }\n" +
+		"      da: { id: 1, type: array, items: { type: fp64 } }\n" +
+		"      u:\n        id: 2\n        type: union\n        oneof:\n" +
+		"          a: { id: 1, type: array, items: { type: fp32, count: 5 } }\n" +
+		"          b: { id: 2, type: u8 }\n"
+	files := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})
+	all := ""
+	for _, f := range files {
+		all += f
+	}
+	for _, want := range []string{
+		"func (m *M) ArrayFloat32Dest(id sofab.ID) *[]float32 {\n\tswitch id {\n\tcase 0:\n\t\treturn &m.Fa\n\t}\n\treturn nil\n}",
+		"func (m *M) ArrayFloat64Dest(id sofab.ID) *[]float64 {\n\tswitch id {\n\tcase 1:\n\t\treturn &m.Da\n\t}\n\treturn nil\n}",
+		"var _ sofab.Float32ArrayVisitor = (*M)(nil)",
+		"var _ sofab.Float64ArrayVisitor = (*M)(nil)",
+		"func (m *M_U) ArrayFloat32Dest(id sofab.ID) *[]float32 {\n\tswitch id {\n\tcase 1:\n\t\treturn &m.optA\n\t}\n\treturn nil\n}",
+		"var _ sofab.Float32ArrayVisitor = (*M_U)(nil)",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing:\n%s", want)
+		}
+	}
+	for _, not := range []string{"ArrayFloat32(", "ArrayFloat64(", "(*M_U) ArrayFloat64Dest", "Float64ArrayVisitor = (*M_U)"} {
+		if strings.Contains(all, not) {
+			t.Errorf("%q is emitted for nothing", not)
+		}
+	}
 }

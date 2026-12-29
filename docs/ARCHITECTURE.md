@@ -1371,6 +1371,17 @@ route by `(scope, id)` and are forward-compatible (skip unknown ids).
    view a `UByteArray` field offers IS that field's backing array and there is no
    second pass to copy anything back. The remaining corelibs have not taken it.
 
+   **Float arrays in blocks (Go, `Float32ArrayVisitor`/`Float64ArrayVisitor`).**
+   A generated type with an fp32 or fp64 array implements `ArrayFloat32Dest(id)
+   *[]float32` or its fp64 twin instead of the per-element callback. corelib-go
+   asks once per array, right after `ArrayBegin` checked the count and opened the
+   slice, and appends the elements in blocks, one copy per block on a
+   little-endian host. The slice grows only by what arrived, so a truncated array
+   reads as it did per element. Each such type asserts the interface, so a
+   corelib-go without it fails to compile rather than dropping the elements. The
+   matrix collectors do the same for a float row. Integer elements stay
+   per-element: their declared width is checked in the generated arm.
+
    String/blob
    callbacks take a **single-shot fast path** — when the whole payload arrives in
    one chunk (`offset == 0 && chunk_len >= total`) they build the value straight

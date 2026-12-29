@@ -164,6 +164,7 @@ and `string` is `String_`. Those names are:
 - the `sofab.Visitor` decode callbacks every generated type implements:
   `Unsigned`, `Signed`, `Float32`, `Float64`, `FixlenBegin`, `String`, `Bytes`,
   `ArrayBegin`, `ArrayUnsigned`, `ArraySigned`, `ArrayFloat32`, `ArrayFloat64`,
+  `ArrayFloat32Dest`, `ArrayFloat64Dest`,
   `ArrayEnd`, `BeginSequence`, `EndSequence`, and the embedded `VisitorBase`;
 - the embedded `StringCheck` of a type with a string field, and what it
   provides: `UTF8Valid`, `SetStringCheck`;
