@@ -25,6 +25,7 @@ var goVisitorMembers = map[string]bool{
 	"FixlenBegin": true, "String": true, "Bytes": true,
 	"ArrayBegin": true, "ArrayUnsigned": true, "ArraySigned": true,
 	"ArrayFloat32": true, "ArrayFloat64": true, "ArrayEnd": true,
+	"ArrayFloat32Dest": true, "ArrayFloat64Dest": true,
 	"BeginSequence": true, "EndSequence": true,
 	"VisitorBase": true,
 }

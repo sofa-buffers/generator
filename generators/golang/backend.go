@@ -1322,16 +1322,18 @@ func (g *gen) emitVisitorMethods(f *gofile, typeName string, fields []*ir.Field,
 			switch {
 			case isNativeArrayElem(fld.Elem):
 				arrBegin = append(arrBegin, arm(fld.ID, g.arrayBeginBody(fld, acc, sel, spare, g.goArrayElem(fld.Elem, fld.ElemRef, fld.ElemItems))))
-				elemArm := arm(fld.ID, widthGuard(fld.Elem, fld.ElemRef)+g.elemAppendStmt(acc, fld.Elem, fld.ElemRef))
+				elemArm := func() string {
+					return arm(fld.ID, widthGuard(fld.Elem, fld.ElemRef)+g.elemAppendStmt(acc, fld.Elem, fld.ElemRef))
+				}
 				switch {
 				case isUnsignedNativeArray(fld.Elem):
-					uArr = append(uArr, elemArm)
+					uArr = append(uArr, elemArm())
 				case isSignedNativeArray(fld.Elem):
-					sArr = append(sArr, elemArm)
+					sArr = append(sArr, elemArm())
 				case fld.Elem == ir.KindFP32:
-					f32Arr = append(f32Arr, elemArm)
+					f32Arr = append(f32Arr, arm(fld.ID, "return &"+acc))
 				default:
-					f64Arr = append(f64Arr, elemArm)
+					f64Arr = append(f64Arr, arm(fld.ID, "return &"+acc))
 				}
 			default: // wrapper-sequence array (string/blob/struct/union/nested)
 				// The collector appends into the slice it is handed, so the arm hands
@@ -1368,8 +1370,19 @@ func (g *gen) emitVisitorMethods(f *gofile, typeName string, fields []*ir.Field,
 	emitIDSwitch(f, recv, "Bytes(id sofab.ID, total, offset int, chunk []byte) error", blob)
 	emitIDSwitch(f, recv, "ArrayUnsigned(id sofab.ID, _ int, v uint64) error", uArr)
 	emitIDSwitch(f, recv, "ArraySigned(id sofab.ID, _ int, v int64) error", sArr)
-	emitIDSwitch(f, recv, "ArrayFloat32(id sofab.ID, _ int, v float32) error", f32Arr)
-	emitIDSwitch(f, recv, "ArrayFloat64(id sofab.ID, _ int, v float64) error", f64Arr)
+	// A float array has no element width to check, so the corelib appends its
+	// elements in blocks to the slice ArrayBegin opened. The assertion makes a
+	// corelib that would not ask for the slice a compile error.
+	emitIDSwitch(f, recv, "ArrayFloat32Dest(id sofab.ID) *[]float32", f32Arr)
+	emitIDSwitch(f, recv, "ArrayFloat64Dest(id sofab.ID) *[]float64", f64Arr)
+	if len(f32Arr) > 0 {
+		f.line("var _ sofab.Float32ArrayVisitor = (*%s)(nil)", typeName)
+		f.blank()
+	}
+	if len(f64Arr) > 0 {
+		f.line("var _ sofab.Float64ArrayVisitor = (*%s)(nil)", typeName)
+		f.blank()
+	}
 
 	if len(seq) > 0 {
 		f.line("%sBeginSequence(id sofab.ID) (sofab.Visitor, error) {", recv)
@@ -1486,12 +1499,12 @@ func (g *gen) arrayBeginBody(fld *ir.Field, acc, sel, spare, elemType string) st
 	return body + sel + fmt.Sprintf("%s = make([]%s, 0, count)", acc, elemType)
 }
 
-// elemAppendStmt appends one native array element, narrowed to the declared
+// elemAppendStmt appends one integer array element, narrowed to the declared
 // element width. The widthGuard on the line above is what makes the conversion a
 // narrowing and not the §7.1 mask: a value outside the width is already refused.
 func (g *gen) elemAppendStmt(acc string, elem ir.Kind, ref *ir.TypeRef) string {
 	switch elem {
-	case ir.KindU64, ir.KindI64, ir.KindFP32, ir.KindFP64:
+	case ir.KindU64, ir.KindI64:
 		return fmt.Sprintf("%s = append(%s, v)", acc, acc)
 	case ir.KindBool:
 		return fmt.Sprintf("%s = append(%s, v != 0)", acc, acc)
