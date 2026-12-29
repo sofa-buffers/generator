@@ -273,9 +273,8 @@ class _Widths__Visitor implements Visitor {
     private int ai = 0;                 // index into the primitive array currently being filled
     private int askip = 0;              // elements left to discard from a wire-type-contradictory array (S7.3)
     private int afill = 0;              // elements still expected by an armed native-array fill (S7.3)
-    private int[] stk = new int[16];    // sequence scope stack (unboxed, was ArrayDeque<Integer>)
+    private int[] stk = new int[1];    // sequence scope stack (unboxed, was ArrayDeque<Integer>)
     private int sp = 0;
-    private final PayloadAcc acc = new PayloadAcc();
     _Widths__Visitor(Widths msg) { m = msg; }
 
     public void unsigned(int id, long value) {

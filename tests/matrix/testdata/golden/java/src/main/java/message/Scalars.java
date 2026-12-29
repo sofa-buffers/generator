@@ -195,9 +195,8 @@ class _Scalars__Visitor implements Visitor {
     private int askip = 0;              // elements left to discard from a wire-type-contradictory array (S7.3)
     private int afill = 0;              // elements still expected by an armed native-array fill (S7.3)
     private int atgt = 0;               // which destination the armed fill writes into
-    private int[] stk = new int[16];    // sequence scope stack (unboxed, was ArrayDeque<Integer>)
+    private int[] stk = new int[1];    // sequence scope stack (unboxed, was ArrayDeque<Integer>)
     private int sp = 0;
-    private final PayloadAcc acc = new PayloadAcc();
     _Scalars__Visitor(Scalars msg) { m = msg; }
 
     public void unsigned(int id, long value) {
