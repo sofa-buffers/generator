@@ -247,9 +247,10 @@ def blob(fid: int, b: bytes) -> bytes:
     return fixlen(fid, SUB_BLOB, b)
 
 
-# A signaling fp32 NaN with payload bits (0x7fa00001: quiet bit clear), which a
-# double-only target can only re-encode from the wire word it kept (§4.6).
+# A signaling fp32 NaN with payload bits (0x7fa00001: quiet bit clear), and the
+# canonical NaN that every target writes in its place (§4.6).
 SNAN32 = bytes.fromhex("0100a07f")
+NAN32 = bytes.fromhex("0000c07f")
 
 
 def uarray(fid: int, values) -> bytes:
@@ -323,6 +324,12 @@ OTHER = b"".join([
 ])
 
 EMPTY = b""
+
+
+def reencoded(wire: bytes) -> bytes:
+    """What a decode of `wire` writes back: the same bytes, its one NaN canonical."""
+    return wire.replace(fixlen(F, SUB_FP32, SNAN32), fixlen(F, SUB_FP32, NAN32))
+
 
 IMAGES = (("empty", EMPTY), ("full", FULL), ("sparse", SPARSE), ("defaults", DEFAULTS),
           ("held_default_option", HELD_DEFAULT_OPTION), ("other", OTHER))
@@ -416,9 +423,10 @@ def check(h, inputs, tails, jobs=8):
         if lines:
             out.append(f"{cname}: the destination differs from a fresh decode of {nxt}:\n"
                        + "\n".join(lines[:12]))
-        if hexed != data[nxt].hex():
+        want = reencoded(data[nxt]).hex()
+        if hexed != want:
             out.append(f"{cname}: re-encodes to {hexed or '(empty)'}, "
-                       f"want {data[nxt].hex() or '(empty)'}")
+                       f"want {want or '(empty)'}")
         return out
 
     controls = [("empty", n, None) for n in names]

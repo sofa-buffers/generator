@@ -336,44 +336,36 @@ for ENGINE in $ENGINES; do
     python3 "$ROOT/tests/conformance/python/ownership_check.py" "$WORK/proj" "$ENGINE" \
         || { echo "FAIL: [$ENGINE] a decoded field aliased the buffer it was decoded from"; exit 1; }
 
-    # fp32 bit-exactness, signaling NaNs included (CORELIB_PLAN §6.5 /
-    # MESSAGE_SPEC §4.6, generator#414). A Python float is a double, and IEEE
-    # widening an fp32 signaling NaN into one SETS the quiet bit while keeping
-    # the payload (§6.5's diagram: 0x7F800001 -> 0x7FC00001), so decode ->
-    # re-encode stops reproducing the 4 wire bytes. TypeScript (#235) and Dart
-    # (#226) -- the other two double-only targets -- each pin this after a real
-    # defect; python had no NaN case at all.
+    # Every fp32 NaN goes back out as the canonical 0x7FC00000, and every other
+    # value with its exact bits (CORELIB_PLAN §4.6).
     #
     # In the loop for the reason the legs above are: corelib-py's pure and native
     # engines carry SEPARATE fp32 narrowing/widening code (`_core.py` vs
     # `_speedups.pyx`), so a single-engine leg proves nothing about the other.
     #
     # The round-trip itself is the shared driver's, run over the harness's
-    # `recode` verb -- wire -> object -> wire with no JSON in the middle, because
-    # `decode | encode` is measurably lossy here (an sNaN comes back as the
-    # canonical payload-less quiet NaN 0x7FC00000, so a block built on the JSON
-    # verbs would be vacuous or falsely red). ts and dart run the same table over
-    # the same verb (generator#468); the fixtures are derived from example.yaml's
-    # own two fp32 positions.
-    echo "==> fp32 signaling-NaN bit-exact round-trip, engine=$ENGINE (§6.5, generator#414)"
+    # `recode` verb -- wire -> object -> wire with no JSON in the middle. ts and dart
+    # run the same table over the same verb (generator#468); the fixtures are derived
+    # from example.yaml's own two fp32 positions.
+    echo "==> fp32 NaN round-trip, engine=$ENGINE (CORELIB_PLAN §4.6)"
     python3 "$ROOT/tests/conformance/lib/check_fp32_nan.py" "python/$ENGINE" \
         --schema "$ROOT/examples/messages/example.yaml" \
         --scalar-message myfirstmessage --scalar-field somefp32 \
         --array-message myfirstmessage --array-field somefloatarray \
         --expect 9 --expect-normalize 2 --cwd "$WORK/proj" -- python3 harness.py \
-        || { echo "FAIL: [$ENGINE] an fp32 payload changed across decode -> re-encode"; exit 1; }
+        || { echo "FAIL: [$ENGINE] an fp32 value was re-encoded with the wrong bytes"; exit 1; }
 
     # ...and the two oracles that verb cannot reach, which stay python's: the
-    # MATERIALIZED value (§6.5's second named oracle -- a wire -> wire subprocess
-    # has no field access) and the STREAMING decode surface (`recode` is one-shot
-    # in all three harnesses, and chunk 3 deliberately splits the 4-byte fp32
-    # word). It runs the SAME fixture table, imported from the shared driver, and
-    # asserts the engine in its own process (generator#451) -- the driver above
-    # inherits SOFAB_PUREPYTHON and so selects an engine but cannot assert one.
+    # MATERIALIZED value (a wire -> wire subprocess has no field access) and the
+    # STREAMING decode surface (`recode` is one-shot in all three harnesses, and
+    # chunk 3 deliberately splits the 4-byte fp32 word). It runs the SAME fixture
+    # table, imported from the shared driver, and asserts the engine in its own
+    # process (generator#451) -- the driver above inherits SOFAB_PUREPYTHON and so
+    # selects an engine but cannot assert one.
     echo "==> fp32 value + streaming oracles, engine=$ENGINE (§6.5, generator#414)"
     python3 "$ROOT/tests/conformance/python/fp32_nan_check.py" "$WORK/proj" "$ENGINE" \
         "$ROOT/examples/messages/example.yaml" \
-        || { echo "FAIL: [$ENGINE] an fp32 payload did not survive the materialized-value or streaming oracle (§6.5)"; exit 1; }
+        || { echo "FAIL: [$ENGINE] an fp32 value failed the materialized-value or streaming oracle"; exit 1; }
 
     # CORELIB_PLAN §4.4 -- tolerant on decode, canonical on encode -- driven from
     # the shared `boolean_tolerant` vectors (crucible#189) through all three

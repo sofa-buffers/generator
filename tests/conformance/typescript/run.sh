@@ -910,16 +910,10 @@ for surface in decode streamdecode; do
         --cwd "$VW/conf" -- "$TH"
 done
 
-# fp32 signaling-NaN bit-for-bit round-trip (issue #235). A JS number is a 64-bit
-# double, and widening an fp32 sNaN into one QUIETS it (0x7F800001 -> 0x7FC00001),
-# so generated code that stores the number alone can never re-emit those bits
-# (MESSAGE_SPEC S4.6). The fix routes both fp32 positions through corelib-ts's raw
-# channel (readFp32Raw / readFp32ArrayRaw, writeFixlen(fp32) / writeFp32ArrayRaw).
-# Nothing exercised this before, which is how the defect survived: `recode` is
-# wire -> object -> wire with no JSON detour, because JSON renders every NaN as
-# null and could not tell a signaling one from a quiet one. Covers a signaling
-# (0x7F800001), a quiet/payload (0x7FC00001) and a negative NaN, at the scalar
-# position AND at an fp32[] element position.
+# Every fp32 NaN goes back out as the canonical 0x7FC00000, and every other value
+# with its exact bits (CORELIB_PLAN S4.6), at the scalar position and at an fp32[]
+# element. `recode` is wire -> object -> wire with no JSON detour, because JSON
+# renders every NaN as null.
 #
 # The table is the shared one (generator#468): all three double-only targets run
 # the same fixtures over the same `recode` verb, derived from each suite's own
@@ -930,7 +924,7 @@ done
 # array row expressible here: it is this target's per-array raw-bits companion
 # (`Uint8Array | null`) that a presence flag is most likely to be derived from.
 # Both row kinds are pinned by count, so one silently becoming the other fails.
-echo "==> [$VL] fp32 signaling-NaN bit-exact round-trip (issue #235)"
+echo "==> [$VL] fp32 NaN round-trip (CORELIB_PLAN S4.6)"
 python3 "$ROOT/tests/conformance/lib/check_fp32_nan.py" "TypeScript $VL" \
     --schema "$WORK/conf.yaml" \
     --scalar-message vecf32 --scalar-field a \

@@ -877,20 +877,17 @@ for surface in decode streamdecode; do
         -- "$WORK/conf/harness"
 done
 
-# fp32 signaling-NaN bit-for-bit round-trip (issue #226): a Dart double quiets an
-# fp32 sNaN, so the generated code must route through corelib-dart's raw-bits API
-# (onFp32Bits / writeFp32Bits) and a bit-exact Float32List copy. `recode` is
-# wire -> object -> wire (no JSON), so an sNaN must survive decode+re-encode. Cover
-# a signaling (0x7F800001), a payload/quiet (0x7FC00001), and a negative NaN, both
-# as a scalar (vecf32, id 0) and as fp32 array elements (vecf32a, count 3).
+# Every fp32 NaN goes back out as the canonical 0x7FC00000, and every other value
+# with its exact bits (CORELIB_PLAN §4.6), as a scalar (vecf32, id 0) and as fp32
+# array elements (vecf32a, count 3). `recode` is wire -> object -> wire (no JSON).
 #
 # The table is the shared one (generator#468), so this suite now also carries the
 # rows its own block never had: a negative SIGNALING NaN, the 2.5 control, and
 # the §2 rows that an explicitly-encoded default still normalizes away. The array
 # §2 row needs a field that DECLARES a default, which vecf32a deliberately does
-# not, so vecf32ad carries it -- the row that pins that this target's bit-exact
+# not, so vecf32ad carries it -- the row that pins that this target's
 # `Float32List` copy is not what decides the field is present.
-echo "==> fp32 signaling-NaN bit-exact round-trip (issue #226)"
+echo "==> fp32 NaN round-trip (CORELIB_PLAN §4.6)"
 python3 "$ROOT/tests/conformance/lib/check_fp32_nan.py" "Dart" \
     --schema "$WORK/conf.yaml" \
     --scalar-message vecf32 --scalar-field a \
