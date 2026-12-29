@@ -1125,18 +1125,25 @@ messages:
 			"(_Loc::Root, 2) => 0,",                            // declared u32 array: elements store normally
 			"(_Loc::Root, 3) => 0,",                            // declared i32 array: likewise
 			"sofab::ArrayKind::Fp32 => match (self.cur, id) {", // subtype-keyed fixlen arm (#259)
-			"(_Loc::Root, 4) => 0,",                            // declared fp32 array: disarms under Fp32 (#193)
-			"_ => count,",                                      // every other id (scalar or unknown) discards
+			"_ => count,", // every other id (scalar or unknown) discards
 		} {
 			if !strings.Contains(m, want) {
 				t.Errorf("message.rs (%v) missing §7.3 array-at-scalar guard %q:\n%s", cfg, want, m)
 			}
 		}
-		// The guard sits in every callback a scalar shares: unsigned(), signed(),
-		// and fp32() (the schema has an fp32 array, so that callback is emitted;
-		// there is no fp64, so three occurrences, not four).
-		if n := strings.Count(m, "if self.askip > 0 { self.askip -= 1; return; }"); n != 3 {
-			t.Errorf("message.rs (%v): want the §7.3 guard in unsigned(), signed() and fp32(), got %d", cfg, n)
+		// The guard sits in every callback a scalar shares with array elements:
+		// unsigned(), signed() and, on corelib-rs-no-std, fp32(). corelib-rs
+		// delivers float array elements through fp32_run() instead, so there the
+		// declared fp32 array needs no disarm either.
+		wantN, wantDisarm := 2, false
+		if cfg["corelib"] == "rs-no-std" {
+			wantN, wantDisarm = 3, true
+		}
+		if n := strings.Count(m, "if self.askip > 0 { self.askip -= 1; return; }"); n != wantN {
+			t.Errorf("message.rs (%v): want the §7.3 guard %d times, got %d", cfg, wantN, n)
+		}
+		if got := strings.Contains(m, "(_Loc::Root, 4) => 0,"); got != wantDisarm {
+			t.Errorf("message.rs (%v): fp32 array disarms askip = %v, want %v", cfg, got, wantDisarm)
 		}
 	}
 
@@ -1226,23 +1233,30 @@ messages:
 	} {
 		cfg := tc.cfg
 		m := moduleFromYAML(t, src, cfg)
-		for _, want := range []string{
-			// Skip counter: each fp field disarms only under its own subtype's arm,
-			// so the other subtype falls through to `_ => count` and is discarded.
-			"sofab::ArrayKind::Fp32 => match (self.cur, id) {\n                (_Loc::Root, 1) => 0,\n                _ => count,\n            },",
-			"sofab::ArrayKind::Fp64 => match (self.cur, id) {\n                (_Loc::Root, 2) => 0,\n                _ => count,\n            },",
+		// Skip counter: each fp field disarms only under its own subtype's arm,
+		// so the other subtype falls through to `_ => count` and is discarded.
+		// corelib-rs delivers no fp element to a callback a scalar shares, so
+		// there an fp header arms no discard at all.
+		skip := []string{"            },\n            _ => 0,\n        };\n        self.afill"}
+		if cfg["corelib"] == "rs-no-std" {
+			skip = []string{
+				"sofab::ArrayKind::Fp32 => match (self.cur, id) {\n                (_Loc::Root, 1) => 0,\n                _ => count,\n            },",
+				"sofab::ArrayKind::Fp64 => match (self.cur, id) {\n                (_Loc::Root, 2) => 0,\n                _ => count,\n            },",
+			}
+		}
+		for _, want := range append(skip,
 			// Fill counter: same keying, so a contradicting header arms nothing.
 			"sofab::ArrayKind::Fp32 => match (self.cur, id) {\n                (_Loc::Root, 1) => count,\n                _ => 0,\n            },",
 			"sofab::ArrayKind::Fp64 => match (self.cur, id) {\n                (_Loc::Root, 2) => count,\n                _ => 0,\n            },",
 			// Target match: keyed by (kind, loc, id), with the schema `count` bound
 			// and the clear both INSIDE the kind-matched arm.
 			"match (kind, self.cur, id) {",
-			"(sofab::ArrayKind::Fp32, _Loc::Root, 1) => { if count > 4 { self.inv = true; self.afill = 0; return; }; self.m.f32s.clear()" + tc.size("f32s") + " },",
-			"(sofab::ArrayKind::Fp64, _Loc::Root, 2) => { if count > 6 { self.inv = true; self.afill = 0; return; }; self.m.f64s.clear()" + tc.size("f64s") + " },",
+			"(sofab::ArrayKind::Fp32, _Loc::Root, 1) => { if count > 4 { self.inv = true; self.afill = 0; return; }; self.m.f32s.clear()"+tc.size("f32s")+" },",
+			"(sofab::ArrayKind::Fp64, _Loc::Root, 2) => { if count > 6 { self.inv = true; self.afill = 0; return; }; self.m.f64s.clear()"+tc.size("f64s")+" },",
 			// Integer arrays are unaffected: no second header word, so no subtype to
 			// contradict.
-			"(sofab::ArrayKind::Unsigned, _Loc::Root, 3) => { if count > 8 { self.inv = true; self.afill = 0; return; }; self.m.ints.clear()" + tc.size("ints") + " },",
-		} {
+			"(sofab::ArrayKind::Unsigned, _Loc::Root, 3) => { if count > 8 { self.inv = true; self.afill = 0; return; }; self.m.ints.clear()"+tc.size("ints")+" },",
+		) {
 			if !strings.Contains(m, want) {
 				t.Errorf("message.rs (%v) missing subtype-keyed fixlen arm %q:\n%s", cfg, want, m)
 			}
@@ -1344,8 +1358,16 @@ messages:
 		if strings.Contains(m, "fn fp64(") {
 			t.Fatalf("message.rs (%v) should NOT override fp64():\n%s", cfg, m)
 		}
-		// Fp32 elements arrive at the overridden fp32(), so they must be counted
-		// out; the fp64 header delivers nothing, so it arms nothing.
+		// On corelib-rs-no-std Fp32 elements arrive at the overridden fp32(), so
+		// they must be counted out; the fp64 header delivers nothing, so it arms
+		// nothing. corelib-rs hands them to fp32_run(), which drops them, so
+		// neither fp header arms anything.
+		fp32Arm := ""
+		if cfg["corelib"] == "rs-no-std" {
+			fp32Arm = "            sofab::ArrayKind::Fp32 => count,\n"
+		} else if !strings.Contains(m, "fn fp32_run(&mut self, _id: sofab::Id, _run: &[[u8; 4]]) {}") {
+			t.Errorf("message.rs (%v) must drop an fp32 array at the scalar's id:\n%s", cfg, m)
+		}
 		want := "        self.askip = match kind {\n" +
 			"            sofab::ArrayKind::Unsigned => match (self.cur, id) {\n" +
 			"                _ => count,\n" +
@@ -1353,7 +1375,7 @@ messages:
 			"            sofab::ArrayKind::Signed => match (self.cur, id) {\n" +
 			"                _ => count,\n" +
 			"            },\n" +
-			"            sofab::ArrayKind::Fp32 => count,\n" +
+			fp32Arm +
 			"            _ => 0,\n" +
 			"        };"
 		if !strings.Contains(m, want) {
@@ -1370,7 +1392,7 @@ messages:
     payload:
       f:    { id: 2, type: fp64 }
       keep: { id: 4, type: u32 }
-`, nil)
+`, map[string]any{"corelib": "rs-no-std"})
 	if !strings.Contains(mirror, "            sofab::ArrayKind::Fp32 => 0,\n            _ => count,\n        };") {
 		t.Errorf("fp64-only message.rs must arm 0 for the undelivered Fp32 header:\n%s", mirror)
 	}
@@ -1384,7 +1406,7 @@ messages:
     payload:
       f:    { id: 2, type: array, items: { type: fp64, count: 4 } }
       keep: { id: 4, type: u32 }
-`, nil)
+`, map[string]any{"corelib": "rs-no-std"})
 	if !strings.Contains(arr, "sofab::ArrayKind::Fp64 => match (self.cur, id) {\n                (_Loc::Root, 2) => 0,\n                _ => count,\n            },") {
 		t.Errorf("declared fp64[] must keep arming the discard counter at other ids:\n%s", arr)
 	}

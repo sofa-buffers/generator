@@ -1329,6 +1329,18 @@ route by `(scope, id)` and are forward-compatible (skip unknown ids).
    index; `on_array_begin` keeps the declared element width, which the decoder
    applies per element.
 
+   **Float arrays in runs (Rust `corelib: rs`, `Visitor::fp32_run`/`fp64_run`).**
+   corelib-rs delivers the elements of a float array as slices of their wire
+   bytes, as many at once as the chunk holds, and `sofab::arrays::append` adds a
+   slice to the destination (`Vec` or `heapless::Vec`). On a little-endian host
+   that is one block copy. The generated arm names the field's destination and
+   nothing else; the count bound, the receiver cap and the §7.3 kind check stay in
+   `array_begin`, which leaves `afill` at 0 for a refused or mistyped header. The
+   trait's default passes each element on to `fp32()`/`fp64()`, so a visitor that
+   uses a float kind only as a scalar overrides the run callback with an empty
+   body. corelib-rs-no-std keeps the per-element delivery: one callback per kind
+   is the smaller code. Integer elements stay per-element on both.
+
    **Optional bulk element hand-off (Java and Kotlin, `Visitor.arrayBulk`/`arrayBulkEnd`).**
    A flat visitor pays its per-callback routing *per element*, which for a short
    integer array is the whole cost of decoding it. corelib-java therefore offers
@@ -3263,6 +3275,8 @@ it. Every backend emits the same two-part shape:
   `kind`**; `0` otherwise. The fp kinds are armed too, not just the integer ones:
   an fp array's elements reach the `fp32`/`fp64` callbacks, which a scalar
   `fp32`/`fp64` field shares (generator#193), so the same blind spot exists there.
+  The exception is `rust` with `corelib: rs`: its float elements arrive at
+  `fp32_run`/`fp64_run`, which no scalar shares, so no fp header arms `askip`.
 - in `unsigned` / `signed` (and `fp32` / `fp64`), discard while armed:
   `if askip > 0 { askip -= 1; return; }`.
 

@@ -675,10 +675,11 @@ func visitorUseOf(fs []frame) visitorUse {
 }
 
 // emitArraySkipGuard prepends the §7.3 discard clause to unsigned()/signed()
-// (generator#183) and fp32()/fp64() (generator#193). corelib-rs delivers an
+// (generator#183) and fp32()/fp64() (generator#193). The corelib delivers an
 // array element-by-element through the very callback a lone scalar uses, so a
 // field id declared as a SCALAR that receives an ARRAY header (integer arrays via
-// unsigned/signed, fp arrays via fp32/fp64) would otherwise store the elements —
+// unsigned/signed, fp arrays via fp32/fp64 where !floatRuns) would otherwise
+// store the elements —
 // the one wire-type contradiction the id dispatch cannot detect on
 // its own. array_begin arms askip with the announced element count; here they
 // are discarded one by one, which self-terminates without an array-end callback
@@ -845,7 +846,14 @@ func (g *gen) emitArraySkipArm(f *rfile, fs []frame, use visitorUse, arrSkip boo
 		f.line("            },")
 	}
 	f.line("        self.askip = match kind {")
-	g.emitArrayKindArms(f, fs, emit, rest)
+	if g.floatRuns() {
+		// No fp element ever reaches a scalar callback, so none needs discarding.
+		emit("sofab::ArrayKind::Unsigned", wantUnsignedArrayElem)
+		emit("sofab::ArrayKind::Signed", wantSignedArrayElem)
+		f.line("            _ => 0,")
+	} else {
+		g.emitArrayKindArms(f, fs, emit, rest)
+	}
 	f.line("        };")
 }
 
@@ -1503,10 +1511,18 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 	g.emitScalarVisit(f, "signed", "sofab::Signed", arms, arrSkip)
 
 	if use.fp32 {
-		g.emitFloatVisit(f, fs, ir.KindFP32, "fp32", "f32", arrSkip)
+		if g.floatRuns() {
+			g.emitFloatRunVisit(f, fs, ir.KindFP32, "fp32", "f32", 4)
+		} else {
+			g.emitFloatVisit(f, fs, ir.KindFP32, "fp32", "f32", arrSkip)
+		}
 	}
 	if use.fp64 {
-		g.emitFloatVisit(f, fs, ir.KindFP64, "fp64", "f64", arrSkip)
+		if g.floatRuns() {
+			g.emitFloatRunVisit(f, fs, ir.KindFP64, "fp64", "f64", 8)
+		} else {
+			g.emitFloatVisit(f, fs, ir.KindFP64, "fp64", "f64", arrSkip)
+		}
 	}
 
 	g.emitFixlenBegin(f, fs, use)
@@ -2409,6 +2425,68 @@ func arrayWidthGuard(k ir.Kind, ref *ir.TypeRef) string {
 // refuses a count-less array there, allow_dynamic or not.
 func (g *gen) limArrayStore(expr string) string {
 	return fmt.Sprintf("{ if !self.lim { %s; } }", expr)
+}
+
+// floatRuns reports whether the corelib hands float array elements over in runs
+// (corelib-rs: Visitor::fp32_run / fp64_run) instead of one by one through
+// fp32() / fp64(). corelib-rs-no-std keeps the per-element delivery: it has one
+// callback per kind, which is the smaller code.
+func (g *gen) floatRuns() bool { return g.std() }
+
+// emitFloatRunVisit emits the two callbacks of one float kind for a corelib with
+// floatRuns: cb() stores scalar fields, cb_run() appends a run of array elements
+// to the destination through sofab::arrays. An array never reaches cb(), nor a
+// scalar cb_run(), so neither needs the askip discard (§7.3). The run callback
+// stores only while array_begin has the array armed: a refused or mistyped
+// header leaves afill at 0.
+//
+// cb_run() is emitted even where the message has no array of this kind: the
+// trait's default passes every element on to cb(), which would store an array
+// that arrives at a scalar's id.
+func (g *gen) emitFloatRunVisit(f *rfile, fs []frame, kind ir.Kind, cb, rtype string, width int) {
+	scalars, runs := &rfile{}, &rfile{}
+	for _, fr := range fs {
+		if fr.kind == fkNestedNative && fr.elemKind == kind {
+			store := fmt.Sprintf("if let Some(_r) = %s.get_mut(self.%s) { sofab::arrays::append(_r, run); }", fr.path, fr.ixVar)
+			if g.limits.arrayHas && fr.elemDyn {
+				store = g.limArrayStore(store)
+			}
+			runs.line("            (_Loc::%s, _) => { %s; },", fr.loc, store)
+			continue
+		}
+		for _, fld := range fr.fields {
+			switch {
+			case fld.Kind == kind:
+				scalars.line("            (_Loc::%s, %d) => %s,", fr.loc, fld.ID, setLeaf(fr, fld, "value"))
+			case fld.Kind == ir.KindArray && fld.Elem == kind:
+				store := fmt.Sprintf("sofab::arrays::append(%s, run)", memberRef(fr, fld))
+				if g.limits.arrayHas && !fld.HasCount {
+					store = g.limArrayStore(store)
+				}
+				runs.line("            (_Loc::%s, %d) => { %s; },", fr.loc, fld.ID, store)
+			}
+		}
+	}
+	if scalars.b.Len() > 0 {
+		f.line("    fn %s(&mut self, id: sofab::Id, value: %s) {", cb, rtype)
+		f.line("        match (self.cur, id) {")
+		f.b.WriteString(scalars.b.String())
+		f.line("            _ => {}")
+		f.line("        }")
+		f.line("    }")
+	}
+	if runs.b.Len() == 0 {
+		f.line("    fn %s_run(&mut self, _id: sofab::Id, _run: &[[u8; %d]]) {} // an array at a scalar id is skipped", cb, width)
+		return
+	}
+	f.line("    fn %s_run(&mut self, id: sofab::Id, run: &[[u8; %d]]) {", cb, width)
+	f.line("        if self.afill == 0 { return; }")
+	f.line("        self.afill -= run.len();")
+	f.line("        match (self.cur, id) {")
+	f.b.WriteString(runs.b.String())
+	f.line("            _ => {}")
+	f.line("        }")
+	f.line("    }")
 }
 
 func (g *gen) emitFloatVisit(f *rfile, fs []frame, kind ir.Kind, cb, rtype string, arrSkip bool) {

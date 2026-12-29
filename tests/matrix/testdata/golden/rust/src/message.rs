@@ -309,19 +309,19 @@ impl<'a> sofab::Visitor for _V<'a> {
         }
     }
     fn fp32(&mut self, id: sofab::Id, value: f32) {
-        if self.askip > 0 { self.askip -= 1; return; } // array delivered at a scalar id
         match (self.cur, id) {
             (_Loc::Root, 5) => self.m.f32 = value,
             _ => {}
         }
     }
+    fn fp32_run(&mut self, _id: sofab::Id, _run: &[[u8; 4]]) {} // an array at a scalar id is skipped
     fn fp64(&mut self, id: sofab::Id, value: f64) {
-        if self.askip > 0 { self.askip -= 1; return; } // array delivered at a scalar id
         match (self.cur, id) {
             (_Loc::Root, 6) => self.m.f64 = value,
             _ => {}
         }
     }
+    fn fp64_run(&mut self, _id: sofab::Id, _run: &[[u8; 8]]) {} // an array at a scalar id is skipped
     fn array_begin(&mut self, id: sofab::Id, kind: sofab::ArrayKind, count: usize) {
         self.askip = match kind {
             sofab::ArrayKind::Unsigned => match (self.cur, id) {
@@ -331,7 +331,7 @@ impl<'a> sofab::Visitor for _V<'a> {
             sofab::ArrayKind::Signed => match (self.cur, id) {
                 _ => count,
             },
-            _ => count,
+            _ => 0,
         };
         self.afill = match kind {
             sofab::ArrayKind::Unsigned => match (self.cur, id) {
