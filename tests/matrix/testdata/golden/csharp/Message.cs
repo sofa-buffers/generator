@@ -192,7 +192,7 @@ internal sealed class _Scalars__Visitor : global::sofab.IVisitor {
     private const int _DEAD = -1;
     private int askip = 0;             // elements left to discard from a wire-type-contradictory array
     private int afill = 0;             // elements still expected by an armed native-array fill (S7.3)
-    private int[] stk = new int[16];   // sequence scope stack (unboxed, was Stack<int>)
+    private int[] stk = new int[1];   // sequence scope stack (unboxed, was Stack<int>)
     private int sp = 0;
     public _Scalars__Visitor(Scalars msg) { m = msg; }
     private const int Root = 0;

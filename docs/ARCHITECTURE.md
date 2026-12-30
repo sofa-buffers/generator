@@ -1403,6 +1403,14 @@ route by `(scope, id)` and are forward-compatible (skip unknown ids).
    matrix collectors do the same for a float row. Integer elements stay
    per-element: their declared width is checked in the generated arm.
 
+   **Float arrays in one copy (C#, `IVisitor.Fp32Array`/`Fp64Array`).** corelib-cs
+   asks for the destination of a float array right after `ArrayBegin`. The generated
+   visitor returns the array `ArrayBegin` has just checked and sized, and the corelib
+   copies the payload in one go, with no width to check. The element arms stay for a
+   corelib without the hook and for matrix rows, whose destination is a `List<T>`. The
+   visitor of a message without a nested scope starts with a scope stack of one slot,
+   growing if an unknown sequence nests.
+
    String/blob
    callbacks take a **single-shot fast path** — when the whole payload arrives in
    one chunk (`offset == 0 && chunk_len >= total`) they build the value straight

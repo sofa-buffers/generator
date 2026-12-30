@@ -864,7 +864,14 @@ func (g *gen) emitVisitor(f *cfile, name, vis string, fields []*ir.Field) {
 	if nativeFill {
 		f.line("    private int afill = 0;             // elements still expected by an armed native-array fill (S7.3)")
 	}
-	f.line("    private int[] stk = new int[16];   // sequence scope stack (unboxed, was Stack<int>)")
+	// A message without a nested scope only ever stacks sequences it does not know,
+	// so it starts with room for one and grows if such a sequence nests: every
+	// decode allocates and zeroes this array.
+	stk := 16
+	if len(fs) == 1 {
+		stk = 1
+	}
+	f.line("    private int[] stk = new int[%d];   // sequence scope stack (unboxed, was Stack<int>)", stk)
 	f.line("    private int sp = 0;")
 	if hasPayloadDest(fs) {
 		f.line("    private global::sofab.PayloadAcc pay;            // lazy: only a string/blob payload split across feeds needs it")
@@ -961,6 +968,8 @@ func (g *gen) emitVisitor(f *cfile, name, vis string, fields []*ir.Field) {
 
 	g.emitFloatVisit(f, fs, ir.KindFP32, "Fp32", "float")
 	g.emitFloatVisit(f, fs, ir.KindFP64, "Fp64", "double")
+	g.emitFloatArrayOffer(f, fs, ir.KindFP32, "Fp32Array", "float")
+	g.emitFloatArrayOffer(f, fs, ir.KindFP64, "Fp64Array", "double")
 
 	g.emitStringCb(f, fs)
 
@@ -1193,6 +1202,41 @@ func hasNativeFill(fs []frame) bool {
 		}
 	}
 	return false
+}
+
+// emitFloatArrayOffer writes the corelib's Fp32Array / Fp64Array hook, which hands
+// over the destination of an fp array so that the corelib copies the payload in one
+// go instead of calling Fp32 / Fp64 per element. Nothing is written for a message
+// without such an array.
+//
+// ArrayBegin runs just before it with the same (scope, id) and has checked the kind
+// and the count and allocated the array at exactly the wire count. Taking the offer
+// also ends the element fill: no element callback follows, and a lone scalar at this
+// id later on must find afill at 0 (MESSAGE_SPEC §7.3).
+//
+// The per-element arms stay emitted: a corelib without the hook uses them, and this
+// is a public method and not an override, so both kinds compile. A matrix row keeps
+// them too, because its destination is a List.
+func (g *gen) emitFloatArrayOffer(f *cfile, fs []frame, elem ir.Kind, cb, ctype string) {
+	var arms []string
+	for _, fr := range fs {
+		if fr.isArr {
+			continue
+		}
+		for _, fld := range fr.fields {
+			if fld.Kind == ir.KindArray && fld.Elem == elem {
+				arms = append(arms, fmt.Sprintf("            case (%s, %d): afill = 0; return %s;", fr.loc, fld.ID, memberRef(fr.path, fld, fr.utype)))
+			}
+		}
+	}
+	if len(arms) == 0 {
+		return
+	}
+	f.line("    public %s[] %s(int id, int count) {", ctype, cb)
+	f.line("        // ArrayBegin has just checked the count and sized the destination.")
+	emitDispatch(f, arms)
+	f.line("        return null;")
+	f.line("    }")
 }
 
 func (g *gen) emitFloatVisit(f *cfile, fs []frame, kind ir.Kind, cb, ctype string) {
