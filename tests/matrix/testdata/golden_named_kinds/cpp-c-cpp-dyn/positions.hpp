@@ -762,17 +762,18 @@ struct Positions : sofab::Message {
                         { sofabgen::RawArray<std::vector<Short>, std::int16_t> _t1{&_e0}; _is.readArray(_t1, _count, 2); }
                     }
                 };
-                static sofab::RowSeq<std::vector<std::vector<Short>>, _R0, 2> _r0; e_rows.reserve(2); _is.readSequence(_r0, e_rows);
+                e_rows.reserve(2);
+                _is.readSequence(_seq.use<sofab::RowSeq<std::vector<std::vector<Short>>, _R0, 2>>(), e_rows);
             }
             break;
         case 16:
-            { static sofab::MessageSeq<std::vector<std::vector<std::uint64_t>>> _r0; _r0.cap = 2; _r0.elemCount = 2; b_rows.reserve(2); _is.readSequence(_r0, b_rows); }
+            { auto &_r0 = _seq.use<sofab::MessageSeq<std::vector<std::vector<std::uint64_t>>>>(); _r0.cap = 2; _r0.elemCount = 2; b_rows.reserve(2); _is.readSequence(_r0, b_rows); }
             break;
         case 17:
             {
-                struct _R0 {
+                struct _R0 : sofab::RowState<sofab::RowSeq<std::vector<std::vector<Positions_ECube>>, sofab::RowState<>, 2>> {
                     static constexpr sofab::Wire wire() noexcept { return sofab::Wire::SequenceStart; }
-                    void operator()(sofab::IStreamImpl &_is, std::vector<std::vector<Positions_ECube>> &_e0, std::size_t) const noexcept {
+                    void operator()(sofab::IStreamImpl &_is, std::vector<std::vector<Positions_ECube>> &_e0, std::size_t) noexcept {
                         {
                             struct _R1 {
                                 static constexpr sofab::Wire wire() noexcept { return sofab::Wire::ArraySigned; }
@@ -780,11 +781,13 @@ struct Positions : sofab::Message {
                                     { sofabgen::RawArray<std::vector<Positions_ECube>, std::int8_t> _t2{&_e1}; _is.readArray(_t2, _count, 2); }
                                 }
                             };
-                            static sofab::RowSeq<std::vector<std::vector<Positions_ECube>>, _R1, 2> _r1; _e0.reserve(2); _is.readSequence(_r1, _e0);
+                            _e0.reserve(2);
+                            _is.readSequence(state.use<sofab::RowSeq<std::vector<std::vector<Positions_ECube>>, _R1, 2>>(), _e0);
                         }
                     }
                 };
-                static sofab::RowSeq<std::vector<std::vector<std::vector<Positions_ECube>>>, _R0, 2> _r0; e_cube.reserve(2); _is.readSequence(_r0, e_cube);
+                e_cube.reserve(2);
+                _is.readSequence(_seq.use<sofab::RowSeq<std::vector<std::vector<std::vector<Positions_ECube>>>, _R0, 2>>(), e_cube);
             }
             break;
         case 18:
@@ -794,7 +797,7 @@ struct Positions : sofab::Message {
             _is.read(inline_s);
             break;
         case 20:
-            { static sofab::MessageSeq<std::vector<Holder>> _r0; _r0.cap = 2; holders.reserve(2); _is.readSequence(_r0, holders); }
+            { auto &_r0 = _seq.use<sofab::MessageSeq<std::vector<Holder>>>(); _r0.cap = 2; holders.reserve(2); _is.readSequence(_r0, holders); }
             break;
         case 21:
             _is.read(u_tiny);
@@ -809,7 +812,7 @@ struct Positions : sofab::Message {
             _is.read(u_inline);
             break;
         case 25:
-            { static sofab::MessageSeq<std::vector<Choice_default_Short>> _r0; _r0.cap = 2; u_list.reserve(2); _is.readSequence(_r0, u_list); }
+            { auto &_r0 = _seq.use<sofab::MessageSeq<std::vector<Choice_default_Short>>>(); _r0.cap = 2; u_list.reserve(2); _is.readSequence(_r0, u_list); }
             break;
         case 26:
 #pragma GCC diagnostic push
@@ -822,24 +825,36 @@ struct Positions : sofab::Message {
             break;
         case 28:
             {
-                struct _R0 {
+                struct _R0 : sofab::RowState<sofab::MessageSeq<std::vector<std::vector<std::uint16_t>>>> {
                     static constexpr sofab::Wire wire() noexcept { return sofab::Wire::SequenceStart; }
-                    void operator()(sofab::IStreamImpl &_is, std::vector<std::vector<std::uint16_t>> &_e0, std::size_t) const noexcept {
-                        { static sofab::MessageSeq<std::vector<std::vector<std::uint16_t>>> _r1; _r1.cap = 2; _r1.elemCount = 2; _e0.reserve(2); _is.readSequence(_r1, _e0); }
+                    void operator()(sofab::IStreamImpl &_is, std::vector<std::vector<std::uint16_t>> &_e0, std::size_t) noexcept {
+                        { auto &_r1 = state.use<sofab::MessageSeq<std::vector<std::vector<std::uint16_t>>>>(); _r1.cap = 2; _r1.elemCount = 2; _e0.reserve(2); _is.readSequence(_r1, _e0); }
                     }
                 };
-                static sofab::RowSeq<std::vector<std::vector<std::vector<std::uint16_t>>>, _R0, 2> _r0; b_cube.reserve(2); _is.readSequence(_r0, b_cube);
+                b_cube.reserve(2);
+                _is.readSequence(_seq.use<sofab::RowSeq<std::vector<std::vector<std::vector<std::uint16_t>>>, _R0, 2>>(), b_cube);
             }
             break;
         case 29:
             _is.read(outer);
             break;
         case 30:
-            { static sofab::MessageSeq<std::vector<Choice_default_Flags>> _r0; _r0.cap = 2; u_blist.reserve(2); _is.readSequence(_r0, u_blist); }
+            { auto &_r0 = _seq.use<sofab::MessageSeq<std::vector<Choice_default_Flags>>>(); _r0.cap = 2; u_blist.reserve(2); _is.readSequence(_r0, u_blist); }
             break;
         default: break;
         }
     }
+
+private:
+    // Decode state of the wrapper array being read, one at a time.
+    sofab::SeqState<
+        sofab::RowSeq<std::vector<std::vector<Short>>, sofab::RowState<>, 2>,
+        sofab::MessageSeq<std::vector<std::vector<std::uint64_t>>>,
+        sofab::RowSeq<std::vector<std::vector<std::vector<Positions_ECube>>>, sofab::RowState<sofab::RowSeq<std::vector<std::vector<Positions_ECube>>, sofab::RowState<>, 2>>, 2>,
+        sofab::MessageSeq<std::vector<Holder>>,
+        sofab::MessageSeq<std::vector<Choice_default_Short>>,
+        sofab::RowSeq<std::vector<std::vector<std::vector<std::uint16_t>>>, sofab::RowState<sofab::MessageSeq<std::vector<std::vector<std::uint16_t>>>>, 2>,
+        sofab::MessageSeq<std::vector<Choice_default_Flags>>> _seq;
 };
 #pragma GCC diagnostic pop
 

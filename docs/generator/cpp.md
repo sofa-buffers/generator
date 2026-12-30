@@ -134,6 +134,13 @@ your own code guarantees that every value fits its bound. Without the checks,
 an over-long value is encoded, and a receiver then rejects that message as
 invalid. Decode checks bounds either way.
 
+## Threads
+
+Generated code keeps no state outside the message and the stream you give it, so
+any number of decoders and encoders of one message type can run at the same time,
+in several threads or in turns in one. A single message or stream object is not
+synchronized: use it from one thread at a time.
+
 ## Reusing a destination
 
 `try_decode(data, len, out)` puts `out` back to its declared defaults
