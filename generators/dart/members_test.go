@@ -16,19 +16,19 @@ import (
 // spelling equals another's derived member, reserved and capitalised names,
 // a type-escaped one, and the library helper a slot could hide.
 var memberProbes = []string{
-	"a", "aId", "x", "hasX", "has", "id", "Id2", "mutable", "y", "mutableY", "f", "fFp32Bits",
+	"a", "aId", "x", "hasX", "has", "id", "Id2", "mutable", "y", "mutableY", "f",
 	"hasFoo", "foo_id", "Point", "PointId", "which", "int", "String", "BigInt", "e", "bools01",
-	"Inner", "ha", "mutabl", "mutable_x", "has_y", "hasId", "Fp32Bits", "gId", "hasG", "g",
+	"Inner", "ha", "mutabl", "mutable_x", "has_y", "hasId", "gId", "hasG", "g",
 	"reset", "toString", "M_A", "HasZ", "z", "userId", "user", "maxSize",
 }
 
 // optionNames is every member one option declares, under each kind that
-// derives one: an fp32 option (bits) and a string option (mutable).
+// derives one: an fp32 option and a string option (mutable).
 func optionNames(n string) []string {
 	var out []string
 	for _, k := range []ir.Kind{ir.KindFP32, ir.KindString} {
 		o := optionMembers(&ir.Field{Name: n, Kind: k})
-		for _, s := range []string{o.prop, o.idConst, o.has, o.mutable, o.slot, o.bits, o.bitSlot} {
+		for _, s := range []string{o.prop, o.idConst, o.has, o.mutable, o.slot} {
 			if s != "" {
 				out = append(out, s)
 			}
@@ -37,11 +37,10 @@ func optionNames(n string) []string {
 	return dedupe(out)
 }
 
-// structNames is every member one struct or message field declares, under the
-// kinds that derive one (an fp32 field's bits).
+// structNames is every member one struct or message field declares.
 func structNames(n string) []string {
 	f := fieldMembers(&ir.Field{Name: n, Kind: ir.KindFP32})
-	return []string{f.member, f.bits}
+	return []string{f.member}
 }
 
 func dedupe(s []string) []string {
@@ -97,7 +96,7 @@ func TestMemberNamesInjective(t *testing.T) {
 	checkScope(t, "struct probes", memberProbes, structNames, "_decodeInto")
 
 	r := rand.New(rand.NewSource(624))
-	parts := []string{"has", "Has", "mutable", "Mutable", "Id", "id", "Fp32Bits", "fp32", "Bits", "a", "A", "x", "X", "_", "1", "y", "Y"}
+	parts := []string{"has", "Has", "mutable", "Mutable", "Id", "id", "a", "A", "x", "X", "_", "1", "y", "Y"}
 	for iter := 0; iter < 20000; iter++ {
 		folds := map[string]bool{}
 		var names []string
@@ -122,13 +121,13 @@ func TestMemberNamesInjective(t *testing.T) {
 	}
 }
 
-// TestDerivedShapesMissTheLists: no fixed name ends in `_`, `Id` or
-// `Fp32Bits` or starts with `has`/`mutable` + upper-case -- the spellings the
+// TestDerivedShapesMissTheLists: no fixed name ends in `_` or `Id`
+// or starts with `has`/`mutable` + upper-case -- the spellings the
 // derived members take -- so no derived member is ever a reserved name.
 func TestDerivedShapesMissTheLists(t *testing.T) {
 	for _, set := range []map[string]bool{dartKeywords, dartMembers, dartObjectMembers, dartOuterNames, unionFixed} {
 		for n := range set {
-			if optionShaped(n) || strings.HasSuffix(n, "_") || strings.HasSuffix(n, "Bits") {
+			if optionShaped(n) || strings.HasSuffix(n, "_") {
 				t.Errorf("%s has a derived member's shape", n)
 			}
 		}
@@ -184,7 +183,7 @@ func TestMemberNamesPresenceIndependent(t *testing.T) {
 			case ir.CatUnion:
 				for _, o := range mt.unions[key].opts {
 					sp := out[o.orig.Name]
-					sp.opt = []string{o.prop, o.idConst, o.has, o.mutable, o.slot, o.bits, o.bitSlot}
+					sp.opt = []string{o.prop, o.idConst, o.has, o.mutable, o.slot}
 					out[o.orig.Name] = sp
 				}
 			case ir.CatStruct:
@@ -194,7 +193,7 @@ func TestMemberNamesPresenceIndependent(t *testing.T) {
 				for _, f := range nt.Fields {
 					sp := out[f.Name]
 					n := mt.fields[f]
-					sp.st = []string{n.member, n.bits, n.def}
+					sp.st = []string{n.member, n.def}
 					out[f.Name] = sp
 				}
 			case ir.CatEnum:
@@ -210,7 +209,7 @@ func TestMemberNamesPresenceIndependent(t *testing.T) {
 			for _, f := range m.Fields {
 				sp := out[f.Name]
 				n := mt.fields[f]
-				sp.msg = []string{n.member, n.bits, n.def}
+				sp.msg = []string{n.member, n.def}
 				out[f.Name] = sp
 			}
 		}

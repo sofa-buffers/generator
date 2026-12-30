@@ -447,13 +447,6 @@ func (g *gen) emitClass(f *dfile, name, raw, summary string, fields []*ir.Field,
 		if hasDestDefault(fld) {
 			f.line("  %s", g.defaultDecl(fld))
 		}
-		if fld.Kind == ir.KindFP32 {
-			// Companion raw-bits slot: a Dart `double` cannot carry an fp32 NaN's
-			// payload/signaling bits (§4.6), so when decode delivers a NaN we keep the
-			// exact 32 wire bits here and re-emit them via writeFp32Bits. null == "no
-			// captured bits; derive the wire image from the double".
-			f.line("  int? %s;", g.fp32BitsField(fld))
-		}
 	}
 	f.blank()
 
@@ -695,10 +688,6 @@ func (g *gen) emitResetField(f *dfile, fld *ir.Field) {
 	case fld.Kind == ir.KindArray:
 		// A wrapper array resets to EMPTY, in place.
 		f.line("    %s.clear();", acc)
-	case fld.Kind == ir.KindFP32:
-		// Drop any captured NaN wire bits with the value they belonged to (§4.6).
-		f.line("    %s = %s;", acc, g.dartDefaultValue(fld))
-		f.line("    %s = null;", g.fp32BitsField(fld))
 	default:
 		// Scalars are values: assignment IS the in-place reset.
 		f.line("    %s = %s;", acc, g.dartDefaultValue(fld))
@@ -740,11 +729,10 @@ func (g *gen) destDefaultTest(fld *ir.Field, acc string, differs bool) string {
 // ---- serialize --------------------------------------------------------------
 
 func (g *gen) emitMarshal(f *dfile, fld *ir.Field) {
-	g.emitMarshalAt(f, "    ", fld, g.member(fld), g.fp32BitsField(fld), false)
+	g.emitMarshalAt(f, "    ", fld, g.member(fld), false)
 }
 
-// emitMarshalAt writes field fld, held in acc (its fp32 raw-bits companion in
-// bits), at indent ind.
+// emitMarshalAt writes field fld, held in acc, at indent ind.
 //
 // forced drops the != default guard: a union option that is NOT the union's
 // default_id is written whenever it is held, even at its own default
@@ -753,7 +741,7 @@ func (g *gen) emitMarshal(f *dfile, fld *ir.Field) {
 // frame closed with the KEEPING closer, so an option at its default still
 // travels as a present, empty frame. Inside that frame the normal per-field
 // omission applies. Unforced, this is the ordinary field writer.
-func (g *gen) emitMarshalAt(f *dfile, ind string, fld *ir.Field, acc, bits string, forced bool) {
+func (g *gen) emitMarshalAt(f *dfile, ind string, fld *ir.Field, acc string, forced bool) {
 	// The encode-side bound (ARCHITECTURE §9.6): a value past what the schema
 	// declares is refused before it is written. It sits INSIDE the write branch,
 	// so a field at its default -- which the schema guarantees is in bounds --
@@ -776,18 +764,7 @@ func (g *gen) emitMarshalAt(f *dfile, ind string, fld *ir.Field, acc, bits strin
 	case ir.KindBool:
 		write = fmt.Sprintf("e.writeBool(%d, %s);", fld.ID, acc)
 	case ir.KindFP32:
-		// A NaN with captured bits re-emits bit-for-bit (writeFp32Bits); any other
-		// value (incl. a user-set NaN with no captured bits) goes through writeFp32.
-		// `acc != default` still gates omission: a NaN never equals the default.
-		w := fmt.Sprintf("if (%s.isNaN && %s != null) { e.writeFp32Bits(%d, %s!); } else { e.writeFp32(%d, %s); }", acc, bits, fld.ID, bits, fld.ID, acc)
-		if forced {
-			f.line("%s%s", ind, w)
-			return
-		}
-		f.line("%sif (%s) {", ind, g.floatDiffers(fld, acc))
-		f.line("%s  %s", ind, w)
-		f.line("%s}", ind)
-		return
+		write = fmt.Sprintf("e.writeFp32(%d, %s);", fld.ID, acc)
 	case ir.KindFP64:
 		write = fmt.Sprintf("e.writeFp64(%d, %s);", fld.ID, acc)
 	case ir.KindString, ir.KindBlob:
@@ -815,7 +792,7 @@ func (g *gen) emitMarshalAt(f *dfile, ind string, fld *ir.Field, acc, bits strin
 		return
 	}
 	// Scalar/string/enum/bitfield/bool leaf: omit when equal to the default.
-	if fld.Kind == ir.KindFP64 {
+	if fld.Kind == ir.KindFP32 || fld.Kind == ir.KindFP64 {
 		guarded(g.floatDiffers(fld, acc), write)
 		return
 	}

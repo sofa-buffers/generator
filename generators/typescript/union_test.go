@@ -108,7 +108,6 @@ func TestTSUnionStorage(t *testing.T) {
 		"  private _bl: Uint8Array | null = null;",
 		"  private _inner: M_U_Inner | null = null;",
 		"  private _f: number = 1.5;",
-		"  private _fFp32Raw: Uint8Array | null = null;",
 		"  private _fa: Float32Array = _E_Float32Array;",
 		"  private _bo: boolean = true;",
 		// The option named after the tag takes the underscore; its slot never
@@ -143,9 +142,7 @@ func TestTSUnionAccessors(t *testing.T) {
 		"  mutableStrs(): string[] {\n    if (this.__which !== 4) {",
 		"  mutableInner(): M_U_Inner {",
 		// fp32: a new value drops the NaN bytes; the bytes select at the default.
-		"  set f(v: number) {\n    if (this.__which !== 7) {\n      this.__leave();\n      this.__which = 7;\n    }\n    this._f = v;\n    this._fFp32Raw = null;\n  }",
-		"  get fFp32Raw(): Uint8Array | null {\n    return this.__which === 7 ? this._fFp32Raw : null;\n  }",
-		"  set fFp32Raw(b: Uint8Array | null) {\n    if (this.__which !== 7) {\n      this.__leave();\n      this.__which = 7;\n      this._f = 1.5;\n    }\n    this._fFp32Raw = b;\n  }",
+		"  set f(v: number) {\n    if (this.__which !== 7) {\n      this.__leave();\n      this.__which = 7;\n    }\n    this._f = v;\n  }",
 		// The release on a real switch: object slots to null, a string to "", a
 		// typed array to the shared empty one; numbers and booleans hold nothing.
 		"  private __leave(): void {\n    switch (this.__which) {\n      case 1:\n        this._s = \"\";\n        break;\n      case 2:\n        this._pt = null;\n        break;\n      case 3:\n        this._arr = _E_Uint16Array;\n        break;",
@@ -179,8 +176,8 @@ func TestTSUnionEncodeArms(t *testing.T) {
 		"      case 5: {\n        if (this._bl!.length > 4) throw new SofabError(SofabErrorCode.Argument, \"bl: blob byte length above schema maxlen 4\");\n        os.writeBlob(5, this._bl!);\n        break;\n      }",
 		"      case 8: {\n        if (this._fa.length > 2) throw new SofabError(SofabErrorCode.Argument, \"fa: array count above schema capacity 2\");\n        os.writeFp32Array(8, this._fa);\n        break;\n      }",
 		"      case 9: {\n        os.writeBoolean(9, this._bo);\n        break;\n      }",
-		// forced fp32: no value guard, the raw bytes still re-emit a NaN.
-		"      case 7: {\n        if (Number.isNaN(this._f) && this._fFp32Raw !== null && this._fFp32Raw.length === 4) {",
+		// forced fp32: no value guard.
+		"      case 7: {\n        os.writeFp32(7, this._f);\n        break;\n      }",
 		// forced frames: the keeping end.
 		"        os.writeSequenceBeginLazy(6);\n        this._inner!.serialize(os);\n        os.writeSequenceEndKeep();",
 		"        os.writeSequenceEndKeep();\n        break;\n      }\n      case 5: {", // strs wrapper
@@ -259,7 +256,7 @@ func TestTSUnionDecodeSwitch(t *testing.T) {
 		"this.o.u.s = decodeUtf8(src, start, end);",
 		"if (_p !== null) this.o.u.bl = _p;",
 		// fp32: the setter selects and drops old bytes; a NaN's bytes follow.
-		"case 7: { const _u = this.o.u; _u.f = v; if (Number.isNaN(v)) _u.fFp32Raw = fp32RawBytes(bits); break; }",
+		"case 7: this.o.u.f = v; break;",
 		// struct/union option: selected at its begin, reached through mutable below.
 		"case 2: { this.o.u.mutablePt(); this._c = _M__Loc_u_pt; return true; }",
 		"case 6: { this.o.u.mutableInner(); this._c = _M__Loc_u_inner; return true; }",
@@ -379,15 +376,13 @@ func TestTSUnionPrivateMembersUnreachable(t *testing.T) {
 }
 
 // shapeNames are option names that spell, or are spelled by, a member derived
-// from another option: has<Opt>, mutable<Opt>, <opt>Fp32Raw, the bare prefixes
-// (raw(`has`) is has(`fp32_raw`) unless `has` is escaped), digits after the
+// from another option: has<Opt>, mutable<Opt>, the bare prefixes, digits after the
 // prefix, Object's hasOwnProperty (has<Opt> of `own_property`), the union's own
 // members and its private ones' stems. Their folds are distinct, as the
 // validator requires of sibling options.
 var shapeNames = []string{
-	"x", "hasX", "mutableX", "xFp32Raw", "has", "mutable", "fp32_raw", "hasFp32Raw",
-	"mutableFp32Raw", "has9", "mutable1", "has_y", "hash", "mutablez", "own_property",
-	"hasOwnProperty", "which", "clear", "leave", "constructor", "toString", "g_fp32_raw",
+	"x", "hasX", "mutableX", "has", "mutable", "has9", "mutable1", "has_y", "hash", "mutablez", "own_property",
+	"hasOwnProperty", "which", "clear", "leave", "constructor", "toString",
 }
 
 // unionSpellings generates a union of the given options, all of one kind, and
@@ -407,7 +402,7 @@ func unionSpellings(t *testing.T, names []string, kind string) (map[string][]str
 		}
 		got := map[string][]string{}
 		for _, o := range g.unionShapeOf(key, nt).opts {
-			got[o.orig.Name] = []string{o.prop, o.slot, o.has, o.mutable, o.raw, o.rawSlot}
+			got[o.orig.Name] = []string{o.prop, o.slot, o.has, o.mutable}
 		}
 		return got, genTSWith(t, src, map[string]any{})
 	}
@@ -416,7 +411,7 @@ func unionSpellings(t *testing.T, names []string, kind string) (map[string][]str
 }
 
 // TestTSUnionMembersAreShapeBased: every member an option derives -- has<Opt>,
-// mutable<Opt>, the fp32 raw-bytes pair -- depends on the option's own name
+// mutable<Opt> -- depends on the option's own name
 // alone. With every shape-colliding name present at once the spellings are
 // pairwise distinct (and distinct from the class's fixed members), and each
 // option alone gets exactly the spellings it gets among all the others: adding
@@ -429,7 +424,7 @@ func TestTSUnionMembersAreShapeBased(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{
-		"type: fp32", // prop, has, raw pair
+		"type: fp32", // prop, has
 		"type: struct, fields: { v: { id: 0, type: u8 } }", // prop, has, mutable
 	} {
 		all, out := unionSpellings(t, shapeNames, kind)
@@ -461,13 +456,12 @@ func TestTSUnionMembersAreShapeBased(t *testing.T) {
 	fp, _ := unionSpellings(t, shapeNames, "type: fp32")
 	st, _ := unionSpellings(t, shapeNames, "type: struct, fields: { v: { id: 0, type: u8 } }")
 	for _, c := range []struct{ got, want string }{
-		{fp["x"][2], "hasX"}, {st["x"][3], "mutableX"}, {fp["x"][4], "xFp32Raw"}, {fp["x"][5], "_xFp32Raw"},
-		{fp["hasX"][0], "hasX_"}, {fp["mutableX"][0], "mutableX_"}, {fp["xFp32Raw"][0], "xFp32Raw_"},
-		{fp["has"][0], "has_"}, {fp["has"][4], "has_Fp32Raw"}, {fp["fp32_raw"][2], "hasFp32Raw"},
+		{fp["x"][2], "hasX"}, {st["x"][3], "mutableX"},
+		{fp["hasX"][0], "hasX_"}, {fp["mutableX"][0], "mutableX_"},
+		{fp["has"][0], "has_"},
 		{fp["hash"][0], "hash"}, {fp["mutablez"][0], "mutablez"}, {fp["has_y"][0], "has_y"},
 		{fp["has9"][0], "has9_"}, {fp["own_property"][2], "hasOwnProperty__"},
 		{fp["hasOwnProperty"][0], "hasOwnProperty_"}, {fp["which"][1], "_which_"}, {fp["leave"][1], "_leave"},
-		{fp["toString"][4], "toString_Fp32Raw"},
 	} {
 		if c.got != c.want {
 			t.Errorf("spelling %q, want %q", c.got, c.want)
@@ -475,23 +469,13 @@ func TestTSUnionMembersAreShapeBased(t *testing.T) {
 	}
 }
 
-// TestTSStructFp32CompanionIsShapeBased: a struct field's raw-bytes companion is
-// its member plus "Fp32Raw", and a field that ENDS with "Fp32Raw" is escaped
-// whether or not the field it would shadow exists, so neither renames the other.
-func TestTSStructFp32CompanionIsShapeBased(t *testing.T) {
-	both := genTSWith(t, "version: 1\nmessages:\n  m:\n    payload:\n"+
-		"      f: { id: 0, type: fp32 }\n      fFp32Raw: { id: 1, type: u8 }\n      toString: { id: 2, type: fp32 }\n", map[string]any{})
-	alone := genTSWith(t, "version: 1\nmessages:\n  m:\n    payload:\n"+
-		"      fFp32Raw: { id: 1, type: u8 }\n", map[string]any{})
-	mustContain(t, "f + fFp32Raw", both,
-		"  fFp32Raw_: number = 0;",
-		"  fFp32Raw: Uint8Array | null = null;",
-		"this.o.fFp32Raw = Number.isNaN(v)",
-		"  toString_Fp32Raw: Uint8Array | null = null;")
-	mustContain(t, "fFp32Raw alone", alone, "  fFp32Raw_: number = 0;")
-	if dup := duplicateMembers(tsClass(t, both, "M")); len(dup) != 0 {
-		t.Errorf("M declares %v twice", dup)
-	}
+// TestTSFp32RawNamesAreOrdinary: no member is derived from an fp32 field, so a
+// name ending in "Fp32Raw" is a name like any other (generator#812).
+func TestTSFp32RawNamesAreOrdinary(t *testing.T) {
+	mod := genTSWith(t, "version: 1\nmessages:\n  m:\n    payload:\n"+
+		"      f: { id: 0, type: fp32 }\n      fFp32Raw: { id: 1, type: u8 }\n"+
+		"      u: { id: 2, type: union, oneof: { g: { id: 0, type: fp32 }, gFp32Raw: { id: 1, type: u8 } } }\n", map[string]any{})
+	mustContain(t, "names", mod, "  fFp32Raw: number = 0;", "  get gFp32Raw(): number {")
 }
 
 // TestTSFromJSONIgnoresInheritedKeys: fromJSON tests a key with an own-property

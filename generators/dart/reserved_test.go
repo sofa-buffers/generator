@@ -71,10 +71,9 @@ var unreachableTypeNames = []string{"ByteBuffer", "Codec", "File", "Int32List", 
 // a message, of a nested struct and as a union option (case twins in a scope of
 // their own); every type-reserved name, and the unreachable probes, as a
 // message, holding a field spelled like itself; and the member collisions the
-// contract resolves by escaping instead of refusing -- a field beside its
-// neighbour's fp32 companion, a field and a union option starting upper-case,
-// union options shaped like another's `<opt>Id`, `has<Opt>`, `mutable<Opt>` and
-// `<opt>Fp32Bits` (and `has`, `mutable`, `id` alone), a bool-array option whose
+// contract resolves by escaping instead of refusing -- a field and a union option starting upper-case,
+// union options shaped like another's `<opt>Id`, `has<Opt>` and `mutable<Opt>`
+// (and `has`, `mutable`, `id` alone), a bool-array option whose
 // slot would hide `_bools01`, and enum constants spelled like a keyword, like
 // their own class and like other classes. Names are quoted: `true`, `false` and
 // `null` are YAML scalars.
@@ -288,8 +287,7 @@ func TestTypeNamesAreEscaped(t *testing.T) {
 func TestMemberCollisionsAreEscaped(t *testing.T) {
 	out := genFor(t, writeDef(t, reservedYAML()), map[string]any{})
 	for _, want := range []string{
-		"  int fFp32Bits_ = 0;",          // the field shaped like a companion is escaped ...
-		"  int? fFp32Bits;",              // ... and f's companion keeps its spelling
+		"  int fFp32Bits = 0;",           // no member is derived from an fp32 field
 		"  int M_ = 0;",                  // a field starting upper-case
 		"  P P_ = P();",                  // ... also where it holds the class it is spelled like
 		"  static const int class_ = 0;", // an enum constant spelled like a keyword
@@ -310,15 +308,14 @@ func TestMemberCollisionsAreEscaped(t *testing.T) {
 		"  bool get hasId => ",
 		"  sofab.InlineString mutableY() {", // `y`'s accessor beside an option mutableY
 		"  int get mutableY_ => ",
-		"  int? get gFp32Bits => ", // `g`'s bits beside an option gFp32Bits
-		"  int get gFp32Bits_ => ",
+		"  int get gFp32Bits => ",         // ... or option
 		"  static const int hasFoo_Id = ", // hasFoo's id is not foo_id's has<X>
 		"  bool get hasFooId => ",
 		"  static const int P = 0;",     // an enum body names only its own class:
 		"  static const int Inner = 1;", // a constant spelled like another class keeps its name
 		"  static const int Col_ = 2;",
-		"  int File_ = 0;",    // a field spelled like its own message's class ...
-		"  int Endian__ = 0;", // ... where that class is the escaped Endian_
+		"  int File_ = 0;",       // a field spelled like its own message's class ...
+		"  int Uint8List__ = 0;", // ... where that class is the escaped Uint8List_
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %q", want)
@@ -339,11 +336,11 @@ var (
 func namesInTable(t *memberTable) map[string]bool {
 	out := map[string]bool{}
 	for _, n := range t.fields {
-		out[n.member], out[n.bits], out[n.def] = true, true, true
+		out[n.member], out[n.def] = true, true
 	}
 	for _, u := range t.unions {
 		for _, o := range u.opts {
-			for _, n := range []string{o.prop, o.has, o.mutable, o.slot, o.bits, o.bitSlot, o.idConst} {
+			for _, n := range []string{o.prop, o.has, o.mutable, o.slot, o.idConst} {
 				out[n] = true
 			}
 		}

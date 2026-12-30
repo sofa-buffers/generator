@@ -749,9 +749,6 @@ func (g *gen) emitPartialReset(f *tsfile, scopes []*tsScope, sc *tsScope) {
 			continue
 		}
 		f.line("    %s = %s;", acc, g.tsDefault(x))
-		if raw, ok := g.fp32Raw[x]; ok {
-			f.line("    %s.%s = null;", sc.path, raw)
-		}
 	}
 }
 
@@ -1269,9 +1266,9 @@ func (g *gen) big64(signed bool) string {
 	}
 }
 
-// emitFpCb writes the fp32/fp64 callbacks. fp32 keeps the raw wire bits beside
-// the value for a NaN: widening an fp32 signaling NaN into a JS double quiets
-// it, so the bits are the only faithful carrier (§6.5).
+// emitFpCb writes the fp32/fp64 callbacks: the value, stored as it arrives. A NaN
+// is a NaN like any other -- the encoder writes the one canonical pattern
+// (CORELIB_PLAN §4.6), so there are no bits to keep.
 func (g *gen) emitFpCb(f *tsfile, scopes []*tsScope) {
 	a32, a64 := map[int][]string{}, map[int][]string{}
 	for _, sc := range scopes {
@@ -1283,18 +1280,7 @@ func (g *gen) emitFpCb(f *tsfile, scopes []*tsScope) {
 			acc := g.memberAcc(sc, x)
 			switch x.Kind {
 			case ir.KindFP32:
-				if sc.union != nil {
-					// The value's setter selects the option and drops any bits an
-					// earlier value left; the bits of a NaN go in after it.
-					o := sc.union.byField[x]
-					i32 = append(i32, fmt.Sprintf("    case %d: { const _u = %s; _u.%s = v; if (Number.isNaN(v)) _u.%s = fp32RawBytes(bits); break; }",
-						x.ID, sc.path, o.prop, o.raw))
-				} else if fp32RawCompanion(x) {
-					i32 = append(i32, fmt.Sprintf("    case %d: { %s = v; %s = Number.isNaN(v) ? fp32RawBytes(bits) : null; break; }",
-						x.ID, acc, g.fp32RawStorage(sc.path, x)))
-				} else {
-					i32 = append(i32, fmt.Sprintf("    case %d: %s = v; break;", x.ID, acc))
-				}
+				i32 = append(i32, fmt.Sprintf("    case %d: %s = v; break;", x.ID, acc))
 			case ir.KindFP64:
 				i64 = append(i64, fmt.Sprintf("    case %d: %s = v; break;", x.ID, acc))
 			}
@@ -1306,7 +1292,7 @@ func (g *gen) emitFpCb(f *tsfile, scopes []*tsScope) {
 			a64[sc.id] = body
 		}
 	}
-	g.scopeSwitch(f, "fp32(id: number, v: number, bits: number): void", a32, scopes, "")
+	g.scopeSwitch(f, "fp32(id: number, v: number): void", a32, scopes, "")
 	g.scopeSwitch(f, "fp64(id: number, v: number): void", a64, scopes, "")
 }
 
@@ -1532,15 +1518,9 @@ const (
 	// with no bound: §4.4 gives a boolean none, and the corelib normalizes every
 	// non-zero to 1 while filling rather than masking it (256 would become 0).
 	shBool
-	// FloatArrayTarget.f32 -- the Float32Array member itself. The corelib stores
-	// every non-NaN as a value (an fp32 survives the double exactly) and a NaN by
-	// its wire WORD, so a signaling NaN keeps its payload (§4.6/§6.5) without the
-	// member's buffer being touched on the common path (corelib-ts#188). The
-	// `bits` view this replaced cost a Uint32Array per array per decode, and
-	// reading `.buffer` moves a small on-heap typed array's storage off the heap.
+	// FloatArrayTarget.f32 -- the Float32Array member itself.
 	shF32
-	// FloatArrayTarget.f64 -- a double carries all 64 bits, payload NaNs included,
-	// so there is nothing a bits channel would add.
+	// FloatArrayTarget.f64 -- the Float64Array member itself.
 	shF64
 	// IntegerArrayTarget.longs -- `Long[]` under `int64: long`/`number`, the one
 	// member that is deliberately not a typed array (see tsTypedArray).
@@ -1846,8 +1826,6 @@ func (g *gen) bulkOffer(p bulkPlan, dst, ind string) []string {
 		// non-zero to 1 while filling.
 		line("const _t = this._tq; _t.bool = %s;", dst)
 	case shF32:
-		// The member itself. The corelib keeps a NaN by its wire word, so a
-		// signaling NaN's payload survives (§4.6/§6.5) with no view built here.
 		line("const _t = this._tf; _t.f32 = %s;", dst)
 	case shF64:
 		line("const _t = this._td; _t.f64 = %s;", dst)

@@ -25,6 +25,22 @@ func TestDartFloatDiffersComparesSign(t *testing.T) {
 	}
 }
 
+// Both float widths are written behind that test, not behind a plain `!=`.
+func TestDartFloatScalarsAreGuardedByTheBitCompare(t *testing.T) {
+	const def = "version: 1\nmessages:\n  m:\n    payload:\n" +
+		"      f: { id: 0, type: fp32 }\n" +
+		"      d: { id: 1, type: fp64 }\n"
+	out := genFor(t, writeDef(t, def), map[string]any{})
+	for _, want := range []string{
+		"if (f != 0.0 || f.isNegative) { e.writeFp32(0, f); }",
+		"if (d != 0.0 || d.isNegative) { e.writeFp64(1, d); }",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("generated Dart missing %q:\n%s", want, out)
+		}
+	}
+}
+
 // A float array default is held by the corelib's Float32ArrayDefault /
 // Float64ArrayDefault and compared by bit pattern through its `matches`, never
 // by `_prefixEq` (whose `!=` on a double is IEEE): the

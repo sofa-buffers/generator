@@ -183,11 +183,9 @@ messages:
       col: { id: 86, type: enum, enum: { $ref: '#/$defs/enum/Col' } }
   "BigInt": { payload: { x: { id: 0, type: u8 }, "BigInt": { id: 1, type: u8 } } }
   "ByteBuffer": { payload: { x: { id: 0, type: u8 }, "ByteBuffer": { id: 1, type: u8 } } }
-  "ByteData": { payload: { x: { id: 0, type: u8 }, "ByteData": { id: 1, type: u8 } } }
   "BytesBuilder": { payload: { x: { id: 0, type: u8 }, "BytesBuilder": { id: 1, type: u8 } } }
   "Codec": { payload: { x: { id: 0, type: u8 }, "Codec": { id: 1, type: u8 } } }
   "Deprecated": { payload: { x: { id: 0, type: u8 }, "Deprecated": { id: 1, type: u8 } } }
-  "Endian": { payload: { x: { id: 0, type: u8 }, "Endian": { id: 1, type: u8 } } }
   "Enum": { payload: { x: { id: 0, type: u8 }, "Enum": { id: 1, type: u8 } } }
   "File": { payload: { x: { id: 0, type: u8 }, "File": { id: 1, type: u8 } } }
   "Float32List": { payload: { x: { id: 0, type: u8 }, "Float32List": { id: 1, type: u8 } } }

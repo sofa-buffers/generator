@@ -103,7 +103,6 @@ func TestDartUnionStorage(t *testing.T) {
 		"  sofab.InlineBytes? _bl;",
 		"  M_U_Inner? _inner;",
 		"  double _f = 1.5;",
-		"  int? _fFp32Bits;",
 		// The option named like the tag gets a slot of its own: "_" + its mangled
 		// getter, never the tag.
 		"  int _which_ = 0;",
@@ -152,9 +151,7 @@ func TestDartUnionAccessors(t *testing.T) {
 		"    } else if (_which != strsId) {\n      s.clear();\n    }",
 		// A destination too large to size eagerly starts empty; the header sizes it.
 		"      s = sofab.InlineString(0);\n      _big = s;",
-		// fp32: a new value drops the NaN bits of the old one; the bits are public.
-		"  set f(double v) {\n    _which = fId;\n    _f = v;\n    _fFp32Bits = null;\n  }",
-		"  int? get fFp32Bits => _which == fId ? _fFp32Bits : null;",
+		"  set f(double v) {\n    _which = fId;\n    _f = v;\n  }",
 		// An option named like a union member takes the trailing underscore.
 		"  int get which_ => _which == whichId ? _which_ : 0;",
 		// reset(): default_id at its default, in place.
@@ -187,7 +184,7 @@ func TestDartUnionEncodeArms(t *testing.T) {
 		"      case arrId:\n        final v = _arr!;\n        if (v.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'arr: over count 4'); e.writeUnsignedArrayInRange(3, v.storage, v.length, 0, 65535);",
 		"      case blId:\n        final v = _bl!;\n        if (v.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'bl: over maxlen 4'); e.writeBlob(5, v.storage, v.length);",
 		"      case innerId:\n        final v = _inner!;\n        e.beginSequenceLazy(6); v.serialize(e); e.endSequenceKeep();",
-		"      case fId:\n        if (_f.isNaN && _fFp32Bits != null) { e.writeFp32Bits(7, _fFp32Bits!); } else { e.writeFp32(7, _f); }",
+		"      case fId:\n        e.writeFp32(7, _f);",
 		"      case flagsId:\n        final v = _flags!;\n        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over count 2'); e.writeUnsignedArray(8, _bools01(v), v.length);",
 		"      case whichId:\n        e.writeUnsigned(10, _which_);",
 	)
@@ -221,7 +218,6 @@ func TestDartUnionDecodeSwitch(t *testing.T) {
 	mustContain(t, "_M_U__Visitor", v,
 		"      case 0:\n        if (value < 0 || value > 65535) { invalidate(); return; }\n        o.num_ = value;\n        return;",
 		"      case 7:\n        o.f = value;\n        return;",
-		"      case 7:\n        o.f = _f32FromBits(bits);\n        o.fFp32Bits = bits;\n        return;",
 		"      case 1:\n        if (length > 8) invalidate();\n        return o.mutableS();",
 		"      case 9:\n        if (length > 5000) invalidate();\n        final d = o.mutableBig();\n        if (d.capacity < length) d.storage = Uint8List(length);\n        return d;",
 		"      case 3:\n        if (count > 4) invalidate();\n        return o.mutableArr();",
@@ -317,7 +313,7 @@ func TestDartUnionNamesEscaped(t *testing.T) {
 		{"{ a: { id: 0, type: u8 } }", []string{"  static const int aId = 0;"}},
 		{"{ x: { id: 0, type: u8 }, hasX: { id: 1, type: u8 } }", []string{"  bool get hasX => _which == xId;", "  int get hasX_ => _which == hasX_Id", "  bool get hasHasX => "}},
 		{"{ x: { id: 0, type: u8 } }", []string{"  bool get hasX => _which == xId;"}},
-		{"{ f: { id: 0, type: fp32 }, fFp32Bits: { id: 1, type: u8 } }", []string{"  int? get fFp32Bits => ", "  int get fFp32Bits_ => "}},
+		{"{ f: { id: 0, type: fp32 }, fFp32Bits: { id: 1, type: u8 } }", []string{"  double get f => ", "  int get fFp32Bits => "}},
 		{"{ reset: { id: 0, type: u8 }, toString: { id: 1, type: u8 } }", []string{"  int get reset_ => ", "  int get toString_ => "}},
 	} {
 		lib := dartFiles(t, "version: 1\nmessages:\n  M:\n    payload:\n      u: { id: 0, type: union, oneof: "+tc.oneof+" }\n", map[string]any{})["message.dart"]
