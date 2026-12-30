@@ -328,6 +328,33 @@ YAML
         $STREAM_OBJS
     "$WORK/boolchk-$label"
 
+    # generator#822: decoders of one message type share nothing. Two of them are
+    # stopped and resumed in turns at every byte, and run in two threads.
+    echo "==> [$label] two decoders of one type are independent (generator#822)"
+    mkdir -p "$WORK/indep-$label"
+    cat > "$WORK/indep-$label/independent.yaml" <<'YAML'
+version: 1
+messages:
+  independent:
+    payload:
+      names: { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      blobs: { id: 1, type: array, items: { type: blob, count: 3, maxlen: 8 } }
+      items: { id: 2, type: array, items: { type: struct, count: 2, fields: { n: { id: 0, type: u32 }, tags: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } } } } }
+      rows:  { id: 3, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
+      flags: { id: 4, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }
+      nums:  { id: 5, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      cube:  { id: 6, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } } }
+      pick:  { id: 7, type: union, oneof: { n: { id: 0, type: u32 }, list: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } } } }
+      picks: { id: 8, type: array, items: { type: union, count: 2, oneof: { n: { id: 0, type: u32 }, list: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } } } } }
+YAML
+    (cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-corpus-$label.yaml" --lang cpp \
+        --in "$WORK/indep-$label/independent.yaml" --out "$WORK/indep-$label") >/dev/null
+    g++ -std=c++20 -O1 $WARNFLAGS $include -I"$WORK/indep-$label" $STREAM_LIMITS -pthread \
+        -DMSG_TYPE=sofabuffers::Independent -include independent.hpp \
+        -o "$WORK/indep-$label/check" "$ROOT/tests/conformance/cpp/independence_check.cpp" \
+        $STREAM_OBJS
+    "$WORK/indep-$label/check"
+
     # generator#736: a refused encode and the all-default message must be
     # DISTINGUISHABLE. Both produce zero bytes -- the all-default message
     # legitimately (MESSAGE_SPEC §2), a refusal because the encode never

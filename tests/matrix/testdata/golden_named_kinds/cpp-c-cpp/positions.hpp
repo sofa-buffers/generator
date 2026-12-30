@@ -706,17 +706,17 @@ struct Positions : sofab::Message {
                         { sofabgen::RawArray<sofab::InlineVector<Short, 2>, std::int16_t> _t1{&_e0}; _is.readArray(_t1, _count, 2); }
                     }
                 };
-                static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Short, 2>, 2>, _R0> _r0; _is.readSequence(_r0, e_rows);
+                _is.readSequence(_seq.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Short, 2>, 2>, _R0>>(), e_rows);
             }
             break;
         case 16:
-            { static sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint64_t, 2>, 2>> _r0; _is.readSequence(_r0, b_rows); }
+            _is.readSequence(_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint64_t, 2>, 2>>>(), b_rows);
             break;
         case 17:
             {
-                struct _R0 {
+                struct _R0 : sofab::RowState<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, sofab::RowState<>>> {
                     static constexpr sofab::Wire wire() noexcept { return sofab::Wire::SequenceStart; }
-                    void operator()(sofab::IStreamImpl &_is, sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2> &_e0, std::size_t) const noexcept {
+                    void operator()(sofab::IStreamImpl &_is, sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2> &_e0, std::size_t) noexcept {
                         {
                             struct _R1 {
                                 static constexpr sofab::Wire wire() noexcept { return sofab::Wire::ArraySigned; }
@@ -724,11 +724,11 @@ struct Positions : sofab::Message {
                                     { sofabgen::RawArray<sofab::InlineVector<Positions_ECube, 2>, std::int8_t> _t2{&_e1}; _is.readArray(_t2, _count, 2); }
                                 }
                             };
-                            static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, _R1> _r1; _is.readSequence(_r1, _e0);
+                            _is.readSequence(state.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, _R1>>(), _e0);
                         }
                     }
                 };
-                static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, 2>, _R0> _r0; _is.readSequence(_r0, e_cube);
+                _is.readSequence(_seq.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, 2>, _R0>>(), e_cube);
             }
             break;
         case 18:
@@ -738,7 +738,7 @@ struct Positions : sofab::Message {
             _is.read(inline_s);
             break;
         case 20:
-            { static sofab::FixedMessageSeq<sofab::InlineVector<Holder, 2>> _r0; _is.readSequence(_r0, holders); }
+            _is.readSequence(_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<Holder, 2>>>(), holders);
             break;
         case 21:
             _is.read(u_tiny);
@@ -753,7 +753,7 @@ struct Positions : sofab::Message {
             _is.read(u_inline);
             break;
         case 25:
-            { static sofab::FixedMessageSeq<sofab::InlineVector<Choice_default_Short, 2>> _r0; _is.readSequence(_r0, u_list); }
+            _is.readSequence(_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<Choice_default_Short, 2>>>(), u_list);
             break;
         case 26:
 #pragma GCC diagnostic push
@@ -766,24 +766,35 @@ struct Positions : sofab::Message {
             break;
         case 28:
             {
-                struct _R0 {
+                struct _R0 : sofab::RowState<sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>>> {
                     static constexpr sofab::Wire wire() noexcept { return sofab::Wire::SequenceStart; }
-                    void operator()(sofab::IStreamImpl &_is, sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2> &_e0, std::size_t) const noexcept {
-                        { static sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>> _r1; _is.readSequence(_r1, _e0); }
+                    void operator()(sofab::IStreamImpl &_is, sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2> &_e0, std::size_t) noexcept {
+                        _is.readSequence(state.use<sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>>>(), _e0);
                     }
                 };
-                static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>, 2>, _R0> _r0; _is.readSequence(_r0, b_cube);
+                _is.readSequence(_seq.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>, 2>, _R0>>(), b_cube);
             }
             break;
         case 29:
             _is.read(outer);
             break;
         case 30:
-            { static sofab::FixedMessageSeq<sofab::InlineVector<Choice_default_Flags, 2>> _r0; _is.readSequence(_r0, u_blist); }
+            _is.readSequence(_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<Choice_default_Flags, 2>>>(), u_blist);
             break;
         default: break;
         }
     }
+
+private:
+    // Decode state of the wrapper array being read, one at a time.
+    sofab::SeqState<
+        sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Short, 2>, 2>, sofab::RowState<>>,
+        sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint64_t, 2>, 2>>,
+        sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, 2>, sofab::RowState<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, sofab::RowState<>>>>,
+        sofab::FixedMessageSeq<sofab::InlineVector<Holder, 2>>,
+        sofab::FixedMessageSeq<sofab::InlineVector<Choice_default_Short, 2>>,
+        sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>, 2>, sofab::RowState<sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>>>>,
+        sofab::FixedMessageSeq<sofab::InlineVector<Choice_default_Flags, 2>>> _seq;
 };
 #pragma GCC diagnostic pop
 

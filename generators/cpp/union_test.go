@@ -174,7 +174,7 @@ func TestCppUnionTaggedShapeCCpp(t *testing.T) {
 			"bool has_arr() const noexcept { return _which == Which::arr; }",
 			"    Which _which = Which::pt;\n    union _Opts {\n        _Opts() noexcept {}\n        struct _None { _None() noexcept {} };\n        explicit _Opts(std::nullptr_t) noexcept : _none() {}",
 			"        " + vec + " arr;",
-			"        _None _none;\n    } _u;\n};",
+			"        _None _none;\n    } _u;\n    // Decode state of the wrapper array being read, one at a time.\n    sofab::SeqState<",
 			"std::uint16_t num() const noexcept { return has_num() ? _u.num : 5; }",
 			"::new (&_u.num) std::uint16_t(5);",
 			"bool _isDefault() const noexcept { return _which == Which::pt && _u.pt._isDefault(); }",
@@ -301,7 +301,7 @@ func TestCppUnionDecodeGateThenSelect(t *testing.T) {
 		"case 1:\n            _is.readString([this]() -> auto & { return mutable_s(); }, _size, 8);",
 		"case 5:\n            _is.readBlob([this]() -> auto & { return mutable_bl(); }, _size, 4);",
 		"case 3:\n            _is.readArray([this]() -> auto & { return mutable_arr(); }, _count, 4);",
-		"_is.readSequence(_r0, [this]() -> auto & { return mutable_strs(); }); }",
+		"_is.readSequence(_seq.use<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<4>, 3>>>(), [this]() -> auto & { return mutable_strs(); });",
 		// a struct: read(Message&) has no test of its own to select behind
 		"if (!_is.delivered(sofab::Wire::SequenceStart)) break;\n            _is.read(mutable_pt());",
 	} {
@@ -385,7 +385,7 @@ func TestCppUnionGateKeptWhereNoSelectingRead(t *testing.T) {
 		}
 	}
 	d := section(t, unionFiles(t, src, map[string]any{"corelib": "c-cpp", "allow_dynamic": true})["m.hpp"], "M_K")
-	if !strings.Contains(d, "if (!_is.delivered(sofab::Wire::SequenceStart)) break;\n            { static sofab::MessageSeq<") {
+	if !strings.Contains(d, "if (!_is.delivered(sofab::Wire::SequenceStart)) break;\n            { auto &_r0 = _seq.use<sofab::MessageSeq<") {
 		t.Errorf("dynamic struct array option must keep the gate:\n%s", d)
 	}
 }

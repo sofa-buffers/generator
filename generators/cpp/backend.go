@@ -127,6 +127,9 @@ type gen struct {
 	// existing buffer rather than resizing it, so generated decode must pre-size
 	// variable-length fields from the field length the deserialize callback gets.
 	clib bool
+	// collectors are the corelib collectors the type being emitted reads its
+	// wrapper arrays through, on the c-cpp leg: see emitSeqUse and emitSeqState.
+	collectors []string
 	// fixed is the fixed-capacity representation, i.e. !allowDynamic. It is a
 	// STORAGE property and is independent of clib: both C++ corelibs offer both
 	// modes. A bounded string becomes sofab::FixedString<N>, a blob
@@ -264,8 +267,9 @@ func (f *hfile) line(format string, args ...any) {
 	fmt.Fprintf(&f.b, format, args...)
 	f.b.WriteByte('\n')
 }
-func (f *hfile) blank()        { f.b.WriteByte('\n') }
-func (f *hfile) bytes() []byte { return []byte(f.b.String()) }
+func (f *hfile) blank()          { f.b.WriteByte('\n') }
+func (f *hfile) append(o *hfile) { f.b.WriteString(o.b.String()) }
+func (f *hfile) bytes() []byte   { return []byte(f.b.String()) }
 
 // header is a message's header: the named types only it declares (its inline
 // types), then the message. The $defs types it reaches are defined once, in the
@@ -1195,6 +1199,11 @@ func (g *gen) emitStruct(f *hfile, name, summary string, fields []*ir.Field, isM
 	f.line("        default: break;")
 	f.line("        }")
 	f.line("    }")
+	if len(g.collectors) > 0 {
+		f.blank()
+		f.line("private:")
+		g.emitSeqState(f)
+	}
 	f.line("};")
 	if hasDeprecated {
 		f.line("#pragma GCC diagnostic pop")
@@ -2113,17 +2122,13 @@ func (g *gen) deserializeArray(f *hfile, ind, target string, elem ir.Kind, ref *
 		if g.clib && strings.HasPrefix(cont, "sofab::InlineVector") {
 			// Fixed string sequence on the C wrapper: fill fixed inline FixedString
 			// slots by the element size via the scalar FixedString read, no heap.
-			// Static for the same deferred-decoder reason as the other fixed
-			// collectors. corelib-cpp needs none of this -- its sofab::StringSeq is
+			// corelib-cpp needs none of this -- its sofab::StringSeq is
 			// a template deduced from the destination, so the plain arm below serves
 			// std::vector<std::string> and InlineVector<FixedString<M>, N> alike.
-			g.emitSeqRead(f, ind, fmt.Sprintf("static sofab::FixedStringSeq<%s> %s;", cont, rv),
-				fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+			g.emitSeqUse(f, ind, target, fmt.Sprintf("sofab::FixedStringSeq<%s>", cont), rv, "", depth)
 		} else if g.clib {
-			// Static for the same deferred-decoder reason as the fixed collectors:
-			// the C decoder dereferences it after this returns.
-			g.emitSeqRead(f, ind, fmt.Sprintf("static sofab::StringSeq %s; %s.cap = %d; %s.elemMax = %d;", rv, rv, cap, rv, elemMaxOr(elemMaxHas, elemMax)),
-				fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+			g.emitSeqUse(f, ind, target, "sofab::StringSeq", rv,
+				fmt.Sprintf(" %s.cap = %d; %s.elemMax = %d;", rv, cap, rv, elemMaxOr(elemMaxHas, elemMax)), depth)
 		} else {
 			// The two schema bounds are followed by the two §6.2.1 receiver caps
 			// (cppSeqCaps): the element INDEX cap, which is this shape's whole
@@ -2136,22 +2141,19 @@ func (g *gen) deserializeArray(f *hfile, ind, target string, elem ir.Kind, ref *
 		cont := g.cppArrayContainer(elem, ref, items, count, elemMaxHas, elemMax)
 		if g.clib && strings.HasPrefix(cont, "sofab::InlineVector") {
 			// Fixed blob sequence on the C wrapper: fill fixed inline slots by the
-			// element size (the read(void*,size_t) blob overload), no heap. The
-			// collector is static because the corelib-c-cpp decoder dereferences it
-			// after this returns. corelib-cpp uses the deduced sofab::BlobSeq below
-			// for either container.
-			g.emitSeqRead(f, ind, fmt.Sprintf("static sofab::FixedBlobSeq<%s> %s;", cont, rv),
-				fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+			// element size (the read(void*,size_t) blob overload), no heap.
+			// corelib-cpp uses the deduced sofab::BlobSeq below for either container.
+			g.emitSeqUse(f, ind, target, fmt.Sprintf("sofab::FixedBlobSeq<%s>", cont), rv, "", depth)
 		} else if g.clib {
-			g.emitSeqRead(f, ind, fmt.Sprintf("static sofab::BlobSeq %s; %s.cap = %d; %s.elemMax = %d;", rv, rv, cap, rv, elemMaxOr(elemMaxHas, elemMax)),
-				fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+			g.emitSeqUse(f, ind, target, "sofab::BlobSeq", rv,
+				fmt.Sprintf(" %s.cap = %d; %s.elemMax = %d;", rv, cap, rv, elemMaxOr(elemMaxHas, elemMax)), depth)
 		} else {
 			g.emitSeqRead(f, ind, fmt.Sprintf("sofab::BlobSeq %s{%s, %d, %d%s};", rv, target, cap, elemMaxOr(elemMaxHas, elemMax), g.cppSeqCaps(cap, elemMaxHas, elem)),
 				fmt.Sprintf("sofab::read(_is, %s)", rv))
 		}
 	case ir.KindStruct, ir.KindUnion:
 		cont := g.cppArrayContainer(elem, ref, items, count, elemMaxHas, elemMax)
-		g.deserializeSeqInto(f, ind, target, g.typeName(ref.Key), count, cap, -1, nil, rv, cont)
+		g.deserializeSeqInto(f, ind, target, g.typeName(ref.Key), count, cap, -1, nil, rv, cont, depth)
 	case ir.KindArray:
 		cont := g.cppArrayContainer(elem, ref, items, count, elemMaxHas, elemMax)
 		// A row of native scalars IS readable by the corelib: MessageSeq/
@@ -2184,7 +2186,7 @@ func (g *gen) deserializeArray(f *hfile, ind, target string, elem ir.Kind, ref *
 			if items.HasCount {
 				rowCount = items.Count
 			}
-			g.deserializeSeqInto(f, ind, target, inner, count, cap, rowCount, items, rv, cont)
+			g.deserializeSeqInto(f, ind, target, inner, count, cap, rowCount, items, rv, cont, depth)
 			return
 		}
 		g.deserializeRowSeq(f, ind, target, items, count, cap, rv, cont, depth)
@@ -2216,10 +2218,12 @@ func (g *gen) deserializeArray(f *hfile, ind, target string, elem ir.Kind, ref *
 // bound at the element header.
 //
 // Storage follows deserializeSeqInto: the c-cpp decoder is deferred and uses the
-// collector after this call returns, so it gets static storage (one instance per
-// nesting level is enough -- rows are decoded one at a time, in stream order),
-// and a heap row vector is reserved up front so placing a later row never moves
-// a still-bound earlier one.
+// collector after this call returns, so the message keeps it (emitSeqUse). A row
+// that needs a collector itself derives its reader from sofab::RowState, which
+// puts that one into the reader and so into the outer collector: one per nesting
+// level is enough, rows are decoded one at a time, in stream order. A heap row
+// vector is reserved up front so placing a later row never moves a still-bound
+// earlier one.
 func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayElem, count, cap int64, rv, container string, depth int) {
 	rd := fmt.Sprintf("_R%d", depth)
 	ev := fmt.Sprintf("_e%d", depth)
@@ -2241,8 +2245,19 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 	in2 := ind + "    "
 	in3 := in2 + "    "
 	in4 := in3 + "    "
+	// The row read comes first: the reader's base names the collector it uses.
+	outer := g.collectors
+	g.collectors = nil
+	read := &hfile{}
+	g.deserializeArray(read, in4, ev, items.Elem, items.ElemRef, items.ElemItems, items.Count, items.HasCount, items.ElemMaxHas, items.ElemMax, depth+1)
+	inner := strings.Join(g.collectors, ", ")
+	g.collectors = outer
+	base, qual := "", " const"
+	if inner != "" {
+		base, qual = fmt.Sprintf(" : sofab::RowState<%s>", inner), ""
+	}
 	f.line("%s{", ind)
-	f.line("%sstruct %s {", in2, rd)
+	f.line("%sstruct %s%s {", in2, rd, base)
 	f.line("%sstatic constexpr %s wire() noexcept { return %s; }", in3, wireType, wire)
 	if g.clib {
 		// The c-cpp leg's readArray takes the row's announced element count, so a
@@ -2252,26 +2267,32 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 		if isNativeArrayElem(items.Elem) {
 			countParam = "std::size_t _count"
 		}
-		f.line("%svoid operator()(sofab::IStreamImpl &_is, %s &%s, %s) const noexcept {", in3, rowType, ev, countParam)
+		f.line("%svoid operator()(sofab::IStreamImpl &_is, %s &%s, %s)%s noexcept {", in3, rowType, ev, countParam, qual)
 	} else {
 		f.line("%svoid operator()(sofab::IStreamImpl &_is, %s &%s) const noexcept {", in3, rowType, ev)
 	}
-	g.deserializeArray(f, in4, ev, items.Elem, items.ElemRef, items.ElemItems, items.Count, items.HasCount, items.ElemMaxHas, items.ElemMax, depth+1)
+	f.append(read)
 	f.line("%s}", in3)
 	f.line("%s};", in2)
+	// Outside this function the reader is a local type nobody can name, so the
+	// message sizes its room by the reader's stand-in, sofab::RowState.
+	sized := fmt.Sprintf("sofab::RowState<%s>", inner)
 	switch {
 	case g.clib && inlineRows:
 		// The inline container's capacity IS the schema `count`.
-		f.line("%sstatic sofab::FixedRowSeq<%s, %s> %s; _is.readSequence(%s, %s);", in2, container, rd, rv, rv, target)
+		row := "sofab::FixedRowSeq<%s, %s>"
+		g.addCollector(fmt.Sprintf(row, container, sized))
+		f.line("%s_is.readSequence(%s.use<%s>(), %s);", in2, seqState(depth), fmt.Sprintf(row, container, rd), target)
 	case g.clib:
-		reserve := ""
 		if count > 0 {
-			reserve = fmt.Sprintf(" %s.reserve(%d);", target, count)
+			f.line("%s%s.reserve(%d);", in2, target, count)
 		}
 		// The schema `count` as a template argument: the footprint profile bounds
 		// every array level (checkBounded), so the collector's receiver-cap
 		// storage and branch would be dead code on every row it reads.
-		f.line("%sstatic sofab::RowSeq<%s, %s, %d> %s;%s _is.readSequence(%s, %s);", in2, container, rd, cap, rv, reserve, rv, target)
+		row := "sofab::RowSeq<%s, %s, %d>"
+		g.addCollector(fmt.Sprintf(row, container, sized, cap))
+		f.line("%s_is.readSequence(%s.use<%s>(), %s);", in2, seqState(depth), fmt.Sprintf(row, container, rd, cap), target)
 	default:
 		// The receiver index cap beside the schema `count`, in the same
 		// exclusivity as every other collector here (§6.2.1): stated only where
@@ -2297,7 +2318,7 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 // corelib-cpp decodes synchronously, so a plain stack-local collector is fine
 // and read() reports whether the SequenceStart tag matched. The corelib-c-cpp
 // wrapper is a DEFERRED decoder that uses the collector after this call returns,
-// so its collector gets static storage, the wrapper's own presence is decided
+// so its collector lives in the message (emitSeqUse), the wrapper's own presence is decided
 // from the field tag before readSequence, and a fixed count reserves the target
 // up front so a later placement never reallocates a still-bound element.
 // row is the ROW's element declaration where the elements ARE rows
@@ -2314,13 +2335,12 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 // and both corelibs now refuse such a read rather than reading the omission as
 // unlimited (corelib-c-cpp#159, corelib-cpp#124). An INLINE row needs none of
 // this -- its capacity is the bound.
-func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, cap, elemCount int64, row *ir.ArrayElem, rv, container string) {
+func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, cap, elemCount int64, row *ir.ArrayElem, rv, container string, depth int) {
 	if g.clib {
 		if strings.HasPrefix(container, "sofab::InlineVector") {
 			// The inline container's capacity IS the schema `count`, so the
 			// collector reads its own bound off it and takes no cap.
-			g.emitSeqRead(f, ind, fmt.Sprintf("static sofab::FixedMessageSeq<%s> %s;", container, rv),
-				fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+			g.emitSeqUse(f, ind, target, fmt.Sprintf("sofab::FixedMessageSeq<%s>", container), rv, "", depth)
 			return
 		}
 		reserve := ""
@@ -2335,8 +2355,8 @@ func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, 
 		if elemCount > 0 && !strings.HasPrefix(elemType, "sofab::InlineVector") {
 			row = fmt.Sprintf(" %s.elemCount = %d;", rv, elemCount)
 		}
-		g.emitSeqRead(f, ind, fmt.Sprintf("static sofab::MessageSeq<%s> %s; %s.cap = %d;%s%s", container, rv, rv, cap, row, reserve),
-			fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+		g.emitSeqUse(f, ind, target, fmt.Sprintf("sofab::MessageSeq<%s>", container), rv,
+			fmt.Sprintf(" %s.cap = %d;%s%s", rv, cap, row, reserve), depth)
 		return
 	}
 	// The receiver index cap rides beside the schema `count`, on the same
@@ -2377,6 +2397,62 @@ func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, 
 // a count: 3 field, which is a different value.
 func (g *gen) emitSeqRead(f *hfile, ind, decl, readCall string) {
 	f.line("%s{ %s %s; }", ind, decl, readCall)
+}
+
+// emitSeqUse writes one wrapper-array read on the c-cpp leg. The decoder there is
+// DEFERRED: it uses the collector after deserialize has returned, until the array
+// ends, possibly several feed calls later. So the collector may not be a local --
+// and not a static either, which every decoder of this message type would share:
+// two of them running at once, in two threads or fed in turns, would write into
+// each other's destination (generator#822). It lives in the message being read, in
+// the one sofab::SeqState emitSeqState declares.
+func (g *gen) emitSeqUse(f *hfile, ind, target, collector, rv, setup string, depth int) {
+	g.addCollector(collector)
+	use := fmt.Sprintf("%s.use<%s>()", seqState(depth), collector)
+	if setup == "" {
+		f.line("%s_is.readSequence(%s, %s);", ind, use, target)
+		return
+	}
+	g.emitSeqRead(f, ind, fmt.Sprintf("auto &%s = %s;%s", rv, use, setup),
+		fmt.Sprintf("_is.readSequence(%s, %s)", rv, target))
+}
+
+// seqState names the sofab::SeqState in scope: the message's own, or inside a row
+// reader the one of its sofab::RowState base.
+func seqState(depth int) string {
+	if depth > 0 {
+		return "state"
+	}
+	return "_seq"
+}
+
+// addCollector notes that the type being emitted needs room for a collector.
+func (g *gen) addCollector(typ string) {
+	for _, c := range g.collectors {
+		if c == typ {
+			return
+		}
+	}
+	g.collectors = append(g.collectors, typ)
+}
+
+// emitSeqState declares the room for the collectors the deserialize just emitted
+// uses, and nothing where it uses none. One is enough: the fields of a message
+// arrive one after the other, so only one of its arrays is open at a time.
+func (g *gen) emitSeqState(f *hfile) {
+	if len(g.collectors) == 0 {
+		return
+	}
+	f.line("    // Decode state of the wrapper array being read, one at a time.")
+	f.line("    sofab::SeqState<")
+	for i, c := range g.collectors {
+		sep := ","
+		if i == len(g.collectors)-1 {
+			sep = "> _seq;"
+		}
+		f.line("        %s%s", c, sep)
+	}
+	g.collectors = nil
 }
 
 // checkBounded enforces the fixed-capacity (embedded) profile's unbounded-field

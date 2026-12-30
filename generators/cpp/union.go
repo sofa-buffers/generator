@@ -287,6 +287,7 @@ func (g *gen) emitUnion(f *hfile, name string, nt *ir.NamedType) {
 			f.line("        _None _none;")
 		}
 		f.line("    } _u;")
+		g.emitSeqState(f)
 	} else {
 		types := make([]string, len(opts))
 		for i, o := range opts {
@@ -516,7 +517,7 @@ func selectingRead(arm, sel string) bool {
 
 // selectingSeq matches a wrapper-array read through a collector, whose
 // destination is the second argument.
-var selectingSeq = regexp.MustCompile(`_is\.readSequence\(_r[0-9]+, \[this\]`)
+var selectingSeq = regexp.MustCompile(`_is\.readSequence\((_r[0-9]+|_seq\.use<[^()]*>\(\)), \[this\]`)
 
 // emitUnionDeserialize writes the decode arms. Each one selects its option
 // (MESSAGE_SPEC §7.4.1) only once the field has passed the §7.3 test for the

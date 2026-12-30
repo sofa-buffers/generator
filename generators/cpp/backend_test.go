@@ -363,18 +363,18 @@ func TestCppFixedContainers(t *testing.T) {
 		t.Fatalf("generate: %v", err)
 	}
 	for _, want := range []string{
-		"sofab::FixedBytes<16> bl = {};",                                               // scalar blob -> fixed
-		"sofab::FixedString<8> s = \"\";",                                              // bounded string -> FixedString
-		"sofab::InlineVector<std::uint32_t, 4> nums = {};",                             // native array is inline + length-carrying
-		"sofab::InlineVector<sofab::FixedBytes<8>, 3> blobs = {};",                     // blob sequence -> inline, EMPTY (count is a capacity)
-		"sofab::InlineVector<sofab::FixedString<16>, 5> strs = {};",                    // string sequence -> inline, EMPTY (count is a capacity)
-		"sofab::InlineVector<M_Pts",                                                    // struct sequence -> inline (prefix)
-		"if (!bl.empty()) {",                                                           // blob, no declared default -> empty()
-		"_is.readString(s, _size, 8);",                                                 // FixedString decode, bound carried into the corelib read
-		"_is.readBlob(bl, _size, 16);",                                                 // FixedBytes decode, likewise (issue #95)
-		"static sofab::FixedBlobSeq<sofab::InlineVector<sofab::FixedBytes<8>, 3>>",     // blob-seq collector
-		"static sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<16>, 5>>", // string-seq collector
-		"static sofab::FixedMessageSeq<sofab::InlineVector<",                           // struct-seq collector (places by element index)
+		"sofab::FixedBytes<16> bl = {};",                                                    // scalar blob -> fixed
+		"sofab::FixedString<8> s = \"\";",                                                   // bounded string -> FixedString
+		"sofab::InlineVector<std::uint32_t, 4> nums = {};",                                  // native array is inline + length-carrying
+		"sofab::InlineVector<sofab::FixedBytes<8>, 3> blobs = {};",                          // blob sequence -> inline, EMPTY (count is a capacity)
+		"sofab::InlineVector<sofab::FixedString<16>, 5> strs = {};",                         // string sequence -> inline, EMPTY (count is a capacity)
+		"sofab::InlineVector<M_Pts",                                                         // struct sequence -> inline (prefix)
+		"if (!bl.empty()) {",                                                                // blob, no declared default -> empty()
+		"_is.readString(s, _size, 8);",                                                      // FixedString decode, bound carried into the corelib read
+		"_is.readBlob(bl, _size, 16);",                                                      // FixedBytes decode, likewise (issue #95)
+		"_seq.use<sofab::FixedBlobSeq<sofab::InlineVector<sofab::FixedBytes<8>, 3>>>()",     // blob-seq collector
+		"_seq.use<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<16>, 5>>>()", // string-seq collector
+		"_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<",                              // struct-seq collector (places by element index)
 		// over-index element rejected INVALID (generator#149), no infinite loop (issue #126)
 		"[[nodiscard]] sofab::Error encodeTo(std::uint8_t *_dst, std::size_t _cap, std::size_t &_used) const noexcept", // heap-free encode
 	} {
@@ -1742,8 +1742,9 @@ func TestCppNativeRowBothAxes(t *testing.T) {
 }
 
 // TestCppNestedWrapperRowsFixed: the same shape on the footprint leg
-// (corelib: c-cpp). The collector is sofab::FixedRowSeq, static — the C decoder
-// dereferences it after the callback returns — read through readSequence (which
+// (corelib: c-cpp). The collector is sofab::FixedRowSeq, kept in the message — the
+// C decoder dereferences it after the callback returns — and a row's own collector
+// in the reader (its sofab::RowState base). It is read through readSequence (which
 // clears the destination for §7.4); it takes its §5.1 over-index bound from the
 // inline container's capacity, which also stops InlineVector's saturating
 // emplace_back() from spinning on an over-index id (issue #126). The reader takes
@@ -1755,18 +1756,20 @@ func TestCppNestedWrapperRowsFixed(t *testing.T) {
 		t.Fatalf("generate: %v", err)
 	}
 	for _, want := range []string{
-		"struct _R0 {",
+		"struct _R0 : sofab::RowState<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>>> {",
 		"static constexpr sofab::Wire wire() noexcept { return sofab::Wire::SequenceStart; }",
-		"void operator()(sofab::IStreamImpl &_is, sofab::InlineVector<sofab::FixedString<8>, 3> &_e0, std::size_t) const noexcept {",
-		"static sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>> _r1; _is.readSequence(_r1, _e0); }",
-		"static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, _R0> _r0; _is.readSequence(_r0, strrows);",
-		"static sofab::FixedBlobSeq<sofab::InlineVector<sofab::FixedBytes<8>, 3>> _r1;",
-		"static sofab::FixedMessageSeq<sofab::InlineVector<M_Structrows, 3>> _r1;",
-		"struct _R1 {",
-		"static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, _R1> _r1; _is.readSequence(_r1, _e0);",
-		"static sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>> _r2; _is.readSequence(_r2, _e1); }",
+		"void operator()(sofab::IStreamImpl &_is, sofab::InlineVector<sofab::FixedString<8>, 3> &_e0, std::size_t) noexcept {",
+		"_is.readSequence(state.use<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>>>(), _e0);",
+		"_is.readSequence(_seq.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, _R0>>(), strrows);",
+		"state.use<sofab::FixedBlobSeq<sofab::InlineVector<sofab::FixedBytes<8>, 3>>>()",
+		"state.use<sofab::FixedMessageSeq<sofab::InlineVector<M_Structrows, 3>>>()",
+		"struct _R1 : sofab::RowState<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>>> {",
+		"_is.readSequence(state.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, _R1>>(), _e0);",
+		"_is.readSequence(state.use<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>>>(), _e1);",
+		// the message sizes its room by the readers' stand-ins, one per level
+		"sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, sofab::RowState<sofab::FixedStringSeq<sofab::InlineVector<sofab::FixedString<8>, 3>>>>",
 		// native rows keep the corelib collector
-		"static sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint32_t, 3>, 2>> _r0;",
+		"_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<sofab::InlineVector<std::uint32_t, 3>, 2>>>()",
 	} {
 		if !strings.Contains(h, want) {
 			t.Errorf("fixed nested wrapper rows missing %q:\n%s", want, h)
@@ -1789,8 +1792,8 @@ func TestCppNestedWrapperRowsFixed(t *testing.T) {
 		t.Fatalf("generate dynamic: %v", err)
 	}
 	for _, want := range []string{
-		"static sofab::RowSeq<std::vector<std::vector<std::string>>, _R0, 2> _r0; strrows.reserve(2); _is.readSequence(_r0, strrows);",
-		"static sofab::StringSeq _r1; _r1.cap = 3; _r1.elemMax = 8;",
+		"strrows.reserve(2);\n                _is.readSequence(_seq.use<sofab::RowSeq<std::vector<std::vector<std::string>>, _R0, 2>>(), strrows);",
+		"auto &_r1 = state.use<sofab::StringSeq>(); _r1.cap = 3; _r1.elemMax = 8;",
 	} {
 		if !strings.Contains(d, want) {
 			t.Errorf("c-cpp allow_dynamic nested wrapper rows missing %q:\n%s", want, d)
@@ -1832,14 +1835,14 @@ func TestCppWrapperElementsArePlacedByID(t *testing.T) {
 		// IS the schema count, so the Fixed twin reads its bound off the type and
 		// takes no cap at all -- exactly as sofab::FixedStringSeq does above it.
 		{"c-cpp", map[string]any{"corelib": "c-cpp"}, []string{
-			"static sofab::FixedMessageSeq<sofab::InlineVector<Vec_Fixed, 5>> _r0; _is.readSequence(_r0, fixed);",
-			"static sofab::FixedMessageSeq<sofab::InlineVector<Vec_Dynamic, 2>> _r0; _is.readSequence(_r0, dynamic);",
+			"_is.readSequence(_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<Vec_Fixed, 5>>>(), fixed);",
+			"_is.readSequence(_seq.use<sofab::FixedMessageSeq<sofab::InlineVector<Vec_Dynamic, 2>>>(), dynamic);",
 		}},
 		// The footprint profile with a heap: back to the growable collector, plus
 		// the reserve that keeps a still-bound element from moving under the
 		// deferred decoder.
 		{"c-cpp-dyn", map[string]any{"corelib": "c-cpp", "allow_dynamic": true}, []string{
-			"static sofab::MessageSeq<std::vector<Vec_Fixed>> _r0; _r0.cap = 5; fixed.reserve(5); _is.readSequence(_r0, fixed);",
+			"auto &_r0 = _seq.use<sofab::MessageSeq<std::vector<Vec_Fixed>>>(); _r0.cap = 5; fixed.reserve(5); _is.readSequence(_r0, fixed);",
 		}},
 	} {
 		t.Run(tc.corelib, func(t *testing.T) {
@@ -3365,8 +3368,8 @@ func TestCppRowReaderNamesTheRowWire(t *testing.T) {
 	}{
 		{"cpp", map[string]any{}, false, pure, "sofab::RowSeq _r0{srows, 2, -1, _R0{}}; sofab::read(_is, _r0);"},
 		{"cpp allow_dynamic=false", map[string]any{"allow_dynamic": false}, false, pure, "sofab::RowSeq _r0{srows, 2, -1, _R0{}}; sofab::read(_is, _r0);"},
-		{"c-cpp", nil, true, clib, "static sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, _R0> _r0; _is.readSequence(_r0, srows);"},
-		{"c-cpp allow_dynamic=true", map[string]any{"corelib": "c-cpp", "allow_dynamic": true}, false, clib, "static sofab::RowSeq<std::vector<std::vector<std::string>>, _R0, 2> _r0; srows.reserve(2); _is.readSequence(_r0, srows);"},
+		{"c-cpp", nil, true, clib, "_is.readSequence(_seq.use<sofab::FixedRowSeq<sofab::InlineVector<sofab::InlineVector<sofab::FixedString<8>, 3>, 2>, _R0>>(), srows);"},
+		{"c-cpp allow_dynamic=true", map[string]any{"corelib": "c-cpp", "allow_dynamic": true}, false, clib, "srows.reserve(2);\n                _is.readSequence(_seq.use<sofab::RowSeq<std::vector<std::vector<std::string>>, _R0, 2>>(), srows);"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var h string
@@ -3396,5 +3399,47 @@ func TestCppRowReaderNamesTheRowWire(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestCppNoWritableStatics: generated code keeps no state outside the message and
+// the stream, on any profile, so two decoders of one type never touch the same
+// memory (generator#822). Constants and static functions are not state.
+func TestCppNoWritableStatics(t *testing.T) {
+	state := regexp.MustCompile(`^\s*(\{ )?(static|thread_local) `)
+	allowed := regexp.MustCompile(`static const(expr)? |static [^=;]*\(`)
+	src := unionShapeYAML + unionArmShapesYAML
+	for _, cfg := range []map[string]any{
+		{}, {"allow_dynamic": false},
+		{"corelib": "c-cpp"}, {"corelib": "c-cpp", "allow_dynamic": true},
+	} {
+		rows, err := genHeader(t, nestedWrapperRowsSrc, "m.hpp", cfg)
+		if err != nil {
+			t.Fatalf("%v: generate: %v", cfg, err)
+		}
+		for _, h := range []string{rows, unionFiles(t, src, cfg)["m.hpp"]} {
+			for _, l := range strings.Split(h, "\n") {
+				if state.MatchString(l) && !allowed.MatchString(l) {
+					t.Errorf("%v: writable static in generated code: %s", cfg, l)
+				}
+			}
+			if cfg["corelib"] == "c-cpp" && !strings.Contains(h, "> _seq;") {
+				t.Errorf("%v: the message must hold the state of its collectors:\n%s", cfg, h)
+			}
+		}
+	}
+}
+
+// TestCppSeqStateOnlyWhereUsed: a type without a wrapper array carries no state.
+func TestCppSeqStateOnlyWhereUsed(t *testing.T) {
+	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
+		"      a: { id: 0, type: array, items: { type: u32, count: 3 } }\n" +
+		"      s: { id: 1, type: string, maxlen: 8 }\n"
+	h, err := fixedHeader(t, src, "m.hpp", nil)
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if strings.Contains(h, "_seq") || strings.Contains(h, "private:") {
+		t.Errorf("no wrapper array, no collector state:\n%s", h)
 	}
 }

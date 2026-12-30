@@ -1679,6 +1679,34 @@ route by `(scope, id)` and are forward-compatible (skip unknown ids).
      `tests/conformance/lib/check_skip_before_bound.py` pins the order on all four
      profiles. Every other suite runs the same driver too, on each of its profiles,
      engines and int64 modes, so no backend's row path can drift from this order.
+     **On corelib-c-cpp the collector lives in the message being decoded.** The C
+     decoder is deferred: it calls the collector after `deserialize` has returned,
+     until the array ends, possibly several `feed`s later. A local is gone by then.
+     A function-local `static`, which this leg emitted up to generator#822, is one
+     object per *program*: two decoders of one message type, in two threads or fed
+     in turns, wrote into each other's destination and could return a mixed message
+     as valid. So a class (and a union class) with wrapper arrays has one private
+     member, `sofab::SeqState<…> _seq`, naming the collectors its `deserialize`
+     uses, and takes a fresh one from it per array: `_seq.use<FixedStringSeq<…>>()`.
+     - One is enough for all arrays of a class: its fields arrive one after the
+       other, and a nested message has its own. The room is that of the largest
+       collector.
+     - A row that needs a collector itself has it in its reader, which derives from
+       `sofab::RowState<…>`, so it lives inside the outer collector, one per level.
+       Outside `deserialize` nobody can name the reader, a local class, so `_seq`
+       lists the outer collector over the plain `RowState<…>`, which has its size.
+     - `SeqState` and `RowState` are corelib types (`seq.hpp`); the list of
+       collectors is what differs per schema.
+     - A message grows by its collector's 32 bytes on a 32-bit target (more for
+       nested rows, nothing without a wrapper array). In return the static object
+       and its guard are gone: on the bench message `.bss` 180 → 0 B, and 300 → 0 B
+       with `allow_dynamic`.
+
+     No generated code on any target may keep writable state outside the message and
+     the stream; `TestCppNoWritableStatics` and `independence_check.cpp` (two
+     decoders of one type, stopped at every byte and run in two threads) hold the
+     C++ profiles to it.
+
      Measured on that driver's schema (5 nested row fields), against
      the generated collector it replaces:
      - **corelib-c-cpp, bench recipe** (`bench_size`, `-Os`):
