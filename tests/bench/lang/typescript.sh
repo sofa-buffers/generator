@@ -55,11 +55,10 @@ bench_build_ir() {
 
     # Precompile TS -> JS so the measured process is plain node (see fix (2) in the
     # header). The emitted tsconfig is noEmit (tsx does the transform at runtime); we
-    # override it. The generated imports are ESM (./message.js), so ESNext/bundler
-    # match how tsx would have loaded them.
-    ( cd "$proj" && ./node_modules/.bin/tsc --noEmit false --outDir dist \
-        --target ES2020 --module ESNext --moduleResolution bundler \
-        harness.ts message.ts ) >/dev/null 2>&1 || return 1
+    # override that and keep the rest. No file names: TypeScript 6 and later refuse
+    # them beside a tsconfig.json (TS5112).
+    ( cd "$proj" && ./node_modules/.bin/tsc -p . --noEmit false --outDir dist ) \
+        >/dev/null 2>&1 || return 1
 }
 
 # bench_cmd_ir <gen_proj> <workload>  — reps are appended by ir_subtract
