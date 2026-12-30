@@ -852,14 +852,13 @@ func TestZigDeterministic(t *testing.T) {
 // TestZigArrayAtScalarSkip: an ARRAY header delivered to a SCALAR-declared field
 // id is a wire-type contradiction and must be skipped like an unknown id
 // (MESSAGE_SPEC §7.3, issue #183 for integers, #193 for fp). corelib-zig streams
-// array elements through the very unsigned()/signed()/fp32()/fp64() callbacks a
-// lone scalar uses, so the id dispatch alone cannot tell them apart; arrayBegin
-// arms `askip` with the announced count and the scalar callbacks discard exactly
-// that many. A declared array of the matching element kind disarms it — integer
-// arrays under .unsigned/.signed, fp arrays under the prong for their own element
-// subtype (.fp32 / .fp64, generator#259) — and a message with no native array at
-// all still emits arrayBegin purely to arm the guard, with `_` for the unused id,
-// which Zig requires.
+// integer elements through the very unsigned()/signed() callbacks a lone scalar
+// uses, so the id dispatch alone cannot tell them apart; arrayBegin arms `askip`
+// with the announced count and the scalar callbacks discard exactly that many. A
+// declared array of the matching element kind disarms it — and a message with no
+// native array at all still emits arrayBegin purely to arm the guard, with `_` for
+// the unused id, which Zig requires. Float elements arrive at fp32Run()/fp64Run(),
+// which no scalar shares, so they arm nothing.
 func TestZigArrayAtScalarSkip(t *testing.T) {
 	s := buildSchema(t, `
 version: 1
@@ -883,22 +882,19 @@ messages:
 		"pub fn arrayBegin(self: *_M__Visitor, id: sofab.Id, kind: sofab.ArrayKind, count: usize) void {",
 		"self.askip = switch (kind) {",
 		"            .unsigned => switch (self.cur) {",
-		"            .fp32 => switch (self.cur) {",
-		"            .fp64 => switch (self.cur) {",
+		"            .fp32, .fp64 => 0,",
 		"                    2 => 0,", // declared u32 array disarms under .unsigned/.signed
 		"                    3 => 0,", // declared i32 array disarms
-		"                    4 => 0,", // declared fp32 array disarms under .fp32 (#193, #259)
 		"                    else => count,",
 	} {
 		if !containsCode(m, want) {
 			t.Errorf("message.zig missing §7.3 array-at-scalar guard %q:\n%s", want, m)
 		}
 	}
-	// The guard sits in every callback a scalar shares: unsigned(), signed() and
-	// fp32() (the schema has an fp32 array, so that callback is emitted; there is
-	// no fp64, so three occurrences).
-	if n := countCode(m, "if (self.askip > 0) { self.askip -= 1; return; }"); n != 3 {
-		t.Errorf("want the §7.3 guard in unsigned(), signed() and fp32(), got %d", n)
+	// The guard sits in every callback a scalar shares with array elements:
+	// unsigned() and signed().
+	if n := countCode(m, "if (self.askip > 0) { self.askip -= 1; return; }"); n != 2 {
+		t.Errorf("want the §7.3 guard in unsigned() and signed(), got %d", n)
 	}
 
 	// A message with no native array still needs the guard (corelib-zig can
@@ -928,14 +924,13 @@ messages:
 //
 // What the generated arms must do with that:
 //
-//   - a declared fp32[N] is listed ONLY under .fp32, a declared fp64[N] ONLY
-//     under .fp64 — never under both, which is what a collapsed kind forced;
+//   - a declared fp32[N] is stored ONLY by fp32Run(), a declared fp64[N] ONLY by
+//     fp64Run();
 //   - the schema `count > N` bound sits INSIDE the kind test, so an fp64 header
 //     at the fp32 slot is never measured against the fp32 field's N. Bounding
 //     first would turn a skippable wire-type contradiction (§7.3) into INVALID;
-//   - under the non-matching kind the id disarms nothing: it takes
-//     `else => count`, so the elements are discarded, and the declared field is
-//     not sized, cleared or otherwise touched — a correctly typed earlier
+//   - under the non-matching kind the run matches no arm, so the elements are
+//     discarded, and the declared field is not sized, cleared or otherwise touched — a correctly typed earlier
 //     occurrence survives (§7.4).
 func TestZigFixlenArrayKindBySubtype(t *testing.T) {
 	s := buildSchema(t, `
@@ -967,8 +962,7 @@ messages:
 		"        self.askip = switch (kind) {",
 		"        self.afill = switch (kind) {",
 		"            .unsigned => switch (self.cur) {",
-		"            .fp32 => switch (self.cur) {",
-		"            .fp64 => switch (self.cur) {",
+		"            .fp32, .fp64 => 0,",
 	} {
 		if !containsCode(m, want) {
 			t.Errorf("message.zig missing %q:\n%s", want, m)
@@ -979,31 +973,53 @@ messages:
 		t.Errorf("ArrayKind.fixlen no longer exists in corelib-zig; emitted code must not name it:\n%s", m)
 	}
 
-	// Each fp arm lists its own id and only its own id. Slice out the .fp32 and
-	// .fp64 prongs of the skip arm and check membership in both directions: id 2
-	// (fp32[5]) disarms under .fp32 and NOT under .fp64, id 3 the mirror. That is
-	// the whole fix — under the other prong the id falls to `else => count` and
-	// the array is discarded like one at an unknown id.
-	skip := between(t, m, "self.askip = switch (kind) {", "self.afill = switch (kind) {")
-	fp32Arm := between(t, skip, ".fp32 => switch (self.cur) {", ".fp64 => switch (self.cur) {")
-	fp64Arm := skip[strings.Index(skip, ".fp64 => switch (self.cur) {"):]
-	for _, tc := range []struct {
-		arm, name string
-		want      string // the id that must disarm here
-		notWant   string // the id that must NOT
-	}{
-		{fp32Arm, ".fp32", "2 => 0,", "3 => 0,"},
-		{fp64Arm, ".fp64", "3 => 0,", "2 => 0,"},
+	// The four float callbacks each store their own id and nothing else.
+	for _, tc := range []struct{ from, to, want string }{
+		{"pub fn fp32(self: *_M__Visitor, id: sofab.Id, value: f32) void {", "pub fn fp32Run", "0 => self.m.s32 = value,"},
+		{"pub fn fp32Run(self: *_M__Visitor, id: sofab.Id, run: []const [4]u8) void {", "pub fn fp64(", "2 => self.m.a32.pushRun(run, &self.inv),"},
+		{"pub fn fp64(self: *_M__Visitor, id: sofab.Id, value: f64) void {", "pub fn fp64Run", "1 => self.m.s64 = value,"},
+		{"pub fn fp64Run(self: *_M__Visitor, id: sofab.Id, run: []const [8]u8) void {", "pub fn arrayBegin", "3 => self.m.a64.pushRun(run, &self.inv),"},
 	} {
-		if !containsCode(tc.arm, tc.want) {
-			t.Errorf("the %s skip arm must disarm %q:\n%s", tc.name, tc.want, tc.arm)
+		body := between(t, m, tc.from, tc.to)
+		if !containsCode(body, tc.want) {
+			t.Errorf("%s must hold %q:\n%s", tc.from, tc.want, body)
 		}
-		if containsCode(tc.arm, tc.notWant) {
-			t.Errorf("the %s skip arm must NOT disarm %q (that field's subtype is the other one):\n%s", tc.name, tc.notWant, tc.arm)
+		if n := strings.Count(body, "self.m."); n != 1 {
+			t.Errorf("%s must store one field, not %d:\n%s", tc.from, n, body)
 		}
-		if !containsCode(tc.arm, "else => count,") {
-			t.Errorf("the %s skip arm must discard every other id:\n%s", tc.name, tc.arm)
+	}
+}
+
+// TestZigFloatRunWithoutArrayField: a message with a float scalar and no float
+// array still declares the run callback, with an empty body. Without it the
+// corelib hands array elements to the scalar callback, which would store an array
+// that arrives at the scalar's id (§7.3). The module refuses to compile against a
+// corelib that has no runs, and a schema without floats asks for nothing.
+func TestZigFloatRunWithoutArrayField(t *testing.T) {
+	gen := func(fields string) string {
+		t.Helper()
+		files, err := (&Backend{}).Generate(buildSchema(t, "\nversion: 1\nmessages:\n  m: { payload: { "+fields+" } }\n"), map[string]any{})
+		if err != nil {
+			t.Fatalf("generate: %v", err)
 		}
+		return string(files[0].Content)
+	}
+	m := gen("d: { id: 0, type: fp64 }")
+	for _, want := range []string{
+		"pub fn fp64Run(_: *_M__Visitor, _: sofab.Id, _: []const [8]u8) void {}",
+		"_ = sofab.arrays.putRun;",
+	} {
+		if !containsCode(m, want) {
+			t.Errorf("message.zig missing %q:\n%s", want, m)
+		}
+	}
+	for _, notWant := range []string{"fp32", "askip", "afill"} {
+		if strings.Contains(m, notWant) {
+			t.Errorf("message.zig must not emit %q:\n%s", notWant, m)
+		}
+	}
+	if m := gen("u: { id: 0, type: u8 }"); strings.Contains(m, "putRun") || strings.Contains(m, "fp64Run") {
+		t.Errorf("a schema without floats must not mention runs:\n%s", m)
 	}
 }
 
@@ -1330,10 +1346,10 @@ messages:
 		".root_mat => if (kind == .unsigned) { sofab.arrays.reserveRow(u32, .{ .schema = 4 }, .{ .schema = 4 }, self.alloc, &(self.m.mat), id, count) catch { self.inv = true; self.an = 0; return; }; self.ei_root_mat = id; },",
 		// the unbounded twin: the same call, both bounds in the other category,
 		// so the refusal is LimitExceeded and never INVALID (§6.2.1)
-		".root_dyn => if (kind == .fp32) { sofab.arrays.reserveRow(f32, .{ .receiver = max_dyn_array_count }, .{ .receiver = max_dyn_array_count }, self.alloc, &(self.m.dyn), id, count) catch { self.lim = true; self.an = 0; return; }; self.ei_root_dyn = id; },",
+		".root_dyn => if (kind == .fp32) { sofab.arrays.reserveRunRow(f32, .{ .receiver = max_dyn_array_count }, .{ .receiver = max_dyn_array_count }, self.alloc, &(self.m.dyn), id, count) catch { self.lim = true; self.an = 0; return; }; self.ei_root_dyn = id; },",
 		"self.ei_root_mat < self.m.mat.len) sofab.arrays.putGrowing(sofab.arrays.at(self.m.mat, self.ei_root_mat), self.alloc, &self.ai, self.an,",
-		// The fp row collector is the same shape.
-		"if (self.ei_root_dyn < self.m.dyn.len) sofab.arrays.putGrowing(sofab.arrays.at(self.m.dyn, self.ei_root_dyn), self.alloc, &self.ai, self.an, value)",
+		// The fp row takes whole runs, and is allocated by the first one.
+		"if (self.ei_root_dyn < self.m.dyn.len) sofab.arrays.putRun(f32, sofab.arrays.at(self.m.dyn, self.ei_root_dyn), self.alloc, self.an, run)",
 		// The index registers exist, one per collecting frame.
 		"    ei_root_mat: usize = 0,",
 	} {
@@ -1853,7 +1869,9 @@ messages:
 		// Schema-unbounded: the cap rides the allocation call, which decides it
 		// before it allocates (CORELIB_PLAN §6.2.1).
 		"self.m.dyn = sofab.arrays.allocCounted(u32, .{ .receiver = max_dyn_array_count }, self.alloc, count) catch { self.lim = true; self.an = 0; return; };",
-		"self.m.fps = sofab.arrays.allocCounted(f32, .{ .receiver = max_dyn_array_count }, self.alloc, count)",
+		// A float array checks the cap at the header and allocates with its first run.
+		"sofab.arrays.overCount(.{ .receiver = max_dyn_array_count }, count) catch { self.lim = true; self.an = 0; return; }; self.m.fps = &.{};",
+		"sofab.arrays.putRun(f32, &self.m.fps, self.alloc, self.an, run)",
 		// A count:N field is INLINE storage: never allocated, never grown, and so
 		// untouched by this -- it clears at the header and pushes with a capacity
 		// check, exactly as before.

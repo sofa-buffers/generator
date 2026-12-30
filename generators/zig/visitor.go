@@ -189,14 +189,21 @@ func (g *gen) frames(m *ir.Message) []frame {
 // corelib's comptime duck typing turns a missing method into an automatic
 // skip, so only used callbacks are emitted.
 type visitorUse struct {
-	unsigned, signed, fp32, fp64, str, blob, scalarArray, sequence bool
-	// dynAlloc: the message decodes at least one slice-backed native array (a
-	// count-less direct field or a nested native element array), i.e. it
-	// allocates array storage from an untrusted wire count and needs the bounded
-	// sofab.arrays.allocCounted plus putGrowing, and the announced-count
-	// register `an` and the fill index `ai`.
-	dynAlloc bool
+	unsigned, signed, str, blob, sequence bool
+	// fp32, fp64: the message has a scalar or an array of that kind. fp32Scalar
+	// and fp64Scalar: it has a scalar of it.
+	fp32, fp64, fp32Scalar, fp64Scalar bool
+	// intArray, floatArray: the message has a native array of integers (bool,
+	// enum and bitfield included) or of floats.
+	intArray, floatArray bool
+	// dynInt, dynFloat: at least one of those arrays is slice-backed (a count-less
+	// direct field or a nested native element array), so its storage is allocated
+	// from the wire count and the visitor keeps the announced count `an`. Integer
+	// elements arrive one by one and also need the fill index `ai`.
+	dynInt, dynFloat bool
 }
+
+func (u visitorUse) dyn() bool { return u.dynInt || u.dynFloat }
 
 func visitorUseOf(fs []frame) visitorUse {
 	u := visitorUse{}
@@ -209,8 +216,9 @@ func visitorUseOf(fs []frame) visitorUse {
 			u.str = u.str || fr.elemKind == ir.KindString
 			u.blob = u.blob || fr.elemKind == ir.KindBlob
 		case fkNestedNative:
-			u.scalarArray = true
-			u.dynAlloc = true
+			float := isFloatElem(fr.elemKind)
+			u.floatArray, u.dynFloat = u.floatArray || float, u.dynFloat || float
+			u.intArray, u.dynInt = u.intArray || !float, u.dynInt || !float
 			switch {
 			case fr.elemKind == ir.KindFP32:
 				u.fp32 = true
@@ -224,7 +232,11 @@ func visitorUseOf(fs []frame) visitorUse {
 		}
 		for _, fld := range fr.fields {
 			if fld.Kind == ir.KindArray && isNativeArrayElem(fld.Elem) && !fld.HasCount {
-				u.dynAlloc = true
+				if isFloatElem(fld.Elem) {
+					u.dynFloat = true
+				} else {
+					u.dynInt = true
+				}
 			}
 			switch fld.Kind {
 			case ir.KindU8, ir.KindU16, ir.KindU32, ir.KindU64, ir.KindBool, ir.KindBitfield:
@@ -232,9 +244,9 @@ func visitorUseOf(fs []frame) visitorUse {
 			case ir.KindI8, ir.KindI16, ir.KindI32, ir.KindI64, ir.KindEnum:
 				u.signed = true
 			case ir.KindFP32:
-				u.fp32 = true
+				u.fp32, u.fp32Scalar = true, true
 			case ir.KindFP64:
-				u.fp64 = true
+				u.fp64, u.fp64Scalar = true, true
 			case ir.KindString:
 				u.str = true
 			case ir.KindBlob:
@@ -246,21 +258,35 @@ func visitorUseOf(fs []frame) visitorUse {
 				case fld.Elem == ir.KindBlob:
 					u.blob = true
 				case fld.Elem == ir.KindFP32:
-					u.fp32, u.scalarArray = true, true
+					u.fp32, u.floatArray = true, true
 				case fld.Elem == ir.KindFP64:
-					u.fp64, u.scalarArray = true, true
+					u.fp64, u.floatArray = true, true
 				case fld.Elem == ir.KindStruct || fld.Elem == ir.KindUnion || fld.Elem == ir.KindArray:
 					// wrapper element -- handled by its own sub-frame
 				case isSignedElem(fld.Elem) || fld.Elem == ir.KindEnum:
-					u.signed, u.scalarArray = true, true
+					u.signed, u.intArray = true, true
 				default: // unsigned numeric, bool, bitfield
-					u.unsigned, u.scalarArray = true, true
+					u.unsigned, u.intArray = true, true
 				}
 			}
 		}
 	}
 	return u
 }
+
+// usesFloats reports whether any message has a scalar or an array of floats.
+func (g *gen) usesFloats(s *ir.Schema) bool {
+	for _, m := range s.Messages {
+		if u := visitorUseOf(g.frames(&ir.Message{Fields: m.Fields})); u.fp32 || u.fp64 {
+			return true
+		}
+	}
+	return false
+}
+
+// isFloatElem reports whether elements of kind k arrive in runs, through
+// fp32Run / fp64Run, and not one by one.
+func isFloatElem(k ir.Kind) bool { return k == ir.KindFP32 || k == ir.KindFP64 }
 
 // dynNativeArray reports whether a field is a dynamic (count-less) native
 // array, which needs an arrayBegin allocation driven by the wire count.
@@ -329,6 +355,8 @@ func (g *gen) msgLimitGuards(fields []*ir.Field) bool {
 // length follows the elements that actually arrive, counting up from the
 // `clear` arrayBegin issued. `count` bounds them but adds none, and nothing is
 // filled in at [M, N).
+// Integer arrays only: float elements arrive in runs (emitFloatRunVisit).
+//
 // `guard` is the element's §7.1 declared-width rejection (widthGuard), placed
 // INSIDE the fill guard: an over-width scalar arriving at this id with no
 // arrayBegin in front of it (afill == 0) is a §7.3 skip and must not be rejected.
@@ -501,17 +529,19 @@ func (g *gen) emitDecoder(f *zfile, name, vis string, fields []*ir.Field) {
 	}
 	// Only a slice-backed array needs the visitor to carry the fill index: a
 	// count:N field keeps its own length, and pushes into it.
-	if use.dynAlloc {
+	if use.dynInt {
 		f.line("    ai: usize = 0, // index into the native array currently being filled")
+	}
+	if use.dyn() {
 		f.line("    an: usize = 0, // announced wire count of that array (untrusted until its elements arrive)")
 	}
-	// §7.3 array-vs-scalar skip counter (generator#183 for integers, #193 for fp):
-	// corelib-zig streams an array element-by-element through the same
-	// unsigned()/signed()/fp32()/fp64() callbacks a lone scalar uses, so a
+	// §7.3 array-vs-scalar skip counter (generator#183), for integers only:
+	// corelib-zig streams an integer array element-by-element through the same
+	// unsigned()/signed() callbacks a lone scalar uses, so a
 	// SCALAR-declared id that receives an ARRAY header would otherwise store the
 	// elements. arrayBegin arms this with the announced count and the callbacks
 	// discard exactly that many.
-	arrSkip := use.unsigned || use.signed || use.fp32 || use.fp64
+	arrSkip := use.unsigned || use.signed
 	if arrSkip {
 		f.line("    askip: usize = 0, // elements left to discard from a wire-type-contradictory array")
 	}
@@ -520,7 +550,7 @@ func (g *gen) emitDecoder(f *zfile, name, vis string, fields []*ir.Field) {
 	// this with the announced count at legitimate native-array positions; a fill
 	// runs only while it is positive, so an unarmed bare scalar (afill == 0) is
 	// skipped like an unknown id.
-	if use.scalarArray {
+	if use.intArray {
 		f.line("    afill: usize = 0, // elements still expected by an armed native-array fill (S7.3)")
 	}
 	// One element-index register per struct/nested-array wrapper frame: the
@@ -548,10 +578,10 @@ func (g *gen) emitDecoder(f *zfile, name, vis string, fields []*ir.Field) {
 		g.emitIntVisit(f, fs, vis, true)
 	}
 	if use.fp32 {
-		g.emitFloatVisit(f, fs, vis, ir.KindFP32, "fp32", "f32")
+		g.emitFloatVisits(f, fs, vis, ir.KindFP32, "fp32", "f32", 4)
 	}
 	if use.fp64 {
-		g.emitFloatVisit(f, fs, vis, ir.KindFP64, "fp64", "f64")
+		g.emitFloatVisits(f, fs, vis, ir.KindFP64, "fp64", "f64", 8)
 	}
 	// Every schema bound the LENGTH WORD already decides, latched at that word.
 	g.emitFixlenBegin(f, fs, vis)
@@ -565,7 +595,7 @@ func (g *gen) emitDecoder(f *zfile, name, vis string, fields []*ir.Field) {
 	// arrayBegin is emitted for its own array-target work, and additionally
 	// whenever the §7.3 guard needs a place to arm itself. The corelib calls it
 	// through @hasDecl, so emitting it for the guard alone is enough.
-	if use.scalarArray || arrSkip {
+	if use.intArray || use.floatArray || arrSkip {
 		g.emitArrayBegin(f, fs, vis, arrSkip)
 	}
 	// Unconditional: corelib-zig only checks @hasDecl for the callback, it does NOT
@@ -643,18 +673,15 @@ func (g *gen) nestedNativeArm(fr frame, signed bool) string {
 }
 
 // emitArraySkipArm arms the §7.3 discard counter in arrayBegin (generator#183,
-// extended to fp by generator#193). Every array kind whose elements land in a
-// callback a scalar shares is armed: integers under .unsigned/.signed, fp under
-// .fp32/.fp64 by element subtype (generator#259 / F-0042). Every (scope, id) that
-// genuinely declares a native array of the matching element kind disarms it
-// (=> 0), so a legitimate array stores normally; everything else — a
-// scalar-declared id, an unknown id, an fp64 array at a declared fp32 id —
-// discards exactly `count` elements, after which a real scalar at the same id
+// integers only). Every array kind whose elements land in a callback a scalar
+// shares is armed: .unsigned and .signed. Every (scope, id) that genuinely
+// declares a native array of the matching element kind disarms it (=> 0), so a
+// legitimate array stores normally; everything else — a scalar-declared id, an
+// unknown id — discards exactly `count` elements, after which a real scalar at the same id
 // still decodes. Mirrors emitArrayFillArm.
 
 // arraySkipUsesID reports whether the §7.3 skip arm switches on `id`, i.e.
-// whether the message declares any native-element array (integer or fp) to
-// disarm for. Zig rejects an unused function parameter, so arrayBegin's signature
+// whether the message declares any integer array to disarm for. Zig rejects an unused function parameter, so arrayBegin's signature
 // has to know this before the body is emitted.
 func arraySkipUsesID(fs []frame) bool {
 	for _, fr := range fs {
@@ -662,7 +689,7 @@ func arraySkipUsesID(fs []frame) bool {
 			continue
 		}
 		for _, fld := range fr.fields {
-			if fld.Kind == ir.KindArray && isNativeArrayElem(fld.Elem) {
+			if fld.Kind == ir.KindArray && isNativeArrayElem(fld.Elem) && !isFloatElem(fld.Elem) {
 				return true
 			}
 		}
@@ -671,14 +698,14 @@ func arraySkipUsesID(fs []frame) bool {
 }
 
 // arrayFillUsesID reports whether the §7.3 fill arm switches on `id`, i.e. the
-// message declares any native-element array in a struct scope to arm for.
+// message declares any integer array in a struct scope to arm for.
 func arrayFillUsesID(fs []frame) bool {
 	for _, fr := range fs {
 		if fr.kind != fkStruct {
 			continue
 		}
 		for _, fld := range fr.fields {
-			if fld.Kind == ir.KindArray && isNativeArrayElem(fld.Elem) {
+			if fld.Kind == ir.KindArray && isNativeArrayElem(fld.Elem) && !isFloatElem(fld.Elem) {
 				return true
 			}
 		}
@@ -688,10 +715,10 @@ func arrayFillUsesID(fs []frame) bool {
 
 // emitArrayFillArm arms the §7.3 fill counter in arrayBegin (generator#188), the
 // mirror of emitArraySkipArm. It is armed at a legitimate native-array position
-// matching the wire array kind — integer arrays under .unsigned/.signed, fp
-// arrays under the prong for their own element subtype, .fp32 or .fp64
-// (generator#259) — and 0 elsewhere, so a bare scalar at an array id
-// (afill == 0) falls through its fill arm and is skipped.
+// matching the wire array kind — integer arrays under .unsigned/.signed — and 0
+// elsewhere, so a bare scalar at an array id (afill == 0) falls through its fill
+// arm and is skipped. Float arrays need no arming: their runs reach a callback of
+// their own, which no scalar shares.
 func (g *gen) emitArrayFillArm(f *zfile, fs []frame, fillArm bool) {
 	if !fillArm {
 		return
@@ -724,12 +751,6 @@ func (g *gen) emitArrayFillArm(f *zfile, fs []frame, fillArm bool) {
 		f.line("                else => 0,")
 		f.line("            },")
 	}
-	// ArrayKind is exactly {unsigned, signed, fp32, fp64}; the three prongs below
-	// cover all four, leaving no room for an else prong (Zig rejects an
-	// unreachable one). The fp prongs are keyed by ELEMENT SUBTYPE
-	// (generator#259): a declared fp32[N] arms its fill only under .fp32, so an
-	// fp64 header at that id falls to `else => 0` and its elements are discarded
-	// by the skip counter instead of being stored into the wrong field.
 	f.line("        self.afill = switch (kind) {")
 	// One arm per wire kind, never a collapsed integer family: a declared `i8[]`
 	// must disarm only for .signed, so an .unsigned header at that id is skipped
@@ -737,8 +758,7 @@ func (g *gen) emitArrayFillArm(f *zfile, fs []frame, fillArm bool) {
 	// absorbed into the array (generator#270 / Crucible F-0045).
 	emit(".unsigned", wantUnsignedArrayElem)
 	emit(".signed", wantSignedArrayElem)
-	emit(".fp32", func(k ir.Kind) bool { return k == ir.KindFP32 })
-	emit(".fp64", func(k ir.Kind) bool { return k == ir.KindFP64 })
+	f.line("            .fp32, .fp64 => 0,")
 	f.line("        };")
 }
 
@@ -801,13 +821,6 @@ func (g *gen) emitArraySkipArm(f *zfile, fs []frame, arrSkip bool) {
 		f.line("                else => count,")
 		f.line("            },")
 	}
-	// ArrayKind is exactly {unsigned, signed, fp32, fp64}; the three prongs below
-	// cover all four, leaving no room for an else prong (Zig rejects an
-	// unreachable one), mirroring emitArrayFillArm. Keying the fp prongs by
-	// element subtype (generator#259) is what arms the discard counter for an
-	// fp64 array arriving at a declared fp32 field: that id disarms only under
-	// .fp32, so under .fp64 it takes `else => count` and the array is skipped
-	// whole, exactly like one at an unknown id.
 	f.line("        self.askip = switch (kind) {")
 	// One arm per wire kind, never a collapsed integer family: a declared `i8[]`
 	// must disarm only for .signed, so an .unsigned header at that id is skipped
@@ -815,8 +828,8 @@ func (g *gen) emitArraySkipArm(f *zfile, fs []frame, arrSkip bool) {
 	// absorbed into the array (generator#270 / Crucible F-0045).
 	emit(".unsigned", use.unsigned, wantUnsignedArrayElem)
 	emit(".signed", use.signed, wantSignedArrayElem)
-	emit(".fp32", use.fp32, func(k ir.Kind) bool { return k == ir.KindFP32 })
-	emit(".fp64", use.fp64, func(k ir.Kind) bool { return k == ir.KindFP64 })
+	// Float runs never reach a scalar callback, so none needs discarding.
+	f.line("            .fp32, .fp64 => 0,")
 	f.line("        };")
 }
 
@@ -881,61 +894,86 @@ func (g *gen) emitIntVisit(f *zfile, fs []frame, name string, signed bool) {
 	f.line("    }")
 }
 
-func (g *gen) emitFloatVisit(f *zfile, fs []frame, name string, kind ir.Kind, cb, ztype string) {
+// emitFloatVisits emits the callbacks of one float kind: cb() stores scalar
+// fields, cbRun() appends a run of array elements, given as wire bytes, to the
+// destination through the corelib. An array never reaches cb(), nor a scalar
+// cbRun(), so neither needs a §7.3 counter: which of the two fires already is the
+// answer. A refused header leaves `an` at 0 (slice-backed) or `inv` set.
+//
+// cbRun() is emitted even where the message has no array of this kind: without
+// it the corelib passes every element to cb(), which would store an array that
+// arrives at a scalar's id.
+func (g *gen) emitFloatVisits(f *zfile, fs []frame, name string, kind ir.Kind, cb, ztype string, width int) {
 	type frameArms struct {
 		fr   frame
 		arms []string
 		body string
 	}
-	var all []frameArms
-	idUsed := false
+	emit := func(fn, param string, all []frameArms) {
+		idParam := "_"
+		for _, fa := range all {
+			if fa.body == "" {
+				idParam = "id"
+			}
+		}
+		f.blank()
+		f.line("    pub fn %s(self: *%s, %s: sofab.Id, %s) void {", fn, name, idParam, param)
+		f.line("        switch (self.cur) {")
+		for _, fa := range all {
+			if fa.body != "" {
+				f.line("            .%s => %s,", fa.fr.loc, fa.body)
+				continue
+			}
+			f.line("            .%s => switch (id) {", fa.fr.loc)
+			for _, arm := range fa.arms {
+				f.line("                %s", arm)
+			}
+			f.line("                else => {},")
+			f.line("            },")
+		}
+		f.line("            else => {},")
+		f.line("        }")
+		f.line("    }")
+	}
+	var scalars, runs []frameArms
 	for _, fr := range fs {
 		if fr.kind == fkNestedNative && fr.elemKind == kind {
-			body := fmt.Sprintf("if (self.%s < %s.len) sofab.arrays.putGrowing(sofab.arrays.at(%s, self.%s), self.alloc, &self.ai, self.an, value)", fr.idx, fr.path, fr.path, fr.idx)
-			all = append(all, frameArms{fr: fr, body: body})
+			// The row lives at the index arrayBegin recorded, addressable only if
+			// the outer array could be grown to hold it.
+			body := fmt.Sprintf("if (self.%s < %s.len) sofab.arrays.putRun(%s, sofab.arrays.at(%s, self.%s), self.alloc, self.an, run)", fr.idx, fr.path, ztype, fr.path, fr.idx)
+			runs = append(runs, frameArms{fr: fr, body: body})
 			continue
 		}
-		fa := frameArms{fr: fr}
+		scalar, run := frameArms{fr: fr}, frameArms{fr: fr}
 		for _, fld := range fr.fields {
 			switch {
 			case fld.Kind == kind:
-				fa.arms = append(fa.arms, fmt.Sprintf("%d => %s,", fld.ID, leafStore(fr, fld, "value")))
+				scalar.arms = append(scalar.arms, fmt.Sprintf("%d => %s,", fld.ID, leafStore(fr, fld, "value")))
 			case fld.Kind == ir.KindArray && fld.Elem == kind:
-				fa.arms = append(fa.arms, fmt.Sprintf("%d => %s,", fld.ID, g.putCall(fr, fld, "", "value")))
+				acc := memberAcc(fr, fld)
+				store := fmt.Sprintf("sofab.arrays.putRun(%s, &%s, self.alloc, self.an, run)", ztype, acc)
+				if _, _, ok := g.fixedNativeArray(fld); ok {
+					store = fmt.Sprintf("%s.pushRun(run, &self.inv)", acc)
+				}
+				run.arms = append(run.arms, fmt.Sprintf("%d => %s,", fld.ID, store))
 			}
 		}
-		if len(fa.arms) > 0 {
-			idUsed = true
-			all = append(all, fa)
+		if len(scalar.arms) > 0 {
+			scalars = append(scalars, scalar)
+		}
+		if len(run.arms) > 0 {
+			runs = append(runs, run)
 		}
 	}
-	idParam := "id"
-	if !idUsed {
-		idParam = "_"
+	if len(scalars) > 0 {
+		emit(cb, "value: "+ztype, scalars)
+	}
+	if len(runs) > 0 {
+		emit(cb+"Run", fmt.Sprintf("run: []const [%d]u8", width), runs)
+		return
 	}
 	f.blank()
-	f.line("    pub fn %s(self: *%s, %s: sofab.Id, value: %s) void {", cb, name, idParam, ztype)
-	// §7.3 (generator#193): discard the elements of an fp array delivered to a
-	// scalar-declared id. arrayBegin armed the count; this self-terminates without
-	// an array-end callback and survives feed chunk boundaries. Always present:
-	// use.fp32/fp64 implies arrSkip, so the askip field always exists here.
-	f.line("        if (self.askip > 0) { self.askip -= 1; return; }")
-	f.line("        switch (self.cur) {")
-	for _, fa := range all {
-		if fa.body != "" {
-			f.line("            .%s => %s,", fa.fr.loc, fa.body)
-			continue
-		}
-		f.line("            .%s => switch (id) {", fa.fr.loc)
-		for _, arm := range fa.arms {
-			f.line("                %s", arm)
-		}
-		f.line("                else => {},")
-		f.line("            },")
-	}
-	f.line("            else => {},")
-	f.line("        }")
-	f.line("    }")
+	f.line("    pub fn %sRun(_: *%s, _: sofab.Id, _: []const [%d]u8) void {} // an array at a scalar id is skipped", cb, name, width)
 }
 
 // emitFixlenBegin latches every schema bound a fixlen field's LENGTH WORD already
@@ -1492,8 +1530,14 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 					// yet; the cap bounds it, so the reservation only added doubling
 					// and copies.
 					bound, isCap := g.arrayBound(-1)
-					body := fmt.Sprintf("%s = sofab.arrays.allocCounted(%s, %s, self.alloc, count) catch { %s = true; self.an = 0; return; };",
+					alloc := fmt.Sprintf("%s = sofab.arrays.allocCounted(%s, %s, self.alloc, count) catch { %s = true; self.an = 0; return; };",
 						memberAcc(fr, fld), elem, bound, boundFlag(isCap))
+					if isFloatElem(fld.Elem) {
+						// Runs bring their own allocation: putRun makes it, at exactly
+						// this count, when the first elements are there.
+						alloc = fmt.Sprintf("sofab.arrays.overCount(%s, count) catch { %s = true; self.an = 0; return; }; %s = &.{};",
+							bound, boundFlag(isCap), memberAcc(fr, fld))
+					}
 					// A count-less array has no schema bound to misapply, but it
 					// still must not ALLOCATE from a header that is being skipped
 					// (CORELIB_PLAN §4.8 / MESSAGE_SPEC §7.3, generator#259). The
@@ -1502,7 +1546,7 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 					// that will never arrive -- the same hazard the receiver-limit
 					// work closed for legitimate headers. Gate on the declared
 					// element kind, exactly like the counted arm above.
-					fa.arms = append(fa.arms, fmt.Sprintf("%d => if (kind == .%s) { %s },", fld.ID, wireArrayKind(fld.Elem), body))
+					fa.arms = append(fa.arms, fmt.Sprintf("%d => if (kind == .%s) { %s },", fld.ID, wireArrayKind(fld.Elem), alloc))
 				}
 			}
 			if len(fa.arms) > 0 {
@@ -1545,8 +1589,12 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 			// inside reserveRow leaves the row (or the outer slice) short rather
 			// than raising, which the element store's own `self.<idx> < len` guard
 			// absorbs exactly as it absorbs a short destination anywhere else.
-			body := fmt.Sprintf("{ sofab.arrays.reserveRow(%s, %s, %s, self.alloc, &(%s), id, count) %s; self.%s = id; }",
-				inner, idxBound, cntBound, fr.path, refuse, fr.idx)
+			reserve := "reserveRow"
+			if isFloatElem(fr.elemKind) {
+				reserve = "reserveRunRow" // left empty: putRun allocates the row
+			}
+			body := fmt.Sprintf("{ sofab.arrays.%s(%s, %s, %s, self.alloc, &(%s), id, count) %s; self.%s = id; }",
+				reserve, inner, idxBound, cntBound, fr.path, refuse, fr.idx)
 			// Same rule as the leaf arms: a row is grown and sized only for a
 			// header whose element kind matches the one this row declares. A
 			// contradicting header is skipped whole, so it must not grow the outer
@@ -1561,10 +1609,10 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 		idParam = "id"
 	}
 	if countUsed {
-		countParam = "count"
+		kindParam, countParam = "kind", "count" // every arm tests the kind first
 	}
 	// The §7.3 guard always reads kind and count, and reads id only when the
-	// message has a native-element array (integer or fp) to disarm for (Zig rejects
+	// message has an integer array to disarm for (Zig rejects
 	// an unused parameter, so a message without one keeps `_`).
 	if arrSkip {
 		kindParam, countParam = "kind", "count"
@@ -1573,8 +1621,9 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 		}
 	}
 	// The §7.3 fill arm (generator#188) reads kind and count, and id whenever the
-	// message has any native-element array to arm for (integer or fp).
-	fillArm := visitorUseOf(fs).scalarArray
+	// message has any integer array to arm for.
+	use := visitorUseOf(fs)
+	fillArm := use.intArray
 	if fillArm {
 		kindParam, countParam = "kind", "count"
 		if arrayFillUsesID(fs) {
@@ -1583,12 +1632,12 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 	}
 	f.blank()
 	f.line("    pub fn arrayBegin(self: *%s, %s: sofab.Id, %s: sofab.ArrayKind, %s: usize) void {", name, idParam, kindParam, countParam)
-	if visitorUseOf(fs).dynAlloc {
+	if use.dynInt {
 		f.line("        self.ai = 0;")
 	}
 	g.emitArraySkipArm(f, fs, arrSkip)
 	g.emitArrayFillArm(f, fs, fillArm)
-	if visitorUseOf(fs).dynAlloc {
+	if use.dyn() {
 		f.line("        self.an = count;")
 	}
 	if len(all) > 0 {

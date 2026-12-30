@@ -198,6 +198,15 @@ func (g *gen) module(s *ir.Schema) []byte {
 	f.line("pub const DecodeError = sofab.Error || error{IncompleteMessage};")
 	f.blank()
 
+	if g.usesFloats(s) {
+		// The corelib finds fp32Run / fp64Run through @hasDecl, so one that does
+		// not know them would decode every float array as empty, without an error.
+		f.line("comptime {")
+		f.line("    _ = sofab.arrays.putRun; // needs a corelib that delivers float arrays in runs")
+		f.line("}")
+		f.blank()
+	}
+
 	if g.limits.any() {
 		f.line("// Receiver-side decode limits, baked from the sofabgen config")
 		f.line("// (max_dyn_*): they govern only schema-unbounded fields (an array without")
@@ -386,7 +395,8 @@ func (g *gen) emitStruct(f *zfile, name, vis string, fields []*ir.Field, isMessa
 		f.line("    /// Truncated input (the corelib's .incomplete decode Status) fails with")
 		f.line("    /// error.IncompleteMessage; malformed input with error.InvalidMessage.")
 		f.line("    pub fn decode(alloc: std.mem.Allocator, data: []const u8) DecodeError!%s {", name)
-		f.line("        var m: %s = .{};", name)
+		f.line("        var m: %s = undefined;", name)
+		f.line("        sofab.setDefaults(&m);")
 		f.line("        var v: %s = .{ .m = &m, .alloc = alloc };", vis)
 		f.line("        const st = try sofab.decode(data, &v);")
 		f.line("        // A scalar array over its schema count, or a wrapper-array element")
@@ -909,9 +919,10 @@ func (g *gen) emitStreamDecoder(f *zfile, name, vis string, fields []*ir.Field) 
 	//
 	// The reset is `.{}`, the same start decode() takes: every field initializer
 	// already carries its schema default (a union's is `.init`), so no per-schema
-	// reset() is emitted for it -- it would be a second spelling of `.{}`
-	// (generator#784, the defect #754 fixed for TypeScript's Decoder(out)).
-	f.line("        out.* = .{};")
+	// reset() is emitted for it (generator#784). setDefaults is that assignment
+	// without a pass over the unused capacity of the FixedArray fields, which
+	// costs more than decoding a short array.
+	f.line("        sofab.setDefaults(out);")
 	f.line("        return .{ .v = .{ .m = out, .alloc = alloc } };")
 	f.line("    }")
 }
