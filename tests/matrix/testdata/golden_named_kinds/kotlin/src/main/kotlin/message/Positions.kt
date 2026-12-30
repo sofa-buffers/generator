@@ -706,8 +706,8 @@ internal class _Positions__Visitor(private val m: Positions) : Visitor {
 
     override fun arrayBulk(id: Int, kind: ArrayKind, count: Int): Any? {
         // Offered iff arrayBegin sized a schema-bounded destination just now. Its
-        // element width IS the declared width, so the decoder checks and narrows
-        // in the pass that decodes.
+        // element type IS the declared one, so the decoder checks and narrows an
+        // integer in the pass that decodes.
         return abulk
     }
 

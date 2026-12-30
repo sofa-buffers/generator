@@ -437,7 +437,14 @@ func (g *gen) emitVisitor(f *kfile, name, vis string, fields []*ir.Field) {
 	if len(fillTargetsFor(fs, "fp32")) > 0 {
 		f.line("    private var afv: IntArray? = null   // raw-bits view of the fp32 array being filled (Seq.fp32BitsView)")
 	}
-	f.line("    private var stk = IntArray(16)      // sequence scope stack")
+	// A message without a nested scope only ever stacks sequences it does not know,
+	// so it starts with room for one and grows if such a sequence nests: zeroing
+	// sixteen slots per decode is a measurable part of decoding two scalars.
+	stk := 16
+	if len(fs) == 1 {
+		stk = 1
+	}
+	f.line("    %-35s // sequence scope stack", fmt.Sprintf("private var stk = IntArray(%d)", stk))
 	f.line("    private var sp = 0")
 	for _, fr := range fs {
 		switch fr.kind {
@@ -1089,13 +1096,13 @@ func (g *gen) emitArrayBegin(f *kfile, fs []frame, limArr, hasArray bool) {
 // hasBulk reports whether the message has any array the corelib's bulk offer can
 // be taken for.
 //
-// Exactly the integer arrays: the offer needs a destination sized to `count` up
+// The integer and float arrays: the offer needs a destination sized to `count` up
 // front, which every native array now has -- the count is checked against the
 // schema bound or the cap before it is allocated from, so the untrusted-count
 // objection that once restricted this to SCHEMA-BOUNDED arrays is answered by the
 // check rather than by the reservation (ARCHITECTURE §9.5, shape A). That leaves
-// out boolean arrays (no integer element), fp arrays (the offer is integer-only)
-// and matrix rows (whose destination is a row cursor, not a field).
+// out boolean arrays (the offer does not cover them) and matrix rows (whose
+// destination is a row cursor, not a field).
 func hasBulk(fs []frame) bool {
 	for i := range fs {
 		fr := &fs[i]
@@ -1113,8 +1120,8 @@ func hasBulk(fs []frame) bool {
 
 // bulkCapable reports whether a field is one of those arrays.
 //
-// The only bound the offer can carry is the destination array's WIDTH -- handing
-// back a `ShortArray` says "these elements are declared 16 bits wide" -- and the
+// For an integer element the only bound the offer can carry is the destination
+// array's WIDTH -- handing back a `ShortArray` says "these elements are declared 16 bits wide" -- and the
 // corelib then refuses a value that does not fit (IStream's narrowI16/narrowU16,
 // on the element loop and on the byte-at-a-time path alike). So the test is one
 // question: does the array primArrayType picked STATE the width the schema
@@ -1146,8 +1153,10 @@ func hasBulk(fs []frame) bool {
 // for a corelib that declines the offer (Visitor.arrayBulk defaults to null), so
 // the bound holds at this position whichever path the elements take.
 //
-// fp and boolean elements are the remaining no: the offer is integer-only, and a
-// boolean array is not an integer destination.
+// An fp element has no width to check: a `FloatArray` takes an fp32 array and a
+// `DoubleArray` an fp64 one, and the corelib copies the payload in one go. The
+// boolean element is the remaining no: a `BooleanArray` is not a destination the
+// offer knows.
 //
 // What it is worth was MEASURED, not asserted. tests/bench's vehicletelemetry row
 // declares and populates both shapes (gear_history, array<enum> count 8;
@@ -1164,20 +1173,21 @@ func bulkCapable(fld *ir.Field) bool {
 	}
 	switch primArrayType(fld.Elem, fld.ElemRef) {
 	case "UByteArray", "UShortArray", "UIntArray", "ULongArray",
-		"ByteArray", "ShortArray", "IntArray", "LongArray":
+		"ByteArray", "ShortArray", "IntArray", "LongArray",
+		"FloatArray", "DoubleArray":
 		return true
 	}
 	return false
 }
 
 // emitBulkCbs writes the two halves of the corelib's bulk-array offer
-// (Visitor.arrayBulk / arrayBulkEnd), the fast path for an integer array whose
-// length the schema already bounds.
+// (Visitor.arrayBulk / arrayBulkEnd), the fast path for an integer or float array
+// whose length the schema already bounds.
 //
 // arrayBegin has resolved and sized the destination, so the offer is a field
 // read -- not a third walk over (scope, id) -- and the decoder then writes the
-// elements straight into the field's own array. The array's WIDTH is what tells
-// the decoder the declared width: handing back a `ByteArray` says "8-bit
+// elements straight into the field's own array. For integers the array's WIDTH is what
+// tells the decoder the declared width: handing back a `ByteArray` says "8-bit
 // elements", and a value that does not fit is INVALID (§7.1) rather than
 // truncated, checked in the same pass that decodes. An enum and a bitfield state
 // their width here like any other element, the one their declaration implies
@@ -1189,8 +1199,8 @@ func (g *gen) emitBulkCbs(f *kfile, fs []frame) {
 	}
 	f.line("    override fun arrayBulk(id: Int, kind: ArrayKind, count: Int): Any? {")
 	f.line("        // Offered iff arrayBegin sized a schema-bounded destination just now. Its")
-	f.line("        // element width IS the declared width, so the decoder checks and narrows")
-	f.line("        // in the pass that decodes.")
+	f.line("        // element type IS the declared one, so the decoder checks and narrows an")
+	f.line("        // integer in the pass that decodes.")
 	f.line("        return abulk")
 	f.line("    }")
 	f.blank()

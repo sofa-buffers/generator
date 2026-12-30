@@ -280,7 +280,7 @@ public class Widths {
 internal class _Widths__Visitor(private val m: Widths) : Visitor {
     private var cur = 0
     private var askip = 0               // elements left to discard from a wire-type-contradictory array (S7.3)
-    private var stk = IntArray(16)      // sequence scope stack
+    private var stk = IntArray(1)       // sequence scope stack
     private var sp = 0
 
     private companion object {
