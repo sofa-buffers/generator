@@ -22,7 +22,7 @@ decode makes no copy and, into a reused object, allocates nothing.
 | schema | member type |
 |---|---|
 | `u8`..`u64` `i8`..`i64` `enum` `bitfield` | `int` |
-| `fp32` `fp64` | `double` (an fp32 NaN's raw bits in `<name>Fp32Bits`) |
+| `fp32` `fp64` | `double` |
 | `boolean` | `bool` |
 | `string` | `final sofab.InlineString` — its UTF-8 bytes |
 | `blob` | `final sofab.InlineBytes` |
@@ -69,9 +69,8 @@ Things worth knowing:
 - **A decoded bool array holds the wire's integers.** Any non-zero element is
   `true`; encoding writes `1` for it, and a value is compared with its default
   as booleans.
-- **fp32 arrays keep raw bits.** An `InlineFloat32Array` stores the 32-bit
-  patterns, so a signaling or payload NaN survives a round trip as long as it
-  is read through `storage`, not widened into a `double`.
+- **A NaN is just a NaN.** Its sign and payload carry no meaning: decoding
+  accepts every one, and encoding always writes the same one.
 - **A destination is complete when the decode reports `complete`.** After
   `incomplete` or a refusal its contents are unspecified.
 
@@ -106,12 +105,6 @@ A field's member depends on the field's own name only: adding, removing or
 renaming another field, option or type never renames it. Only the member
 changes: the wire is keyed by the field id, and the JSON key stays the schema
 name.
-
-An `fp32` field `f` has its raw-bits companion in `fFp32Bits` (the name with
-its first letter lower-cased, plus `Fp32Bits`: the field `Speed` has
-`speedFp32Bits`). A field whose own name ends in `Fp32Bits` is the one that
-takes the underscore, so the companion keeps its spelling: the field
-`fFp32Bits` is `fFp32Bits_`.
 
 Enum constants and bitfield flags take the underscore when they are one of the
 names listed above (`class` is `class_`; `LOW` keeps its name), and one more when the result is spelled like
@@ -246,19 +239,14 @@ again after another one; copy it if you need to keep it. Assigning an option
 keeps the object it is given, as assigning a field does. A new union creates the
 storage of its `default_id` option only.
 
-**fp32 options** keep the raw wire bits of a NaN in `<option>Fp32Bits`, like an
-fp32 member: assigning the value clears them; to write a signaling NaN, assign
-`double.nan` and then the bits.
-
 **Names.** The getter and setter are the option name; `has<Option>` and
-`mutable<Option>()` use it in PascalCase; the constant is `<option>Id` and an
-fp32 option's bits are `<option>Fp32Bits`, both with the name's first letter
-lower-cased (the option `Pt` has `ptId`). An option takes a trailing underscore
-where a field does (see [Field names](#field-names)) — `num` is `num_`, `Pt`
-is `Pt_` — and also when it is `which`, or is spelled like one of these derived
-members: when its name ends in `Id` or `Fp32Bits`, or is `has` or `mutable`
-alone or followed by an upper-case letter. Its own constant and bits then carry
-the underscore as well: the option `aId` is `aId_` with the constant
+`mutable<Option>()` use it in PascalCase; the constant is `<option>Id`, with
+the name's first letter lower-cased (the option `Pt` has `ptId`). An option takes
+a trailing underscore where a field does (see [Field names](#field-names)) —
+`num` is `num_`, `Pt` is `Pt_` — and also when it is `which`, or is spelled
+like one of these derived members: when its name ends in `Id`, or is `has` or
+`mutable` alone or followed by an upper-case letter. Its own constant then
+carries the underscore as well: the option `aId` is `aId_` with the constant
 `aId_Id`, and `hasX` is `hasX_` with `hasX_Id` and `hasHasX`. So the option
 `a` always has the constant `aId`, and `x` the test `hasX`, whatever other
 options the union has; an option's names depend on its own name only.
