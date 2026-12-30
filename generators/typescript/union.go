@@ -21,8 +21,6 @@ import (
 //	has<Opt>()                 whether <opt> is held
 //	mutable<Opt>()             (struct, union, wrapper-array options) select <opt>
 //	                           at its default unless it is held, and return it
-//	<opt>Fp32Raw               (fp32 options) the NaN wire bytes, as a struct's
-//	                           fp32 member has them (§4.6)
 //	clear()                    back to the default: default_id at its own default
 //	serialize(os)              one `switch` arm per option
 //
@@ -57,8 +55,6 @@ type unionOpt struct {
 	has     string    // has<Opt>() (derivedMember)
 	mutable string    // mutable<Opt>() ("" for a kind replaced whole)
 	slot    string    // the private slot: "_" + prop, never `__which`/`__leave`
-	raw     string    // the public fp32 raw-bytes property: prop + "Fp32Raw" ("" unless fp32)
-	rawSlot string    // its private slot
 	idConst string    // <OPT>_ID
 	isD     bool      // the union's default option (default_id)
 }
@@ -75,10 +71,10 @@ type unionShape struct {
 
 // unionOptProp is the getter/setter an option is reached through: the option's
 // name, with a trailing underscore where it is a member of every union class
-// (fixedMember) or has the shape of a member derived from an option -- an fp32
-// raw-bytes companion, has<Opt>, mutable<Opt> (shaped).
+// (fixedMember) or has the shape of a member derived from an option --
+// has<Opt>, mutable<Opt> (shaped).
 func unionOptProp(name string) string {
-	if fixedMember(name, true) || shaped(name, true) {
+	if fixedMember(name, true) || shaped(name) {
 		return name + "_"
 	}
 	return name
@@ -124,10 +120,6 @@ func (g *gen) unionShapeOf(key string, nt *ir.NamedType) *unionShape {
 		o.has = derivedMember("has" + o.base)
 		if unionMutable(o.f) {
 			o.mutable = derivedMember("mutable" + o.base)
-		}
-		if fp32RawCompanion(o.orig) {
-			o.raw = fp32RawName(prop)
-			o.rawSlot = "_" + o.raw
 		}
 		u.opts = append(u.opts, o)
 		u.byField[fld] = o
@@ -222,9 +214,6 @@ func (g *gen) emitUnionClass(f *tsfile, key string, nt *ir.NamedType) {
 		default:
 			f.line("  private %s: %s | null = null;", o.slot, t)
 		}
-		if o.rawSlot != "" {
-			f.line("  private %s: Uint8Array | null = null;", o.rawSlot)
-		}
 	}
 	f.blank()
 	f.line("  /** The id of the option this union holds: one of the `..._ID` constants. */")
@@ -257,9 +246,6 @@ func (g *gen) emitUnionClass(f *tsfile, key string, nt *ir.NamedType) {
 	}
 	f.line("    this.__which = %d;", u.d.f.ID)
 	f.line("    this.%s = %s;", u.d.slot, g.tsDefault(u.d.f))
-	if u.d.rawSlot != "" {
-		f.line("    this.%s = null;", u.d.rawSlot)
-	}
 	f.line("  }")
 	f.blank()
 
@@ -271,11 +257,7 @@ func (g *gen) emitUnionClass(f *tsfile, key string, nt *ir.NamedType) {
 	f.line("    switch (this.__which) {")
 	for _, o := range u.opts {
 		f.line("      case %d: {", o.f.ID)
-		raw := ""
-		if o.rawSlot != "" {
-			raw = "this." + o.rawSlot
-		}
-		g.emitMarshalAt(f, "        ", o.f, g.unionHeld(o), raw, !o.isD)
+		g.emitMarshalAt(f, "        ", o.f, g.unionHeld(o), !o.isD)
 		f.line("        break;")
 		f.line("      }")
 	}
@@ -318,8 +300,7 @@ func (g *gen) emitUnionClass(f *tsfile, key string, nt *ir.NamedType) {
 	f.blank()
 }
 
-// emitUnionAccessors writes the getter, setter, has<Opt>, the raw-bytes pair of
-// an fp32 option and -- for a kind edited in place -- mutable<Opt>().
+// emitUnionAccessors writes the getter, setter, has<Opt> and -- for a kind edited in place -- mutable<Opt>().
 func (g *gen) emitUnionAccessors(f *tsfile, u *unionShape, o *unionOpt) {
 	t := g.tsType(o.f)
 	id := o.f.ID
@@ -345,34 +326,10 @@ func (g *gen) emitUnionAccessors(f *tsfile, u *unionShape, o *unionOpt) {
 	f.line("  set %s(%s) {", o.prop, param)
 	g.selectStmt(f, "    ", u, o)
 	f.line("    this.%s = %s;", o.slot, store)
-	if o.rawSlot != "" {
-		// A new value drops the NaN bytes captured for the old one (§4.6).
-		f.line("    this.%s = null;", o.rawSlot)
-	}
 	f.line("  }")
 	f.line("  %s(): boolean {", o.has)
 	f.line("    return this.__which === %d;", id)
 	f.line("  }")
-	if o.rawSlot != "" {
-		f.line("  /**")
-		f.line("   * Wire bytes of `%s`, captured on decode only when the decoded value is a", o.prop)
-		f.line("   * NaN, so that a signaling NaN re-encodes bit-for-bit; null while another")
-		f.line("   * option is held. Setting them selects `%s` (at its default unless held).", o.prop)
-		f.line("   */")
-		f.line("  get %s(): Uint8Array | null {", o.raw)
-		f.line("    return this.__which === %d ? this.%s : null;", id, o.rawSlot)
-		f.line("  }")
-		f.line("  set %s(b: Uint8Array | null) {", o.raw)
-		f.line("    if (this.__which !== %d) {", id)
-		if g.hasLeave(u) {
-			f.line("      this.__leave();")
-		}
-		f.line("      this.__which = %d;", id)
-		f.line("      this.%s = %s;", o.slot, g.tsDefault(o.f))
-		f.line("    }")
-		f.line("    this.%s = b;", o.rawSlot)
-		f.line("  }")
-	}
 	if !unionMutable(o.f) {
 		return
 	}

@@ -333,7 +333,7 @@ internal class _Widths__Visitor(private val m: Widths) : Visitor {
         }
     }
 
-    override fun fp32Bits(id: Int, bits: Int) {
+    override fun fp32(id: Int, value: Float) {
         // Drop an element of an array whose id does not declare one -- armed by
         // arrayBegin, self-terminating on count.
         if (askip > 0) { askip--; return }

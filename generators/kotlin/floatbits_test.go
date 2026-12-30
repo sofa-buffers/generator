@@ -24,12 +24,10 @@ func TestKotlinFloatScalarComparesBits(t *testing.T) {
 	}
 }
 
-// An fp32 position is taken from its raw wire bits (generator#670): on Kotlin/JS
-// a Float is a double and widening quiets a signaling NaN. A scalar keeps the
-// bits beside its value while it is a NaN and serialize hands both to the
-// corelib; an array element goes through the corelib's raw-bits view; a field
-// whose own name ends in Fp32Bits is escaped so it cannot meet a companion.
-func TestKotlinFp32TakesRawBits(t *testing.T) {
+// An fp32 is stored and written as the Float it is. NaN has one encoding, which
+// the corelib writes (CORELIB_PLAN §4.6), so no wire bits are kept beside a value
+// and none are taken from the stream (generator#812).
+func TestKotlinFp32IsAPlainFloat(t *testing.T) {
 	out := genFromYAML(t, `version: 1
 messages:
   M:
@@ -48,23 +46,18 @@ messages:
 	}
 	for _, want := range []string{
 		"    public var f: Float = 0.0f\n",
-		"    public var fFp32Bits: Int? = null\n",
-		"    public var fFp32Bits_: UByte = ",
-		"os.writeFp32(0, this.f, this.fFp32Bits)",
-		"        this.fFp32Bits = null\n",
-		"    override fun fp32Bits(id: Int, bits: Int) {",
-		"0 -> { m.f = Float.fromBits(bits); m.fFp32Bits = Seq.fp32NaNBits(bits) }",
-		"m.a = FloatArray(count); afv = Seq.fp32BitsView(m.a)",
-		"Seq.putFp32Bits(m.a, afv, ai, bits); ai++",
-		"; afv = Seq.fp32BitsView(_arowFloat)",
-		"Seq.putFp32Bits(_arowFloat, afv, ai, bits); ai++",
-		"    private var afv: IntArray? = null",
+		"    public var fFp32Bits: UByte = ", // a name like any other
+		"os.writeFp32(0, this.f)\n",
+		"    override fun fp32(id: Int, value: Float) {",
+		"0 -> { m.f = value }",
+		"m.a[ai] = value; ai++",
+		"_arowFloat[ai] = value; ai++",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	for _, bad := range []string{"override fun fp32(id: Int, value: Float)", "os.writeFp32(0, this.f)\n"} {
+	for _, bad := range []string{"fp32Bits(", "fp32BitsView", "putFp32Bits", "fp32NaNBits", "afv"} {
 		if strings.Contains(src, bad) {
 			t.Errorf("still emits %q", bad)
 		}

@@ -415,7 +415,7 @@ func TestTSMaxlenReject(t *testing.T) {
 func TestTSStructural(t *testing.T) {
 	mod := genTS(t)
 	for _, want := range []string{
-		`import { OStream, FixlenSubtype, ArrayKind, DecodeStatus, SofabError, SofabErrorCode, elementsEqual, fp32ArrayBitsEqual, fp32RawBytes, Visitor, ArrayTarget, IntegerArrayTarget, FloatArrayTarget, BoolArrayTarget, BulkMode, IStream, PayloadAcc, VisitorCache, decodeUtf8, StringSeq, BlobSeq, ElementSeq, FramedSeq, reuseU8, reuseU16, reuseU32, reuseI8, reuseI32, reuseFp32, decode as _decode, tryDecode as _tryDecode } from "@sofa-buffers/corelib";`, // FixlenSubtype: fixlen §7.3 guard; SofabError: over-count reject (generator#100); ArrayTarget and its two shapes: the array hand-off, the only way elements are delivered (corelib-ts#177); the four collectors and fp32RawBytes: the generated layer's support, owned by the corelib (corelib-ts#151/#161, generator#587); VisitorCache: the destination-keyed memo tryDecode takes its visitor from (corelib-ts#216, generator#775)
+		`import { OStream, FixlenSubtype, ArrayKind, DecodeStatus, SofabError, SofabErrorCode, elementsEqual, fp32ArrayBitsEqual, Visitor, ArrayTarget, IntegerArrayTarget, FloatArrayTarget, BoolArrayTarget, BulkMode, IStream, PayloadAcc, VisitorCache, decodeUtf8, StringSeq, BlobSeq, ElementSeq, FramedSeq, reuseU8, reuseU16, reuseU32, reuseI8, reuseI32, reuseFp32, decode as _decode, tryDecode as _tryDecode } from "@sofa-buffers/corelib";`, // FixlenSubtype: fixlen §7.3 guard; SofabError: over-count reject (generator#100); ArrayTarget and its two shapes: the array hand-off, the only way elements are delivered (corelib-ts#177); the four collectors: the generated layer's support, owned by the corelib (corelib-ts#151/#161, generator#587); VisitorCache: the destination-keyed memo tryDecode takes its visitor from (corelib-ts#216, generator#775)
 		"export class Myfirstmessage {",
 		"serialize(os: OStream): void {",
 		// decode(bytes) is the corelib's one-shot decode driving THIS type's flat
@@ -2117,7 +2117,7 @@ messages:
 	}
 }
 
-const fp32RawDef = `version: 1
+const fp32Def = `version: 1
 messages:
   m:
     payload:
@@ -2130,135 +2130,35 @@ messages:
       st:   { id: 6, type: struct, fields: { inner: { id: 0, type: fp32 }, innera: { id: 1, type: array, items: { type: fp32, count: 2 } } } }
 `
 
-// TestTSFp32SignalingNaNRawChannel pins the §4.6 bit-exact channel, and above all
-// WHERE it still exists: at the fp32 SCALAR, and nowhere else.
-//
-// A JS number is a 64-bit double, and widening an fp32 signaling NaN into one
-// quiets it (0x7F800001 -> 0x7FC00001), so a scalar that stored only the number
-// could never re-emit those bits — it keeps the wire bytes beside the value.
-//
-// An fp32 ARRAY needs none of that any more, and the member is why: a
-// `Float32Array` HOLDS the wire words. The decoder writes them through `bits` over
-// that same buffer and the encoder copies them straight back out, so the payload
-// is bit-exact by construction — with nothing captured, nothing compared and
-// nothing to re-attach.
-func TestTSFp32SignalingNaNRawChannel(t *testing.T) {
-	mod := genTSWith(t, fp32RawDef, map[string]any{})
+// TestTSFp32IsAPlainNumber: an fp32 is stored and written as the number it is, at
+// every position. NaN has one encoding, which the corelib writes (CORELIB_PLAN
+// §4.6), so no wire bits are kept beside a value (generator#812). The omission
+// test (§2) looks at the value alone, by bit pattern.
+func TestTSFp32IsAPlainNumber(t *testing.T) {
+	mod := genTSWith(t, fp32Def, map[string]any{})
 	for _, want := range []string{
-		// The companion sits beside the value at every SCALAR fp32 position, in
-		// messages and in named types alike.
-		"f32Fp32Raw: Uint8Array | null = null;",
-		"f32dFp32Raw: Uint8Array | null = null;",
-		"innerFp32Raw: Uint8Array | null = null;",
-		`case 0: { this.o.f32 = v; this.o.f32Fp32Raw = Number.isNaN(v) ? fp32RawBytes(bits) : null; break; }`,
-		"if (Number.isNaN(this.f32) && this.f32Fp32Raw !== null && this.f32Fp32Raw.length === 4) {",
-		"os.writeFixlen(0, this.f32Fp32Raw, FixlenSubtype.Fp32);",
-		"os.writeFp32(0, this.f32);",
-		// The ARRAY is a Float32Array and goes out through the plain writer, which
-		// copies its words — one call, no branch, no captured payload.
+		"  fp32(id: number, v: number): void {",
+		"case 0: this.o.f32 = v; break;",
+		"    if (this.f32 !== 0 || 1 / this.f32 < 0) {\n      os.writeFp32(0, this.f32);\n    }",
+		"    if (this.f32d !== 1.5) {\n      os.writeFp32(1, this.f32d);\n    }",
+		"if (!(this.f32 === 0 && 1 / this.f32 > 0)) return false;",
+		"if (!(this.f32d === 1.5)) return false;",
 		"fa: Float32Array = _E_Float32Array;",
 		"os.writeFp32Array(2, this.fa);",
-		// ...and comes back through `f32` into the member itself: the corelib
-		// stores a NaN by its wire word, so the payload survives the way in.
 		"const _t = this._tf; _t.f32 = this._a0Fa;",
-		// fp64 is untouched throughout: a double IS an fp64.
 		"case 4: this.o.f64 = v; break;",
 		"d64: Float64Array = _E_Float64Array;",
 		"const _t = this._td; _t.f64 = this._a0D64;",
 		"os.writeFp64Array(5, this.d64);",
 	} {
 		if !strings.Contains(mod, want) {
-			t.Errorf("fp32 raw channel missing %q:\n%s", want, mod)
+			t.Errorf("missing %q:\n%s", want, mod)
 		}
 	}
-	// No ARRAY carries a companion any more, at any position — and none of the
-	// machinery that maintained one survives.
-	for _, gone := range []string{
-		"faFp32Raw", "daFp32Raw", "inneraFp32Raw",
-		"_fp32ArrayRaw", "_fp32RawFrom", "writeFp32ArrayRaw",
-	} {
+	for _, gone := range []string{"Fp32Raw", "fp32Raw", "isNaN", "writeFixlen", "bits"} {
 		if strings.Contains(mod, gone) {
-			t.Errorf("an fp32 ARRAY must carry no raw companion (%q):\n%s", gone, mod)
+			t.Errorf("no wire bits may be kept beside a value (%q):\n%s", gone, mod)
 		}
-	}
-	if strings.Contains(mod, "f64Fp32Raw") || strings.Contains(mod, "d64Fp32Raw") {
-		t.Errorf("fp64 must not grow an fp32 raw-bits companion:\n%s", mod)
-	}
-}
-
-func TestTSFp32RawDoesNotMoveTheOmissionTest(t *testing.T) {
-	mod := genTSWith(t, fp32RawDef, map[string]any{})
-	for _, want := range []string{
-		// marshal: the value test, by bit pattern, and no raw-slot term in it.
-		"    if (this.f32 !== 0 || 1 / this.f32 < 0) {",
-		"    if (this.f32d !== 1.5) {",
-		"    if (this.fa.length !== 0) {",
-		// isDefault: the exact negation of the same test, likewise untouched.
-		"if (!(this.f32 === 0 && 1 / this.f32 > 0)) return false;",
-		"if (!(this.f32d === 1.5)) return false;",
-		"if (!(this.fa.length === 0)) return false;",
-	} {
-		if !strings.Contains(mod, want) {
-			t.Errorf("the §2 omission test must not move, missing %q:\n%s", want, mod)
-		}
-	}
-	// No presence test anywhere may consult the raw slot.
-	for _, gone := range []string{
-		"this.f32 !== 0 || this.f32Fp32Raw",
-		"this.f32Fp32Raw !== null || ",
-		"if (!(this.f32 === 0 && this.f32Fp32Raw",
-	} {
-		if strings.Contains(mod, gone) {
-			t.Errorf("presence must not be decided from the raw slot (%q):\n%s", gone, mod)
-		}
-	}
-	// The companion is wire state, not value state: it stays out of the JSON
-	// surface, so a JSON round-trip (and the generated harness) is unchanged.
-	for _, gone := range []string{`"f32Fp32Raw":`, `"faFp32Raw":`, `hasOwnProperty.call(d, "f32Fp32Raw")`} {
-		if strings.Contains(mod, gone) {
-			t.Errorf("the raw companion must stay out of the JSON surface (%q):\n%s", gone, mod)
-		}
-	}
-}
-
-// TestTSFp32RawHelpersOnlyWhereNeeded: the raw-bits companion is the corelib's
-// (generator#587) and is IMPORTED, not emitted — and only where the SCALAR
-// position occurs, since an fp32 array became a `Float32Array` that holds its own
-// wire words. An unconditional import is an unused one under noUnusedLocals.
-func TestTSFp32RawHelpersOnlyWhereNeeded(t *testing.T) {
-	scalarOnly := genTSWith(t, "version: 1\nmessages:\n  m:\n    payload:\n      a: { id: 0, type: fp32 }\n", map[string]any{})
-	if !strings.Contains(scalarOnly, "fp32RawBytes") {
-		t.Errorf("an fp32 scalar needs fp32RawBytes:\n%s", scalarOnly)
-	}
-	// Not re-emitted beside the import: the four shifts are the same for every
-	// schema, so ARCHITECTURE §8 puts them in the corelib and the module carries a
-	// call, not a copy.
-	for _, gone := range []string{"function _fp32Raw", "function _fp32RawInto"} {
-		if strings.Contains(scalarOnly, gone) {
-			t.Errorf("the fp32 raw helper must not be emitted (%q):\n%s", gone, scalarOnly)
-		}
-	}
-	// ...and only that one. The widening half (_fp32FromRaw and its 4-byte
-	// scratch) lost its last caller when the array companion went: the fp32 hook
-	// hands the 32-bit wire word over directly, so nothing ever reconstructs a
-	// value FROM captured bytes.
-	if strings.Contains(scalarOnly, "_fp32FromRaw") || strings.Contains(scalarOnly, "_fp32View") {
-		t.Errorf("the widening half of the fp32 channel has no caller and must not be emitted:\n%s", scalarOnly)
-	}
-	if strings.Contains(scalarOnly, "function _fp32ArrayRaw(") {
-		t.Errorf("no fp32 array -> no _fp32ArrayRaw:\n%s", scalarOnly)
-	}
-	// An fp32 ARRAY needs NEITHER helper, which is the change: its member is a
-	// `Float32Array` and holds the wire words, so nothing is widened, captured or
-	// re-rendered. A module whose only fp32 position is an array must name the
-	// channel nowhere at all.
-	arrayOnly := genTSWith(t, "version: 1\nmessages:\n  m:\n    payload:\n      a: { id: 0, type: array, items: { type: fp32 } }\n", map[string]any{})
-	if strings.Contains(arrayOnly, "_fp32") || strings.Contains(arrayOnly, "fp32Raw") {
-		t.Errorf("an fp32 array needs no raw helper at all:\n%s", arrayOnly)
-	}
-	none := genTSWith(t, "version: 1\nmessages:\n  m:\n    payload:\n      a: { id: 0, type: fp64 }\n      b: { id: 1, type: array, items: { type: fp64 } }\n", map[string]any{})
-	if strings.Contains(none, "_fp32") || strings.Contains(none, "fp32Raw") {
-		t.Errorf("an fp32-free schema must not name the fp32 raw channel at all:\n%s", none)
 	}
 }
 

@@ -30,41 +30,33 @@ import (
 //
 //	prop(n)    the field / option member: n, or n+"_" where n is on a list
 //	           above or has a derived member's shape (shaped)
-//	raw(n)     an fp32 field's raw-bytes companion: prop(n)+"Fp32Raw"
 //	has(n)     a union option's "has"+Pascal(n), with "__" appended where that
 //	           is a fixed member (derivedMember: only Object's hasOwnProperty,
 //	           reached by an option spelled `own_property`)
 //	mutable(n) a union option's "mutable"+Pascal(n), the same way
 //	slot(n)    a union option's private slot: "_"+prop(n)
-//	rawSlot(n) its fp32 raw-bytes slot: "_"+raw(n)
 //	_<n>       a struct's private Long backing
 //	fixed      the class's own members (the lists below) and a union's private
 //	           tag and release method, `__which` and `__leave`
 //
-// The shapes (shaped): ends with "Fp32Raw"; in a union also starts with "has"
-// or "mutable" followed by nothing, an upper-case letter or a digit.
+// The shape (shaped), in a union only: starts with "has" or "mutable" followed by
+// nothing, an upper-case letter or a digit.
 //
 //   - prop is injective: two names differ, and n is never m+"_" (no name ends
-//     with `_`). raw, slot and rawSlot are prop plus a fixed affix, so they are
-//     injective too.
-//   - prop vs a derived member: an unescaped prop is not shaped, but every raw
-//     ends with "Fp32Raw" and every has/mutable is "has"/"mutable" + an
-//     upper-case letter (Pascal(n) starts with one). An escaped prop ends with
-//     exactly one `_`, which no derived member does (Pascal has no `_`, raw ends
-//     with "Raw", the derivedMember escape with two).
+//     with `_`). slot is prop plus a fixed prefix, so it is injective too.
+//   - prop vs a derived member: every has/mutable is "has"/"mutable" + an
+//     upper-case letter (Pascal(n) starts with one), and an unescaped option
+//     prop is not shaped. An escaped prop ends with exactly one `_`, which no
+//     derived member does (Pascal has no `_`, the derivedMember escape has two).
+//     The shape is wider than these spellings; narrowing it would only rename
+//     members.
 //   - has vs mutable: they differ in their first letter. Each is injective,
 //     since Pascal(n) lower-cased is fold(n).
-//   - raw vs has (and mutable): raw(m) = prop(m)+"Fp32Raw" starting with "has"
-//     + an upper-case letter means prop(m) is "has" or starts with "has" + an
-//     upper-case letter or digit; then m is shaped, prop(m) = m+"_", and raw(m)
-//     holds a `_` that has(n) cannot. (That is why a bare `has` / `mutable` is
-//     shaped: raw(`has`) would otherwise be has(`fp32_raw`).)
 //   - private vs public: private members start with `_`, public ones with a
-//     letter. slot vs rawSlot follows from prop vs raw; a slot is `_` + a
-//     letter, so `__which`/`__leave` are out of its reach; a struct's only
+//     letter. A slot is `_` + a letter, so `__which`/`__leave` are out of its reach; a struct's only
 //     private members are the backings `_<n>`, injective in n.
 //   - fixed vs schema-derived: tsIdent/unionOptProp escape every listed name;
-//     no fixed member ends with "Fp32Raw" or starts with "mutable", and the one
+//     no fixed member starts with "mutable", and the one
 //     spelled "has" + an upper-case letter is escaped by derivedMember.
 
 // tsClassBody are the names the class body itself rejects. A field named
@@ -98,9 +90,6 @@ var tsObjectMembers = map[string]bool{
 // length) is spelled that way.
 var unionReserved = map[string]bool{"which": true, "clear": true}
 
-// fp32RawSuffix ends every fp32 raw-bytes companion member.
-const fp32RawSuffix = "Fp32Raw"
-
 // fixedMember reports whether n is a member every generated class declares or
 // inherits -- and, with union, one every union class declares.
 func fixedMember(n string, union bool) bool {
@@ -120,28 +109,19 @@ func derivedPrefix(n, p string) bool {
 	return c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
-// shaped reports whether a schema name has the shape of a member the backend
-// derives from a name: an fp32 raw-bytes companion in every class, and in a
-// union has<Opt>/mutable<Opt> too. Such a name takes the escape, so every
-// derived member keeps its plain spelling whatever the siblings are.
-func shaped(n string, union bool) bool {
-	if strings.HasSuffix(n, fp32RawSuffix) {
-		return true
-	}
-	return union && (derivedPrefix(n, "has") || derivedPrefix(n, "mutable"))
-}
+// shaped reports whether an option name has the shape of a member the backend
+// derives from an option: has<Opt> or mutable<Opt>. Such a name takes the escape,
+// so every derived member keeps its plain spelling whatever the siblings are.
+func shaped(n string) bool { return derivedPrefix(n, "has") || derivedPrefix(n, "mutable") }
 
 // tsIdent is the struct/message member a schema field is reached through: the
-// schema name, with a trailing `_` where it is on the list or shaped.
+// schema name, with a trailing `_` where it is on the list.
 func tsIdent(name string) string {
-	if fixedMember(name, false) || shaped(name, false) {
+	if fixedMember(name, false) {
 		return name + "_"
 	}
 	return name
 }
-
-// fp32RawName is the raw-bytes companion of the member prop.
-func fp32RawName(prop string) string { return prop + fp32RawSuffix }
 
 // derivedMember is the spelling of a union member derived as d: d itself, or d
 // with `__` where d is a fixed member -- has<Opt> of an option `own_property` is
@@ -151,16 +131,6 @@ func derivedMember(d string) string {
 		return d + "__"
 	}
 	return d
-}
-
-// fp32RawNames assigns every fp32 field of one class its raw-bytes companion
-// member (fp32RawCompanion): the field's own member plus "Fp32Raw".
-func fp32RawNames(fields []*ir.Field, into map[*ir.Field]string) {
-	for _, f := range fields {
-		if fp32RawCompanion(f) {
-			into[f] = fp32RawName(tsIdent(f.Name))
-		}
-	}
 }
 
 // --- type-level names (ARCHITECTURE §8, "Naming: conflict-free identifiers") --

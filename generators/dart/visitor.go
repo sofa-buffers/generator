@@ -54,7 +54,7 @@ import (
 // (§7.4 merge) and a newly selected one enters at its default; a wrapper-array
 // option clears the list mutable<Opt>() returns (§7.4 replace).
 func (g *gen) emitVisitor(f *dfile, typeName, raw string, fields []*ir.Field, u *unionShape) {
-	var uns, sig, f32, f32bits, f64 []string
+	var uns, sig, f32, f64 []string
 	var str, blob, uArr, sArr, f32Arr, f64Arr []string
 	var seq []string
 
@@ -86,19 +86,7 @@ func (g *gen) emitVisitor(f *dfile, typeName, raw string, fields []*ir.Field, u 
 		case ir.KindI8, ir.KindI16, ir.KindI32, ir.KindI64, ir.KindEnum:
 			sig = append(sig, arm(fld.ID, widthGuard(fld.Kind, fld.Ref)+acc+" = value;"))
 		case ir.KindFP32:
-			// onFp32 fires for a non-NaN value: bind it and drop any bits a prior
-			// (re-opened, §7.4) NaN occurrence captured. onFp32Bits fires for a NaN:
-			// capture the exact wire bits and widen a display double for element access.
-			if opt != nil {
-				// The option's setter selects it and drops the bits of an earlier NaN;
-				// the bits are stored after the value, which selected the option.
-				f32 = append(f32, arm(fld.ID, acc+" = value;"))
-				f32bits = append(f32bits, arm(fld.ID, acc+" = _f32FromBits(bits);\n        o."+opt.bits+" = bits;"))
-				continue
-			}
-			bitsAcc := "o." + g.fp32BitsField(fld)
-			f32 = append(f32, arm(fld.ID, acc+" = value;\n        "+bitsAcc+" = null;"))
-			f32bits = append(f32bits, arm(fld.ID, bitsAcc+" = bits;\n        "+acc+" = _f32FromBits(bits);"))
+			f32 = append(f32, arm(fld.ID, acc+" = value;"))
 		case ir.KindFP64:
 			f64 = append(f64, arm(fld.ID, acc+" = value;"))
 		case ir.KindString:
@@ -147,9 +135,6 @@ func (g *gen) emitVisitor(f *dfile, typeName, raw string, fields []*ir.Field, u 
 	emitSwitch(f, "void onUnsigned(int id, int value)", uns)
 	emitSwitch(f, "void onSigned(int id, int value)", sig)
 	emitSwitch(f, "void onFp32(int id, double value)", f32)
-	// onFp32Bits is delivered (instead of onFp32) for an fp32 field whose payload
-	// is a NaN, carrying the raw 32 bits so a signaling/payload NaN survives §4.6.
-	emitSwitch(f, "void onFp32Bits(int id, int bits)", f32bits)
 	emitSwitch(f, "void onFp64(int id, double value)", f64)
 	// The aggregate header calls. A scope with no field of a kind emits nothing
 	// and inherits the corelib's default, which answers null: the field is
@@ -478,7 +463,6 @@ func emitSwitchRet(f *dfile, sig string, arms []string, tail string) {
 // emitted: `dart analyze --fatal-infos` is this backend's build gate and
 // rejects an unreferenced declaration.
 type needs struct {
-	f32bits bool
 	// bools: some bool array or bool matrix row is written, through _bools01.
 	bools bool
 	// boolDefault: some bool array declares a default, compared by _boolsEq.
@@ -518,8 +502,6 @@ func (g *gen) scanField(fld *ir.Field, n *needs) {
 		}
 	}
 	switch fld.Kind {
-	case ir.KindFP32:
-		n.f32bits = true
 	case ir.KindArray:
 		if fld.Elem == ir.KindBool {
 			n.bools = true
@@ -548,17 +530,9 @@ func (g *gen) emitPrelude(f *dfile, s *ir.Schema, body string) {
 	n := g.computeNeeds(s)
 	// The schema scan says which helpers a type COULD call; the rendered body
 	// says which one it does. Both must hold, or the helper is unreferenced.
-	n.f32bits = n.f32bits && strings.Contains(body, "_f32FromBits(")
 	n.prefixEq = n.prefixEq && strings.Contains(body, "_prefixEq(")
 	n.boolDefault = n.boolDefault && strings.Contains(body, "_boolsEq(")
 	n.bools = n.bools && strings.Contains(body, "_bools01(")
-	if n.f32bits {
-		f.line("// Widen the 32 raw wire bits of an fp32 NaN to a display double for element")
-		f.line("// access; the exact bits are kept alongside for a bit-for-bit re-encode.")
-		f.line("double _f32FromBits(int bits) =>")
-		f.line("    (ByteData(4)..setUint32(0, bits, Endian.little)).getFloat32(0, Endian.little);")
-		f.blank()
-	}
 	if n.prefixEq {
 		// A destination's storage is its CAPACITY, so a default compare reads the
 		// first `length` elements -- no view, no copy.

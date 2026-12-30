@@ -30,15 +30,6 @@ const corelibPkg = "@sofa-buffers/corelib"
 // package.json + tsconfig.
 func (*Backend) Generate(s *ir.Schema, cfg map[string]any) ([]generator.File, error) {
 	g := &gen{schema: s, banner: cfgString(cfg, "tool_banner", "sofabgen"), license: generator.LicenseID(cfg), i64rep: cfgInt64Mode(cfg), limits: resolveLimits(s, cfg), size: generator.NewSizePolicy(cfg)}
-	g.fp32Raw = map[*ir.Field]string{}
-	for _, nt := range s.Named {
-		if nt.Category == ir.CatStruct {
-			fp32RawNames(nt.Fields, g.fp32Raw)
-		}
-	}
-	for _, m := range s.Messages {
-		fp32RawNames(m.Fields, g.fp32Raw)
-	}
 	files := []generator.File{{Path: "message.ts", Content: g.module(s)}}
 	if cfgString(cfg, "emit", "sources") == "project" {
 		files = append(files, g.projectFiles(s, cfg)...)
@@ -65,9 +56,6 @@ type gen struct {
 	// keyed by name and kept in first-use order (see factory).
 	mks    map[string]string
 	mkName []string
-	// fp32Raw is each struct/message fp32 field's raw-bytes companion member
-	// (fp32RawNames); a union's are on its unionOpt.
-	fp32Raw map[*ir.Field]string
 	// defs are the module-level float array defaults the omit tests compare
 	// against, keyed by their rendered constructor call and kept in first-use
 	// order (see floatDefault).
@@ -310,7 +298,6 @@ func usedEmptyTyped(body string) []string {
 var corelibNames = []string{
 	"OStream", "WireType", "FixlenSubtype", "ArrayKind", "DecodeStatus",
 	"Long", "SofabError", "SofabErrorCode", "elementsEqual", "longElementsEqual", "fp32ArrayBitsEqual", "fp64ArrayBitsEqual",
-	"fp32RawBytes",
 	"Visitor", "ArrayTarget", "IntegerArrayTarget", "FloatArrayTarget", "BoolArrayTarget", "BulkMode",
 	"IStream", "PayloadAcc", "VisitorCache", "decodeUtf8", "StringSeq", "BlobSeq", "ElementSeq", "FramedSeq",
 	"reuseU8", "reuseU16", "reuseU32", "reuseI8", "reuseI16", "reuseI32", "reuseU64", "reuseI64",
@@ -609,16 +596,6 @@ func (g *gen) emitClass(f *tsfile, name, raw, summary string, fields []*ir.Field
 		}
 		f.emitDoc("  ", fieldDoc(fld, generator.BoundNote(fld, generator.StorageDynamic)))
 		f.line("  %s: %s = %s;", tsIdent(fld.Name), g.tsType(fld), g.tsDefault(fld))
-		if fp32RawCompanion(fld) {
-			// The value slot above is the field's API; this is its wire companion
-			// (MESSAGE_SPEC §4.6, generator#235). A JS number is a 64-bit double and
-			// cannot carry an fp32 NaN's payload bits, so decode parks the raw wire
-			// bytes here whenever the decoded value is a NaN — and only then. marshal
-			// re-emits them verbatim for a value that is still that NaN; every other
-			// value renders from the number, which is exact for every non-NaN fp32.
-			f.emitDoc("  ", fp32RawDoc(fld))
-			f.line("  %s: Uint8Array | null = null;", g.fp32Raw[fld])
-		}
 	}
 	f.blank()
 
@@ -827,9 +804,6 @@ func (g *gen) emitReset(f *tsfile, name string, fields []*ir.Field) {
 			continue
 		}
 		f.line("    %s = %s;", acc, g.tsDefault(fld))
-		if raw, ok := g.fp32Raw[fld]; ok {
-			f.line("    this.%s = null;", raw)
-		}
 	}
 	f.line("  }")
 	f.blank()
@@ -953,15 +927,10 @@ func (g *gen) compareDefault(fld *ir.Field, lit string) string {
 }
 
 func (g *gen) emitMarshal(f *tsfile, fld *ir.Field) {
-	rawAcc := ""
-	if fp32RawCompanion(fld) {
-		rawAcc = g.fp32RawStorage("this", fld)
-	}
-	g.emitMarshalAt(f, "    ", fld, g.storage("this", fld), rawAcc, false)
+	g.emitMarshalAt(f, "    ", fld, g.storage("this", fld), false)
 }
 
-// emitMarshalAt writes one field at indent ind, reading its value from acc (and,
-// for an fp32 scalar, its raw-bits companion from rawAcc).
+// emitMarshalAt writes one field at indent ind, reading its value from acc.
 //
 // forced drops the ≠-default guard: the write happens whatever the value, and a
 // sequence-framed kind (struct, union, wrapper array) closes with the KEEPING
@@ -969,7 +938,7 @@ func (g *gen) emitMarshal(f *tsfile, fld *ir.Field) {
 // Only a union option other than default_id is written that way (MESSAGE_SPEC
 // §4.2): which option is held is information the wire has to carry even at the
 // option's own default. Every ordinary field, and default_id itself, is guarded.
-func (g *gen) emitMarshalAt(f *tsfile, ind string, fld *ir.Field, acc, rawAcc string, forced bool) {
+func (g *gen) emitMarshalAt(f *tsfile, ind string, fld *ir.Field, acc string, forced bool) {
 	var write string
 	switch fld.Kind {
 	case ir.KindU8, ir.KindU16, ir.KindU32, ir.KindBitfield:
@@ -994,38 +963,7 @@ func (g *gen) emitMarshalAt(f *tsfile, ind string, fld *ir.Field, acc, rawAcc st
 	case ir.KindBool:
 		write = fmt.Sprintf("os.writeBoolean(%d, %s);", fld.ID, acc)
 	case ir.KindFP32:
-		// The omission test: emit iff the value differs from its default
-		// (MESSAGE_SPEC §2) by bit pattern, decided on the VALUE alone. Carrying wire bytes
-		// says nothing about presence — widening the test to "or the raw slot is
-		// set" would re-emit an explicit +0.0 that §2 requires omitted.
-		//
-		// Inside that guard the raw channel is a rendering concern only: the four
-		// captured bytes are re-emitted verbatim for a value that is still the NaN
-		// it decoded as, because a JS number cannot carry an fp32 NaN's payload
-		// (§4.6, generator#235). Every other value — including a NaN the caller set
-		// by hand, and any value assigned over a decoded one — renders from the
-		// number, which is exact for every non-NaN fp32. There is no scalar
-		// writeFp32Raw in corelib-ts by design: writeFixlen with subtype fp32 emits
-		// the identical fixlenHead(id, 4, Fp32) + 4 raw bytes (corelib-ts's own doc
-		// comment on readFp32Raw prescribes this route).
-		in := ind
-		if !forced {
-			if cmp, ok := g.floatZeroCmp(fld, acc, true); ok {
-				f.line("%sif (%s) {", ind, cmp)
-			} else {
-				f.line("%sif (%s !== %s) {", ind, acc, g.tsDefault(fld))
-			}
-			in = ind + "  "
-		}
-		f.line("%sif (Number.isNaN(%s) && %s !== null && %s.length === 4) {", in, acc, rawAcc, rawAcc)
-		f.line("%s  os.writeFixlen(%d, %s, FixlenSubtype.Fp32);", in, fld.ID, rawAcc)
-		f.line("%s} else {", in)
-		f.line("%s  os.writeFp32(%d, %s);", in, fld.ID, acc)
-		f.line("%s}", in)
-		if !forced {
-			f.line("%s}", ind)
-		}
-		return
+		write = fmt.Sprintf("os.writeFp32(%d, %s);", fld.ID, acc)
 	case ir.KindFP64:
 		write = fmt.Sprintf("os.writeFp64(%d, %s);", fld.ID, acc)
 	case ir.KindString:
@@ -1201,12 +1139,6 @@ func (g *gen) emitMarshalArray(f *tsfile, ind string, fld *ir.Field, acc string,
 		} else {
 			f.line("%sif (%s.length !== 0) {", ind, acc)
 		}
-		// No raw-bits branch for an fp32 array any more: the member is a
-		// `Float32Array` and HOLDS the wire words, so `writeFp32Array` copies them
-		// rather than reading each element as a double -- which is what quieted a
-		// signaling NaN (§4.6/§6.5). Bit-exact for every value, with nothing
-		// captured beside the numbers and nothing to re-attach. The SCALAR half
-		// stays: a JS number has nowhere to keep the bits.
 		g.marshalArray(f, ind+"  ", fmt.Sprintf("%d", fld.ID), acc, fld.Elem, fld.ElemRef, fld.ElemItems, 0, "", fieldBound(fld))
 		f.line("%s}", ind)
 		return

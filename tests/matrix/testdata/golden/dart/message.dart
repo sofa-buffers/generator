@@ -2,11 +2,6 @@
 import 'dart:typed_data';
 import 'package:sofa_buffers_corelib/sofa_buffers_corelib.dart' as sofab;
 
-// Widen the 32 raw wire bits of an fp32 NaN to a display double for element
-// access; the exact bits are kept alongside for a bit-for-bit re-encode.
-double _f32FromBits(int bits) =>
-    (ByteData(4)..setUint32(0, bits, Endian.little)).getFloat32(0, Endian.little);
-
 // Normalizes a bool array to its canonical 0/1 elements in place (any
 // non-zero element is `true`) and returns its storage.
 Int64List _bools01(sofab.InlineInt64Array a) {
@@ -24,7 +19,6 @@ class Scalars {
   int i8min = -128;
   int i64min = 0x8000000000000000;
   double f32 = 3.14;
-  int? f32Fp32Bits;
   double f64 = -2.5;
   bool flag = true;
   /// Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
@@ -36,9 +30,7 @@ class Scalars {
     if (u64max != -1) { e.writeUnsigned(2, u64max); }
     if (i8min != -128) { if (i8min < -128 || i8min > 127) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'i8min: outside its declared width'); e.writeSigned(3, i8min); }
     if (i64min != 0x8000000000000000) { e.writeSigned(4, i64min); }
-    if (f32 != 3.14) {
-      if (f32.isNaN && f32Fp32Bits != null) { e.writeFp32Bits(5, f32Fp32Bits!); } else { e.writeFp32(5, f32); }
-    }
+    if (f32 != 3.14) { e.writeFp32(5, f32); }
     if (f64 != -2.5) { e.writeFp64(6, f64); }
     if (flag != true) { e.writeBool(7, flag); }
     if (flags.length != 0) { if (flags.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over count 4'); e.writeUnsignedArray(8, _bools01(flags), flags.length); }
@@ -61,7 +53,6 @@ class Scalars {
     i8min = -128;
     i64min = 0x8000000000000000;
     f32 = 3.14;
-    f32Fp32Bits = null;
     f64 = -2.5;
     flag = true;
     flags.length = 0;
@@ -228,16 +219,6 @@ class _Scalars__Visitor extends sofab.MessageVisitor {
     switch (id) {
       case 5:
         o.f32 = value;
-        o.f32Fp32Bits = null;
-        return;
-    }
-  }
-  @override
-  void onFp32Bits(int id, int bits) {
-    switch (id) {
-      case 5:
-        o.f32Fp32Bits = bits;
-        o.f32 = _f32FromBits(bits);
         return;
     }
   }

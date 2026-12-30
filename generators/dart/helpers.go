@@ -23,31 +23,6 @@ func cfgString(cfg map[string]any, key, dflt string) string {
 
 // ---- identifiers ----------------------------------------------------------
 
-// fp32BitsField is the companion `int?` holding the raw 32 wire bits of an fp32
-// SCALAR field whose decoded value is a NaN, so a signaling/payload NaN
-// re-encodes bit-for-bit — a Dart `double` cannot carry an fp32 NaN payload
-// (MESSAGE_SPEC §4.6). null means "no captured bits; derive from the double".
-//
-// PUBLIC, and that is the whole point (generator#275 / Crucible F-0049).
-// CORELIB_PLAN §6.5 requires a double-only target to provide the raw-wire path
-// "for bit-exact CONSUMERS" — a transcoder, a comparator, a materialized walk —
-// not merely for the type's own re-encode. Dart privacy is per LIBRARY, so a
-// leading underscore put the bits out of reach of every consumer outside the
-// generated file: the round-trip stayed bit-exact (which is why a
-// round-trip-only test never saw it) while any external walk got the widened
-// double, whose quiet bit is already set and whose signaling NaN is therefore
-// unrecoverable.
-//
-// The typescript backend — same language class, same corelib support — has
-// always exposed its equivalent (`<name>Fp32Raw`) as a public field. Matching
-// that also keeps the ENCODE side reachable: a caller who wants to emit a
-// signaling NaN has no other way to say so, since the double cannot carry it.
-//
-// Its name is `<field>Fp32Bits`, the field name's first letter lower-cased; a
-// field whose own name ends in `Fp32Bits` is the one escaped (fieldMembers),
-// so no sibling can rename a companion.
-func (g *gen) fp32BitsField(f *ir.Field) string { return g.field(f).bits }
-
 // ---- type names (ARCHITECTURE §8, "Naming") --------------------------------
 //
 // Dart has no nested classes, so every class is top-level in the one library:

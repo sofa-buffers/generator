@@ -190,8 +190,7 @@ func TestResetRestoresDefaults(t *testing.T) {
 		"    somestring.length = 0;",
 		"    someblob.assign(_someblobDefault);",
 		"  static final Uint8List _someblobDefault = Uint8List.fromList(const <int>[72, 101, 108, 108, 111]);",
-		// fp32 drops the captured NaN wire bits with the value (S4.6).
-		"    somefp32 = 0.0;\n    somefp32Fp32Bits = null;",
+		"    somefp32 = 0.0;\n",
 		// A nested struct/union is reset in place, recursively -- the nested case:
 		// an all-default struct in the next message is omitted entirely.
 		"    somestruct.reset();",
@@ -285,38 +284,29 @@ func TestNestedRowClosesPositionally(t *testing.T) {
 	}
 }
 
-// TestFp32SignalingNaNPreserved asserts the codegen shape that keeps an fp32
-// signaling/payload NaN bit-for-bit through decode -> re-encode (issue #226): a
-// Dart `double` quiets the NaN, so the generated code must route through
-// corelib-dart's raw-bits API (onFp32Bits / writeFp32Bits) for the scalar, and
-// the array lives in an InlineFloat32Array, whose Float32List storage the codec
-// copies the wire bytes into and writeFp32Array copies back out -- never widened
-// through a double. example.yaml has a scalar `somefp32` (id 8) and a
-// fixed-count fp32 array `somefloatarray` (id 17).
-func TestFp32SignalingNaNPreserved(t *testing.T) {
+// TestFp32IsAPlainDouble: an fp32 is stored and written as the double it is. NaN
+// has one encoding, which the corelib writes (CORELIB_PLAN §4.6), so no wire bits
+// are kept beside a value (generator#812). An fp32 array lives in the corelib's
+// InlineFloat32Array, never in a List<double>.
+func TestFp32IsAPlainDouble(t *testing.T) {
 	out := genFor(t, exampleDef, map[string]any{})
 	for _, want := range []string{
-		// Scalar: a private companion bits slot, captured in onFp32Bits and cleared
-		// in onFp32, and re-emitted via writeFp32Bits when the value is a NaN.
-		"int? somefp32Fp32Bits;",
-		"void onFp32Bits(int id, int bits) {",
-		"o.somefp32Fp32Bits = bits;",
-		"o.somefp32 = _f32FromBits(bits);",
-		"o.somefp32Fp32Bits = null;",
-		"if (somefp32.isNaN && somefp32Fp32Bits != null) { e.writeFp32Bits(8, somefp32Fp32Bits!); }",
-		// Array: decoded into and encoded from the raw fp32 storage.
+		"  void onFp32(int id, double value) {",
+		"        o.somefp32 = value;\n        return;",
+		"{ e.writeFp32(8, somefp32); }",
 		"final sofab.InlineFloat32Array somefloatarray = sofab.InlineFloat32Array(3)",
 		"sofab.InlineFloat32Array? onFp32Array(int id, int count) {",
 		"        return o.somefloatarray;",
 		"e.writeFp32Array(17, somefloatarray.storage, somefloatarray.length);",
 	} {
 		if !strings.Contains(out, want) {
-			t.Errorf("fp32 sNaN codegen missing %q", want)
+			t.Errorf("missing %q", want)
 		}
 	}
-	// The widening path the bug rode on must be gone for fp32 arrays.
-	if strings.Contains(out, "List<double>") {
-		t.Error("fp32 array still decoded via List<double>.from (quiets a signaling NaN)")
+	for _, gone := range []string{"Fp32Bits", "_f32FromBits", "isNaN", "List<double>"} {
+		if strings.Contains(out, gone) {
+			t.Errorf("still emits %q", gone)
+		}
 	}
 }
 
@@ -1053,49 +1043,6 @@ messages:
 	}
 }
 
-// generator#275 (Crucible F-0049): CORELIB_PLAN §6.5 requires a double-only
-// target to provide the raw-wire path "for bit-exact CONSUMERS" — a transcoder, a
-// comparator, a materialized walk — not merely for the type's own re-encode.
-//
-// Dart privacy is per LIBRARY, so the captured bits sitting behind a leading
-// underscore were out of reach of every consumer outside the generated file. The
-// round-trip stayed bit-exact, which is exactly why a round-trip-only test never
-// saw it, while any external walk got the widened double — whose quiet bit is
-// already set, so a signaling NaN is unrecoverable.
-//
-// The array position was never affected: a decoded fp32 array is a Float32List
-// whose byte buffer is public, so this is about scalar-field visibility alone.
-func TestDartFp32RawBitsAreConsumerVisible(t *testing.T) {
-	got := genFor(t, writeDef(t, `
-version: 1
-messages:
-  Probe:
-    payload:
-      f32:  { id: 0, type: fp32 }
-      arr:  { id: 1, type: array, items: { type: fp32, count: 4 } }
-`), map[string]any{})
-	// Public companion, reachable from another library.
-	if !strings.Contains(got, "  int? f32Fp32Bits;") {
-		t.Errorf("the fp32 raw-bits companion must be consumer-visible:\n%s", got)
-	}
-	// The defect: a library-private slot no consumer can read.
-	if strings.Contains(got, "_f32Fp32Bits") {
-		t.Errorf("the raw-bits companion must not be library-private (§6.5):\n%s", got)
-	}
-	// Behaviour is unchanged — it is still captured on a NaN decode, cleared on a
-	// non-NaN one, reset by reset(), and preferred by serialize.
-	for _, want := range []string{
-		"o.f32Fp32Bits = bits;",
-		"o.f32Fp32Bits = null;",
-		"f32Fp32Bits = null;",
-		"if (f32.isNaN && f32Fp32Bits != null)",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the raw-bits channel must keep working, missing %q:\n%s", want, got)
-		}
-	}
-}
-
 // TestDartCallerOwnsTheEncodeBuffer: the output buffer belongs to the caller, and
 // generated code IS that caller — it allocates the storage and hands it to the
 // corelib, which allocates and grows nothing (CORELIB_PLAN §5.1).
@@ -1636,7 +1583,7 @@ messages:
 			t.Errorf("%s still emits the unread _isDefault getter", path)
 		}
 	}
-	for _, gone := range []string{"ignore_for_file", "_P__Visitor", "_f32FromBits", "import 'dart:typed_data';"} {
+	for _, gone := range []string{"ignore_for_file", "_P__Visitor", "import 'dart:typed_data';"} {
 		if strings.Contains(bare["lib/message.dart"], gone) {
 			t.Errorf("defs-only message.dart emits %q, which nothing uses", gone)
 		}
@@ -1648,7 +1595,7 @@ messages:
 	}
 	// With a message: P is reached through the array and keeps its visitor and
 	// codec; Q is reached by nothing and keeps only its class.
-	for _, want := range []string{"class _P__Visitor ", "class Q {", "_f32FromBits(", deprecatedIgnore} {
+	for _, want := range []string{"class _P__Visitor ", "class Q {", deprecatedIgnore} {
 		if !strings.Contains(full["lib/message.dart"], want) {
 			t.Errorf("message.dart missing %q", want)
 		}

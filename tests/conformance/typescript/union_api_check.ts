@@ -56,14 +56,12 @@ check(hex(m.encode()) === "06260707", `an empty wrapper option is a present fram
 m.u.bl = new Uint8Array();
 check(hex(m.encode()) === "062a0307", `an empty blob option is written: ${hex(m.encode())}`);
 
-// fp32: its raw NaN bytes select the option at its default value; a new value
-// drops them; another option held reads them as null.
-m.u.fFp32Raw = new Uint8Array([1, 0, 0x80, 0x7f]);
-check(m.u.which === Uni_U.F_ID && m.u.f === 1.5 && m.u.fFp32Raw !== null, "the raw bytes select f");
-m.u.f = 2;
-check(m.u.fFp32Raw === null, "a new value drops the raw bytes");
+// fp32: storing a value selects the option, NaN included; another option held
+// reads it as its default.
+m.u.f = NaN;
+check(m.u.which === Uni_U.F_ID && Number.isNaN(m.u.f), "a NaN selects f");
 m.u.num = 1;
-check(m.u.fFp32Raw === null && m.u.f === 1.5, "a non-held fp32 option reads as its default, no bytes");
+check(m.u.f === 1.5, "a non-held fp32 option reads as its default");
 
 // clear(): default_id at its own default.
 m.u.clear();

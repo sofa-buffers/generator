@@ -103,8 +103,6 @@ var unionFixed = map[string]bool{"which": true}
 // away from them; a member cannot shadow them, so members may take them.
 var dartTopLevelNames = map[string]string{
 	"BigInt":          "dart:core; the harness carries a u64 through it",
-	"ByteData":        "dart:typed_data; _f32FromBits widens fp32 NaN bits through it",
-	"Endian":          "dart:typed_data; _f32FromBits reads little-endian",
 	"FormatException": "dart:core; the harness refuses a rounded 64-bit JSON number",
 	"StateError":      "dart:core; the harness refuses a union holding no option",
 }
@@ -134,7 +132,7 @@ func isTypeReserved(n string) bool {
 // calls them, so a private member -- a union option's slot is `_` + its member
 // -- must not hide one.
 var dartPrivateHelpers = map[string]bool{
-	"_f32FromBits": true, "_prefixEq": true, "_boolsEq": true, "_bools01": true,
+	"_prefixEq": true, "_boolsEq": true, "_bools01": true,
 }
 
 // memberReserved: a name no member may take, whatever the schema.
@@ -155,22 +153,20 @@ func memberReserved(n string) bool {
 //	member   n + "__"   n starts upper-case and a type spelled n is escaped
 //	                    (typeEscape: that class is n + "_", which a body may name)
 //	         n + "_"    n starts upper-case, is on a reserved list (for an
-//	                    option also unionFixed), or has a derived shape (below)
+//	                    option also unionFixed), or is an option with a derived
+//	                    shape (below)
 //	         n          otherwise
-//	stem     low(n) + "_" when n has a derived shape, else low(n)
-//	bits     stem + "Fp32Bits"          (fp32 fields and options)
+//	stem     low(n) + "_" when n has a derived shape, else low(n) (options)
 //	default  "_" + member + "Default"   (destination fields with a default)
 //	id       stem + "Id"                (options)
 //	has      "has" + Pascal(n)          (options)
 //	mutable  "mutable" + Pascal(n)      (options edited in place)
 //	slot     "_" + member, plus "_" where that is a library helper (options)
-//	bitSlot  "_" + bits                 (fp32 options)
 //
 // A DERIVED SHAPE is a spelling a member derived from another name can have:
-// low(n) ends in `Fp32Bits`; for a union option also: low(n) ends in `Id`, or
-// is `has` or `mutable`, alone or followed by an upper-case letter. A struct
-// has no derived public member but the bits, so `userId` keeps its name as a
-// struct field; as a union option it is `userId_`, and an option `user` has
+// for a union option, low(n) ends in `Id`, or is `has` or `mutable`, alone or
+// followed by an upper-case letter. A struct has no derived public member, so
+// `userId` keeps its name as a struct field; as a union option it is `userId_`, and an option `user` has
 // its constant `userId` whether or not that option exists.
 //
 // Why no two members of one class meet (TestMemberNamesInjective):
@@ -178,27 +174,26 @@ func memberReserved(n string) bool {
 //   - Plain members are distinct schema names. Escaped ones end in `_` or `__`,
 //     which no schema name does, and dropping it gives the name back; `n__`
 //     is not `m_`, since then m = n + "_".
-//   - Derived members never end in `_`: they end in `Fp32Bits` or `Id`, or are
+//   - Derived members never end in `_`: they end in `Id`, or are
 //     `has`/`mutable` + Pascal, which has no `_`. So they meet no escaped
 //     member, and no plain one: a plain member has no derived shape, and the
 //     shape test is exactly "could be one of these spellings".
 //   - Within one channel the spellings are injective: low and Pascal keep the
 //     fold, which no two names of one scope share, and the stem adds `_` only
 //     to a low(n) that does not end in it.
-//   - Across channels: bits end in `s`, ids in `d`; a `has`/`mutable` member is
-//     that word plus an upper-case letter and has no `_`. A shaped stem has a
-//     `_`, so its id and bits are neither; an unshaped stem neither starts with
-//     `has`/`mutable` + upper-case nor is `has`/`mutable`, and a shorter
-//     prefix of those words followed by `Id` or `Fp32Bits` is neither either.
-//   - No list holds a name ending in `_`, `Id` or `Fp32Bits` or starting with
+//   - Across channels: a `has`/`mutable` member is that word plus an upper-case
+//     letter and has no `_`. A shaped stem has a `_`, so its id is neither; an
+//     unshaped stem neither starts with `has`/`mutable` + upper-case nor is
+//     `has`/`mutable`, and a shorter prefix of those words followed by `Id` is
+//     neither either.
+//   - No list holds a name ending in `_` or `Id` or starting with
 //     `has`/`mutable` + upper-case (TestDerivedShapesMissTheLists). No class
 //     starts lower-case, and every member starting upper-case is escaped: a
 //     class ending in `_` is n + "_" for a type-escaped n, whose member is
 //     n + "__".
-//   - Private members start with `_`: slots are `_` + distinct members, bit
-//     slots `_` + distinct bits; a library helper ends in neither `_` nor
-//     `Fp32Bits`, and a default ends in `Default`, which no helper and not
-//     `_decodeInto` does.
+//   - Private members start with `_`: slots are `_` + distinct members;
+//     a library helper does not end in `_`, and a default ends in `Default`,
+//     which no helper and not `_decodeInto` does.
 //
 // An enum or bitfield class body names only its own class (its private
 // constructor), so a constant or flag takes `_` when it is on a reserved list,
@@ -220,14 +215,10 @@ func startsWord(l, w string) bool {
 	return strings.HasPrefix(l, w) && (len(l) == len(w) || isUpperASCII(l[len(w)]))
 }
 
-// fieldShaped: a struct or message field spelled like an fp32 bits companion.
-func fieldShaped(n string) bool { return strings.HasSuffix(lowerFirst(n), "Fp32Bits") }
-
 // optionShaped: a union option spelled like a member derived from an option.
 func optionShaped(n string) bool {
 	l := lowerFirst(n)
-	return strings.HasSuffix(l, "Fp32Bits") || strings.HasSuffix(l, "Id") ||
-		startsWord(l, "has") || startsWord(l, "mutable")
+	return strings.HasSuffix(l, "Id") || startsWord(l, "has") || startsWord(l, "mutable")
 }
 
 // escapeMember is the member a schema name n is reached through.
@@ -241,7 +232,7 @@ func escapeMember(n string, shaped bool, reserved func(string) bool) string {
 	return n
 }
 
-// stem is what an option's id and an fp32 member's bits are built from.
+// stem is what an option's id is built from.
 func stem(n string, shaped bool) string {
 	if shaped {
 		return lowerFirst(n) + "_"
@@ -263,17 +254,12 @@ func constName(n, cls string) string {
 // fieldNames are the members one struct or message field is reached through.
 type fieldNames struct {
 	member string // the field itself
-	bits   string // an fp32 field's raw-bits companion ("" otherwise)
 	def    string // the private static holding a destination's declared default ("" when none)
 }
 
 // fieldMembers names the members of one struct or message field.
 func fieldMembers(f *ir.Field) fieldNames {
-	shaped := fieldShaped(f.Name)
-	n := fieldNames{member: escapeMember(f.Name, shaped, memberReserved)}
-	if f.Kind == ir.KindFP32 {
-		n.bits = stem(f.Name, shaped) + "Fp32Bits"
-	}
+	n := fieldNames{member: escapeMember(f.Name, false, memberReserved)}
 	if hasDestDefault(f) {
 		n.def = "_" + n.member + "Default"
 	}

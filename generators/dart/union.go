@@ -21,8 +21,6 @@ import (
 //	has<Opt>          whether <opt> is held (getter)
 //	mutable<Opt>()    (struct, union, string, blob and array options) select
 //	                  <opt> at its default unless it is held, and return the slot
-//	<opt>Fp32Bits     (fp32 options) the captured NaN wire bits, as a struct's
-//	                  fp32 member has them (§4.6)
 //	reset()           back to the default: default_id at its own default, in place
 //	serialize(e)      one `switch` arm per option
 //
@@ -55,8 +53,6 @@ type unionOpt struct {
 	has     string    // has<Opt>
 	mutable string    // mutable<Opt> ("" unless unionMutable)
 	slot    string    // the private slot: "_" + prop
-	bits    string    // the public fp32 raw-bits property ("" unless fp32)
-	bitSlot string    // its private slot
 	idConst string    // <opt>Id
 	isD     bool      // the union's default option (default_id)
 }
@@ -95,7 +91,7 @@ func (g *gen) unionShapeOf(key string, _ *ir.NamedType) *unionShape {
 
 // buildUnionShape names the members of one union class. A class's static and
 // instance members share one namespace -- the getters, has/mutable members, id
-// constants, raw-bits properties, private slots, and the union's own `which` /
+// constants, private slots, and the union's own `which` /
 // `_which` / serialize / reset -- and every option's names are spelled from
 // that option's name alone (optionMembers), so they are distinct by
 // construction (see "member names" in reserved.go) and an option's names never
@@ -138,10 +134,6 @@ func optionMembers(fld *ir.Field) *unionOpt {
 	o.slot = "_" + o.prop
 	if dartPrivateHelpers[o.slot] {
 		o.slot += "_"
-	}
-	if fld.Kind == ir.KindFP32 {
-		o.bits = s + "Fp32Bits"
-		o.bitSlot = "_" + o.bits
 	}
 	return o
 }
@@ -191,9 +183,6 @@ func (g *gen) emitUnionClass(f *dfile, key string, nt *ir.NamedType, withVisitor
 		default:
 			f.line("  %s? %s;", g.dartType(o.f), o.slot)
 		}
-		if o.bitSlot != "" {
-			f.line("  int? %s;", o.bitSlot)
-		}
 	}
 	f.blank()
 	f.line("  /// The id of the option this union holds: one of the `...Id` constants.")
@@ -214,7 +203,7 @@ func (g *gen) emitUnionClass(f *dfile, key string, nt *ir.NamedType, withVisitor
 			f.line("        final v = %s!;", o.slot)
 			acc = "v"
 		}
-		g.emitMarshalAt(f, "        ", o.f, acc, o.bitSlot, !o.isD)
+		g.emitMarshalAt(f, "        ", o.f, acc, !o.isD)
 	}
 	f.line("    }")
 	f.line("  }")
@@ -249,9 +238,6 @@ func (g *gen) emitUnionSlotReset(f *dfile, ind string, o *unionOpt, create bool)
 		inPlace = "s.clear();"
 	default:
 		f.line("%s%s = %s;", ind, o.slot, g.dartDefaultValue(o.f))
-		if o.bitSlot != "" {
-			f.line("%s%s = null;", ind, o.bitSlot)
-		}
 		return
 	}
 	f.line("%sfinal s = %s;", ind, o.slot)
@@ -284,38 +270,13 @@ func (g *gen) emitUnionAccessors(f *dfile, o *unionOpt) {
 	f.line("  %s get %s => _which == %s ? %s : %s;", t, o.prop, o.idConst, held, g.unionDetached(o))
 	if unionHasSetter(o.f) {
 		dep()
-		if o.bitSlot != "" {
-			// A new value drops the NaN bits captured for the old one (§4.6).
-			f.line("  set %s(%s v) {", o.prop, t)
-			f.line("    _which = %s;", o.idConst)
-			f.line("    %s = v;", o.slot)
-			f.line("    %s = null;", o.bitSlot)
-			f.line("  }")
-		} else {
-			f.line("  set %s(%s v) {", o.prop, t)
-			f.line("    _which = %s;", o.idConst)
-			f.line("    %s = v;", o.slot)
-			f.line("  }")
-		}
+		f.line("  set %s(%s v) {", o.prop, t)
+		f.line("    _which = %s;", o.idConst)
+		f.line("    %s = v;", o.slot)
+		f.line("  }")
 	}
 	dep()
 	f.line("  bool get %s => _which == %s;", o.has, o.idConst)
-	if o.bitSlot != "" {
-		// The raw 32 wire bits of a NaN value, exactly as a struct's fp32 member
-		// keeps them: PUBLIC, so a bit-exact consumer can read a signaling NaN and
-		// a caller can emit one (set the value to NaN, then the bits).
-		f.line("  /// The raw 32 wire bits of a NaN [%s], or null: a signaling NaN survives.", o.prop)
-		dep()
-		f.line("  int? get %s => _which == %s ? %s : null;", o.bits, o.idConst, o.bitSlot)
-		dep()
-		f.line("  set %s(int? bits) {", o.bits)
-		f.line("    if (_which != %s) {", o.idConst)
-		f.line("      _which = %s;", o.idConst)
-		f.line("      %s = %s;", o.slot, g.dartDefaultValue(o.f))
-		f.line("    }")
-		f.line("    %s = bits;", o.bitSlot)
-		f.line("  }")
-	}
 	if !unionMutable(o.f) {
 		return
 	}

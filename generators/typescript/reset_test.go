@@ -53,7 +53,6 @@ func TestTSResetRestoresEveryDefault(t *testing.T) {
 			"    this.n = 5;\n" +
 			"    " + i + "\n" +
 			"    this.f = 0;\n" +
-			"    this.fFp32Raw = null;\n" +
 			"    this.s = \"d\";\n" +
 			"    this.bd = new Uint8Array([1, 2]);\n" +
 			"    this.a = new Uint16Array([1, 2]);\n" +

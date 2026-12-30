@@ -103,51 +103,6 @@ func (g *gen) storage(recv string, f *ir.Field) string {
 	return recv + "." + tsIdent(f.Name)
 }
 
-// fp32RawCompanion reports whether a field carries the fp32 raw-bits companion
-// slot (generator#235): an fp32 scalar, or a NATIVE fp32 array (element kind
-// fp32). Both decode through a JS number, which cannot carry an fp32 NaN payload
-// (MESSAGE_SPEC §4.6), so the wire bytes are kept beside the value. An fp32 row
-// nested inside a wrapper array is NOT covered — its rows have no field of their
-// own to hang the companion on. See ARCHITECTURE §9.3 (decode families).
-func fp32RawCompanion(f *ir.Field) bool {
-	// SCALARS only. An fp32 ARRAY is a `Float32Array`, which already holds the
-	// wire words: the decoder writes them through `bits` over its own buffer and
-	// the encoder copies them straight back out (corelib-ts), so the payload is
-	// bit-exact with nothing captured, compared or re-attached beside it. A
-	// scalar has nowhere to keep the bits but a companion -- a JS number is a
-	// double, and widening an fp32 signaling NaN into one quiets it (§4.6/§6.5).
-	return f.Kind == ir.KindFP32
-}
-
-// fp32RawDoc is the TSDoc on that companion slot. It says what a consumer needs
-// to know and nothing more: where the bytes come from, that they are not the
-// value, and that they cannot silently outvote the value.
-func fp32RawDoc(f *ir.Field) string {
-	if f.Kind == ir.KindFP32 {
-		return "Wire bytes of `" + f.Name + "`, captured on decode only when the decoded value is a\n" +
-			"NaN, so that a signaling NaN re-encodes bit-for-bit: a JS number is a 64-bit\n" +
-			"double and cannot carry an fp32 NaN's payload bits.\n" +
-			"\n" +
-			"Not part of the value. serialize ignores these bytes unless `" + f.Name + "` is still a\n" +
-			"NaN, so assigning `" + f.Name + "` by hand always wins, and they never reach\n" +
-			"toJSON()/fromJSON()."
-	}
-	return "Wire payload of `" + f.Name + "`, captured on decode only when some element is a\n" +
-		"NaN, so that a signaling NaN element re-encodes bit-for-bit: a JS number is a\n" +
-		"64-bit double and cannot carry an fp32 NaN's payload bits.\n" +
-		"\n" +
-		"Not part of the value. serialize renders every element from `" + f.Name + "` and takes\n" +
-		"these bytes only for an element that is still the NaN it decoded as, so assigning\n" +
-		"an element by hand always wins, and they never reach toJSON()/fromJSON()."
-}
-
-// fp32RawStorage is the expression the generated code uses to reach that
-// companion — the twin of storage() for the value slot. An fp32 field is never
-// Long-backed, so there is no private backing field to bypass here.
-func (g *gen) fp32RawStorage(recv string, f *ir.Field) string {
-	return recv + "." + g.fp32Raw[f]
-}
-
 func isBig(k ir.Kind) bool { return k == ir.KindU64 || k == ir.KindI64 }
 
 func isFloatKind(k ir.Kind) bool { return k == ir.KindFP32 || k == ir.KindFP64 }
