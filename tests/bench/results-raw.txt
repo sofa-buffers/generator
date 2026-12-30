@@ -10,7 +10,7 @@
 # tests/bench/README.md, "Measured jitter, per row".
 #
 row                profile    method    encode_ir/op  decode_ir/op
-c                  footprint  toggle    28804         54329
+c                  footprint  toggle    28803         54329
 cpp-c-cpp          footprint  toggle    35923         40892
 cpp-c-cpp-dyn      footprint  toggle    36333         45781
 cpp-cpp            maxspeed   toggle    11576         26899
