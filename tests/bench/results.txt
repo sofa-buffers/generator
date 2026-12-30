@@ -16,13 +16,13 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp 7f56b9d | cpp 05fafbc | cs c95d407 | dart acc759c | go 2fc1067 | java fe9cbcb | kotlin-mp a410c11 | py 580c15f | rs 7d5f9b1 | rs-no-std c15ad03 | ts 6d052f4 | zig c45ece0
+# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart acc759c | go 2fc1067 | java fe9cbcb | kotlin-mp a410c11 | py 580c15f | rs 7d5f9b1 | rs-no-std c15ad03 | ts 6d052f4 | zig c45ece0
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
 c                  footprint  toggle    28804         54329
-cpp-c-cpp          footprint  toggle    35923         40849
-cpp-c-cpp-dyn      footprint  toggle    36333         45781
+cpp-c-cpp          footprint  toggle    35923         40665
+cpp-c-cpp-dyn      footprint  toggle    36333         45544
 cpp-cpp            maxspeed   toggle    11546         26899
 cpp-cpp-static     maxspeed   toggle    10654         20661
 cpp-cpp-unbounded  maxspeed   toggle    8441          20838
@@ -68,9 +68,9 @@ row                profile    arch            text    data   bss
 c                  footprint  ARMv6-m         5032    0      0
 c                  footprint  ARMv7-m+fp.dp   5002    0      0
 c                  footprint  RV32IMC         5534    0      0
-cpp-c-cpp          footprint  ARMv6-m         8562    0      180
-cpp-c-cpp          footprint  ARMv7-m+fp.dp   8212    0      180
-cpp-c-cpp-dyn      footprint  ARMv6-m         12828   0      300
-cpp-c-cpp-dyn      footprint  ARMv7-m+fp.dp   12248   0      300
+cpp-c-cpp          footprint  ARMv6-m         8470    0      0
+cpp-c-cpp          footprint  ARMv7-m+fp.dp   8100    0      0
+cpp-c-cpp-dyn      footprint  ARMv6-m         12852   0      0
+cpp-c-cpp-dyn      footprint  ARMv7-m+fp.dp   12166   0      0
 rust-rs-no-std     footprint  thumbv6m        9939    0      0
 rust-rs-no-std-dyn footprint  thumbv6m        12125   0      4
