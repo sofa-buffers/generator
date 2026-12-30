@@ -1079,7 +1079,7 @@ internal sealed class _Names__Visitor : global::sofab.IVisitor {
     private int ai = 0;                // index into the primitive array currently being filled
     private int askip = 0;             // elements left to discard from a wire-type-contradictory array
     private int afill = 0;             // elements still expected by an armed native-array fill (S7.3)
-    private int[] stk = new int[16];   // sequence scope stack (unboxed, was Stack<int>)
+    private int[] stk = new int[1];   // sequence scope stack (unboxed, was Stack<int>)
     private int sp = 0;
     public _Names__Visitor(Names msg) { m = msg; }
     private const int Root = 0;
@@ -2121,7 +2121,7 @@ internal sealed class _Widths__Visitor : global::sofab.IVisitor {
     private int cur = 0;
     private const int _DEAD = -1;
     private int askip = 0;             // elements left to discard from a wire-type-contradictory array
-    private int[] stk = new int[16];   // sequence scope stack (unboxed, was Stack<int>)
+    private int[] stk = new int[1];   // sequence scope stack (unboxed, was Stack<int>)
     private int sp = 0;
     public _Widths__Visitor(Widths msg) { m = msg; }
     private const int Root = 0;

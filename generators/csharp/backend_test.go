@@ -1269,6 +1269,71 @@ messages:
 	}
 }
 
+// A float array field hands its destination to the corelib, which then makes no
+// element call, so the offer also ends the element fill. Every scope that holds such
+// a field gets an arm; other arrays get none.
+func TestCsFloatArrayHandsOverItsDestination(t *testing.T) {
+	m := buildModule(t, []byte(`
+version: 1
+messages:
+  m:
+    payload:
+      f: { id: 0, type: array, items: { type: fp32, count: 4 } }
+      d: { id: 1, type: array, items: { type: fp64 } }
+      u: { id: 2, type: array, items: { type: u32, count: 4 } }
+      n: { id: 3, type: struct, fields: { g: { id: 7, type: array, items: { type: fp32, count: 2 } } } }
+      r: { id: 4, type: array, items: { type: struct, count: 2, fields: { h: { id: 1, type: array, items: { type: fp64, count: 2 } } } } }
+      o: { id: 5, type: union, oneof: { w: { id: 6, type: array, items: { type: fp32, count: 2 } } } }
+      x: { id: 6, type: array, items: { type: array, count: 3, items: { type: fp32, count: 2 } } }
+`), "offer.yaml", map[string]any{})
+	for head, want := range map[string][]string{
+		"    public float[] Fp32Array(int id, int count) {": {
+			"case (Root, 0): afill = 0; return m.f;",
+			"case (Root_n, 7): afill = 0; return m.n.g;",
+			"case (Root_o, 6): afill = 0; return m.o.W;",
+		},
+		"    public double[] Fp64Array(int id, int count) {": {
+			"case (Root, 1): afill = 0; return m.d;",
+			"case (Root_r_e, 1): afill = 0; return m.r[_ixRoot_r].h;",
+		},
+	} {
+		fn := csMethod(t, m, head)
+		for _, w := range want {
+			if !strings.Contains(fn, w) {
+				t.Errorf("missing %q:\n%s", w, fn)
+			}
+		}
+		if got := strings.Count(fn, "case ("); got != len(want) {
+			t.Errorf("%d arms, want %d:\n%s", got, len(want), fn)
+		}
+	}
+
+	m = buildModule(t, []byte(`
+version: 1
+messages:
+  m:
+    payload:
+      f: { id: 0, type: fp32 }
+      u: { id: 2, type: array, items: { type: u32, count: 4 } }
+`), "nooffer.yaml", map[string]any{})
+	if strings.Contains(m, "Fp32Array") || strings.Contains(m, "Fp64Array") {
+		t.Errorf("a message without a float array must not emit the hook:\n%s", m)
+	}
+}
+
+// A message without a nested scope starts with room for one unknown sequence.
+func TestCsScopeStackFitsTheMessage(t *testing.T) {
+	for field, want := range map[string]string{
+		"{ id: 0, type: fp32 }": "private int[] stk = new int[1];",
+		"{ id: 0, type: struct, fields: { b: { id: 0, type: fp32 } } }": "private int[] stk = new int[16];",
+	} {
+		m := buildModule(t, []byte("version: 1\nmessages:\n  m:\n    payload:\n      a: "+field+"\n"), "stk.yaml", map[string]any{})
+		if !strings.Contains(m, want) {
+			t.Errorf("missing %q:\n%s", want, m)
+		}
+	}
+}
+
 // csMethod returns the generated method body starting at `head` up to the next
 // top-level `    public ` line, so an ordering assertion inside one callback
 // cannot accidentally match text from a neighbouring one.
