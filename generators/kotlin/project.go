@@ -241,6 +241,9 @@ func (g *gen) mainHarness(s *ir.Schema) []byte {
 		b.line("                        java.lang.System.out.write(acc.toByteArray())")
 		b.line("                    }")
 		b.line("                }")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		b.line("                \"recode\" -> java.lang.System.out.write(%s.decode(input).encode())", mt)
 		b.line("                \"decode\" -> {")
 		b.line("                    val obj = %s.decode(input)", mt)
 		b.line("                    val sb = kotlin.text.StringBuilder(); _Json.to(obj, sb)")

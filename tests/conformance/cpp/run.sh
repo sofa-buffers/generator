@@ -86,6 +86,8 @@ python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" --emit-schema \
 # The encode-side messages (generator#650), derived from the vector file itself.
 python3 "$ROOT/tests/conformance/lib/check_vectors_encode.py" --emit-schema \
     "$CC/assets/test_vectors.json" >> "$WORK/conf.yaml"
+# The NaN messages, printed by the driver that asserts against them.
+python3 "$ROOT/tests/conformance/lib/check_nan.py" --emit-schema >> "$WORK/conf.yaml"
 
 # Exercises every field-type family (ints, u64, fp, bool, string, enum, bitfield,
 # fixed array, blob, string array, blob array, nested struct, union).
@@ -1081,6 +1083,12 @@ YAML
             "$CC/assets/test_vectors.json" "C++" --mode "$surface" \
             -- "$WORK/conf-$label/harness/harness"
     done
+
+    # Every NaN goes back out as the canonical one and every other value unchanged
+    # (CORELIB_PLAN §4.6), for fp32 and fp64: bytes -> object -> bytes, no JSON.
+    echo "==> [$label] NaN round-trip (CORELIB_PLAN §4.6)"
+    python3 "$ROOT/tests/conformance/lib/check_nan.py" "C++ [$label]" \
+        -- "$WORK/conf-$label/harness/harness"
 
     # ...and the VALUES: the same dense bytes into the message the encode driver
     # derives from each vector, every decoded field compared with the vector's

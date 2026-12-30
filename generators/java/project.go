@@ -211,6 +211,10 @@ func (g *gen) mainHarness(s *ir.Schema) []byte {
 		f.line("                obj.encodeTo(new org.sofabuffers.sofab.OStream(new byte[Math.max(win, org.sofabuffers.sofab.Sofab.MIN_OUTPUT_BUFFER)], 0, so::write));")
 		f.line("                System.out.write(so.toByteArray());")
 		f.line("            }")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		f.line("        } else if (mode.equals(\"recode\")) {")
+		f.line("            System.out.write(%s.decode(input).encode());", mt)
 		f.line("        } else if (mode.equals(\"decode\")) {")
 		f.line("            %s obj = %s.decode(input);", mt, mt)
 		f.line("            StringBuilder sb = new StringBuilder(); Json.to(obj, sb);")

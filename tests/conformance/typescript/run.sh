@@ -109,14 +109,6 @@ messages:
   vecu: { payload: { a: { id: 0, type: u64 } } }
   veci: { payload: { a: { id: 0, type: i64 } } }
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
-  vecf32a: { payload: { a: { id: 0, type: array, items: { type: fp32, count: 3 } } } }
-  # The same fp32[3], with a DECLARED default, so the shared fp32 driver can
-  # build its §2 array row here too: a default that is explicitly encoded must
-  # still normalize away, and this target keeps a per-ARRAY raw-bits companion
-  # beside the numeric one, which is where "raw bytes were captured" is most
-  # easily mistaken for "the field is present". vecf32a stays as it is, so the
-  # legs pointing at it are untouched.
-  vecf32ad: { payload: { a: { id: 0, type: array, items: { type: fp32, count: 3 }, default: [0.0, -1.5, 3.25] } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
   vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
@@ -129,6 +121,8 @@ python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" --emit-schema \
 # The encode-side messages (generator#650), derived from the vector file itself.
 python3 "$ROOT/tests/conformance/lib/check_vectors_encode.py" --emit-schema \
     "$CORELIB/assets/test_vectors.json" >> "$WORK/conf.yaml"
+# The NaN messages, printed by the driver that asserts against them.
+python3 "$ROOT/tests/conformance/lib/check_nan.py" --emit-schema >> "$WORK/conf.yaml"
 cat > "$WORK/cfg.yaml" <<'YAML'
 generic: { emit: project }
 targets: { typescript: {} }
@@ -910,27 +904,11 @@ for surface in decode streamdecode; do
         --cwd "$VW/conf" -- "$TH"
 done
 
-# Every fp32 NaN goes back out as the canonical 0x7FC00000, and every other value
-# with its exact bits (CORELIB_PLAN S4.6), at the scalar position and at an fp32[]
-# element. `recode` is wire -> object -> wire with no JSON detour, because JSON
-# renders every NaN as null.
-#
-# The table is the shared one (generator#468): all three double-only targets run
-# the same fixtures over the same `recode` verb, derived from each suite's own
-# schema. What this suite contributes to it is the messages it points at --
-# vecf32/vecf32a are BOUNDED, so the re-encode goes through the exactly-sized
-# MAX_SIZE arm rather than the scratch+sink one example.yaml exercises -- plus
-# vecf32ad, the fp32[3] that DECLARES a default, which is what makes the §2
-# array row expressible here: it is this target's per-array raw-bits companion
-# (`Uint8Array | null`) that a presence flag is most likely to be derived from.
-# Both row kinds are pinned by count, so one silently becoming the other fails.
-echo "==> [$VL] fp32 NaN round-trip (CORELIB_PLAN S4.6)"
-python3 "$ROOT/tests/conformance/lib/check_fp32_nan.py" "TypeScript $VL" \
-    --schema "$WORK/conf.yaml" \
-    --scalar-message vecf32 --scalar-field a \
-    --array-message vecf32a --array-field a \
-    --array-default-message vecf32ad --array-default-field a \
-    --expect 10 --expect-normalize 2 --cwd "$VW/conf" -- "$TH"
+# Every NaN goes back out as the canonical one and every other value unchanged
+# (CORELIB_PLAN §4.6), for fp32 and fp64: bytes -> object -> bytes, no JSON.
+echo "==> [$VL] NaN round-trip (CORELIB_PLAN §4.6)"
+python3 "$ROOT/tests/conformance/lib/check_nan.py" "TypeScript $VL" \
+    --cwd "$VW/conf" -- "$TH"
 
 # ONE decoder, fed two ways, must not drift. decode() and decoder()/feed() build
 # the same visitor over the same corelib IStream (CORELIB_PLAN S5.3.1), so what
