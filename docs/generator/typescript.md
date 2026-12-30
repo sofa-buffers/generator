@@ -131,12 +131,8 @@ The statics (`fromJSON`, `decode`, `tryDecode`, `MAX_SIZE`) are a namespace of t
 a field may take their names. Only the member changes: the wire is keyed by the
 field id, and the JSON key stays the schema name.
 
-An `fp32` field also has a raw-bytes companion: its member followed by
-`Fp32Raw` — `fFp32Raw` for a field `f`, `encode_Fp32Raw` for a field `encode`.
-So that no field can take a companion's name, a field whose own name ends with
-`Fp32Raw` gets a trailing underscore: a field `fFp32Raw` is `fFp32Raw_`, whether
-or not the message has a field `f`. A member's name depends only on its own
-field's name, never on which other fields exist.
+A member's name depends only on its own field's name, never on which other fields
+exist.
 
 ## Type names
 
@@ -263,11 +259,6 @@ a `Long` or a `number`. Under `long` and `number` a 64-bit option accepts
 `Long | bigint | number` (and a 64-bit array option any mix of those) and
 converts once, on assignment, as a message's own 64-bit field does.
 
-**fp32 options** keep the wire bytes of a decoded NaN beside the value, as an
-fp32 field does: `x.<option>Fp32Raw` (`null` while another option is held;
-see **Names** below for the spelling).
-Assigning the value drops them; assigning the bytes selects the option.
-
 **Ownership.** Assigning an option keeps the object it is given, as assigning a
 field does: after `x.pt = p`, `x.pt` returns that same `p` while `pt` is held.
 Selecting a struct, union or array option that is not held — through
@@ -281,14 +272,13 @@ longer held.
 upper-cased). An option whose name is reserved for a field (see
 [Field names](#field-names)) or is one of the union's own members (`which`,
 `clear`) gets a trailing underscore: an
-option `which` is `which_`, with `hasWhich()` and `WHICH_ID`. The raw-bytes
-companion of an fp32 option is the option's member followed by `Fp32Raw`.
+option `which` is `which_`, with `hasWhich()` and `WHICH_ID`.
 
 So that no option can take the name of a member derived from another one, an
 option whose own name is spelled like such a member gets a trailing underscore
 too: a name that starts with `has` or `mutable` followed by nothing, an
-upper-case letter or a digit (`has`, `hasX`, `mutable2`), or that ends with
-`Fp32Raw`. The option `hasX` is `hasX_`, and the option `x` keeps `hasX()`
+upper-case letter or a digit (`has`, `hasX`, `mutable2`). The option
+`hasX` is `hasX_`, and the option `x` keeps `hasX()`
 whether or not `hasX` exists — a member's name depends only on its own option's
 name, so adding an option never renames another one's members. `hash` or
 `has_x` stay as they are. One derived member would land on a member every object
