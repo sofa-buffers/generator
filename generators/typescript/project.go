@@ -75,8 +75,7 @@ func (g *gen) harness(s *ir.Schema) []byte {
 	f.blank()
 	// decode() is typed with encode()/serialize() as well as toJSON(): the `recode`
 	// mode below re-encodes a decoded object without going through JSON, which is the
-	// only way to observe wire detail a JSON value cannot hold (an fp32 signaling
-	// NaN's payload bits, say). tryDecode's destination is typed `never` for the
+	// only way to observe wire detail a JSON value cannot hold (a NaN, say). tryDecode's destination is typed `never` for the
 	// reason DECODERS' is: each message takes its own class.
 	f.line("const MESSAGES: Record<string, { fromJSON(d: Record<string, unknown>): { encode(): Uint8Array; serialize(os: import(%q).OStream): void; toJSON(): Record<string, unknown> }; decode(b: Uint8Array): { encode(): Uint8Array; serialize(os: import(%q).OStream): void; toJSON(): Record<string, unknown> }; tryDecode(b: Uint8Array, out: never): import(%q).DecodeStatus }> = {", corelibPkg, corelibPkg, corelibPkg)
 	for _, m := range s.Messages {

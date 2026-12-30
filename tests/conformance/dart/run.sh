@@ -50,14 +50,6 @@ messages:
   vecu: { payload: { a: { id: 0, type: u64 } } }
   veci: { payload: { a: { id: 0, type: i64 } } }
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
-  vecf32a: { payload: { a: { id: 0, type: array, items: { type: fp32, count: 3 } } } }
-  # The same fp32[3], with a DECLARED default, so the shared fp32 driver can
-  # build its §2 array row here too: a default that is explicitly encoded must
-  # still normalize away, and this target keeps a per-ARRAY raw-bits companion
-  # beside the numeric one, which is where "raw bytes were captured" is most
-  # easily mistaken for "the field is present". vecf32a stays as it is, so the
-  # legs pointing at it are untouched.
-  vecf32ad: { payload: { a: { id: 0, type: array, items: { type: fp32, count: 3 }, default: [0.0, -1.5, 3.25] } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
   vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
@@ -70,6 +62,8 @@ python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" --emit-schema \
 # The encode-side messages (generator#650), derived from the vector file itself.
 python3 "$ROOT/tests/conformance/lib/check_vectors_encode.py" --emit-schema \
     "$CORELIB/assets/test_vectors.json" >> "$WORK/conf.yaml"
+# The NaN messages, printed by the driver that asserts against them.
+python3 "$ROOT/tests/conformance/lib/check_nan.py" --emit-schema >> "$WORK/conf.yaml"
 
 # Every generated project is analyzed before it is compiled, with infos fatal
 # (ARCHITECTURE §12 gate 9): `dart compile` fails on errors only, so without this
@@ -877,23 +871,11 @@ for surface in decode streamdecode; do
         -- "$WORK/conf/harness"
 done
 
-# Every fp32 NaN goes back out as the canonical 0x7FC00000, and every other value
-# with its exact bits (CORELIB_PLAN §4.6), as a scalar (vecf32, id 0) and as fp32
-# array elements (vecf32a, count 3). `recode` is wire -> object -> wire (no JSON).
-#
-# The table is the shared one (generator#468), so this suite now also carries the
-# rows its own block never had: a negative SIGNALING NaN, the 2.5 control, and
-# the §2 rows that an explicitly-encoded default still normalizes away. The array
-# §2 row needs a field that DECLARES a default, which vecf32a deliberately does
-# not, so vecf32ad carries it -- the row that pins that this target's
-# `Float32List` copy is not what decides the field is present.
-echo "==> fp32 NaN round-trip (CORELIB_PLAN §4.6)"
-python3 "$ROOT/tests/conformance/lib/check_fp32_nan.py" "Dart" \
-    --schema "$WORK/conf.yaml" \
-    --scalar-message vecf32 --scalar-field a \
-    --array-message vecf32a --array-field a \
-    --array-default-message vecf32ad --array-default-field a \
-    --expect 10 --expect-normalize 2 -- "$WORK/conf/harness"
+# Every NaN goes back out as the canonical one and every other value unchanged
+# (CORELIB_PLAN §4.6), for fp32 and fp64: bytes -> object -> bytes, no JSON.
+echo "==> NaN round-trip (CORELIB_PLAN §4.6)"
+python3 "$ROOT/tests/conformance/lib/check_nan.py" "Dart" \
+    -- "$WORK/conf/harness"
 
 echo "==> §7 decode status through the generated API"
 ST=$(printf '\200' | "$WORK/conf/harness" trydecode vecu | sed -n 1p)   # lone 0x80: dangling varint

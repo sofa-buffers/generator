@@ -1307,6 +1307,8 @@ python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" --emit-schema >> "
 # The encode-side messages (generator#650), derived from the vector file itself.
 python3 "$ROOT/tests/conformance/lib/check_vectors_encode.py" --emit-schema \
     "$CORELIB/assets/test_vectors.json" >> "$WORK/vecskip.yaml"
+# The NaN messages, printed by the driver that asserts against them.
+python3 "$ROOT/tests/conformance/lib/check_nan.py" --emit-schema >> "$WORK/vecskip.yaml"
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg.yaml" --lang go --in "$WORK/vecskip.yaml" --out "$WORK/vecskip-proj" >/dev/null )
 sed -i "s#\${SOFAB_GO_CORELIB}#$CORELIB#" "$WORK/vecskip-proj/go.mod"
 ( cd "$WORK/vecskip-proj" && GOFLAGS=-mod=mod go mod tidy >/dev/null 2>&1 && GOFLAGS=-mod=mod go build -o "$WORK/vecskip" ./harness )
@@ -1314,6 +1316,12 @@ for surface in decode streamdecode; do
     python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" \
         "$CORELIB/assets/test_vectors.json" "Go" --mode "$surface" -- "$WORK/vecskip"
 done
+
+# Every NaN goes back out as the canonical one and every other value unchanged
+# (CORELIB_PLAN §4.6), for fp32 and fp64: bytes -> object -> bytes, no JSON.
+echo "==> NaN round-trip (CORELIB_PLAN §4.6)"
+python3 "$ROOT/tests/conformance/lib/check_nan.py" "Go" \
+    -- "$WORK/vecskip"
 
 # ...and the VALUES: the same dense bytes into the message the encode driver derives
 # from each vector, every decoded field compared with the vector's `fields`

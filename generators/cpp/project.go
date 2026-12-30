@@ -530,7 +530,7 @@ func (g *gen) harnessMain(s *ir.Schema) []byte {
 	}
 	g.emitBench(f, s)
 	f.line("int main(int argc, char **argv) {")
-	f.line("    if (argc < 2) { std::cerr << \"usage: harness <encode|decode|streamdecode|streamencode|bench> [Message|workload]\\n\"; return 2; }")
+	f.line("    if (argc < 2) { std::cerr << \"usage: harness <encode|decode|recode|streamdecode|streamencode|bench> [Message|workload]\\n\"; return 2; }")
 	f.line("    std::string mode = argv[1];")
 	f.line("    std::string msg = argc > 2 ? argv[2] : %q;", defaultMessage(s))
 	f.line("    std::ostringstream _in; _in << std::cin.rdbuf(); std::string in = _in.str();")
@@ -583,6 +583,14 @@ func (g *gen) harnessMain(s *ir.Schema) []byte {
 		f.line("                if (!os.ok()) { return 1; }")
 		f.line("                std::cout.write(reinterpret_cast<const char *>(g_streamOut.data()), g_streamOut.size());")
 		f.line("            }")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		f.line("        } else if (mode == \"recode\") {")
+		f.line("            %s obj;", mt)
+		f.line("            if (!%s::try_decode(reinterpret_cast<const std::uint8_t *>(in.data()), in.size(), obj).ok()) { std::cerr << \"decode refused\\n\"; return 1; }", mt)
+		f.line("            std::vector<std::uint8_t> bytes;")
+		f.line("            if (obj.encode(bytes) != sofab::Error::None) { std::cerr << \"encode refused\\n\"; return 1; }")
+		f.line("            std::cout.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());")
 		f.line("        } else if (mode == \"decode\") {")
 		// try_decode, not the best-effort decode: the harness must surface the
 		// accept/reject verdict (a malformed input exits non-zero) so the

@@ -130,16 +130,6 @@ func (g *gen) harness(s *ir.Schema) []byte {
 	f.line("        obj = cls.decode(data)")
 	f.line("        sys.stdout.write(json.dumps(obj.to_jsonable()))")
 	f.line("        sys.stdout.write('\\n')")
-	// Wire -> object -> wire, with no JSON in the middle. JSON cannot carry every
-	// distinction the wire can: `json.dumps` renders every NaN as the bare token
-	// `NaN`, so an fp32 signaling NaN read back through `decode | encode` comes
-	// out as the canonical payload-less quiet NaN 0x7FC00000 -- measured. Python
-	// is one of the three targets whose only float type is a double
-	// (CORELIB_PLAN §6.5), so "decode -> re-encode reproduces the exact 4 wire
-	// bytes" is a property only a bytes-in/bytes-out verb can observe here, the
-	// same way it is in TypeScript and Dart, whose harnesses have carried this
-	// verb since generator#235 / generator#226.
-	// tests/conformance/lib/check_fp32_nan.py drives all three.
 	// The encode twin of streamdecode: the same message through a sink, drained into
 	// a list this harness owns. Window 0 is the generated one-shot `encode()` (this
 	// target has no encodeTo); any other window is a scratch of that size, raised to
@@ -158,6 +148,8 @@ func (g *gen) harness(s *ir.Schema) []byte {
 	f.line("            e.flush()")
 	f.line("            wire = b''.join(out)")
 	f.line("        sys.stdout.buffer.write(wire)")
+	// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+	// NaN. tests/conformance/lib/check_nan.py drives it.
 	f.line("    elif mode == 'recode':")
 	f.line("        obj = cls.decode(data)")
 	f.line("        sys.stdout.buffer.write(obj.encode())")

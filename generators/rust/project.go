@@ -412,6 +412,23 @@ func (g *gen) harness(s *ir.Schema) []byte {
 		f.line("                    }")
 		f.line("                    std::io::stdout().write_all(&out).unwrap();")
 		f.line("                }")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		f.line("            } else if mode == \"recode\" {")
+		if g.reuse() {
+			f.line("                let mut obj = %s::default();", mt)
+			f.line("                let res = %s::try_decode(&input, &mut obj);", mt)
+			f.line("                if let Err(e) = res { eprintln!(\"decode error: {:?}\", e); std::process::exit(1); }")
+		} else {
+			f.line("                let obj = match %s::try_decode(&input) {", mt)
+			f.line("                    Ok(o) => o,")
+			f.line("                    Err(e) => { eprintln!(\"decode error: {:?}\", e); std::process::exit(1); }")
+			f.line("                };")
+		}
+		f.line("                match obj.encode() {")
+		f.line("                    Ok(b) => std::io::stdout().write_all(&b).unwrap(),")
+		f.line("                    Err(e) => { eprintln!(\"encode error: {:?}\", e); std::process::exit(1); }")
+		f.line("                }")
 		f.line("            } else if mode == \"decode\" {")
 		// try_decode, not the best-effort decode: the harness must surface the
 		// accept/reject verdict (a malformed input exits non-zero) so the

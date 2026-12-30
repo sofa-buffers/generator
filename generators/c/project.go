@@ -649,7 +649,7 @@ func (g *gen) emitMain(h *cfile, s *ir.Schema) {
 	h.line("}")
 	h.blank()
 	h.line("int main(int argc, char **argv) {")
-	h.line("    if (argc < 2) { fprintf(stderr, \"usage: %%s <encode|decode|streamdecode|streamencode|status|bench> [Message|workload]\\n\", argv[0]); return 2; }")
+	h.line("    if (argc < 2) { fprintf(stderr, \"usage: %%s <encode|decode|recode|streamdecode|streamencode|status|bench> [Message|workload]\\n\", argv[0]); return 2; }")
 	h.line("    const char *mode = argv[1];")
 	h.line(`    const char *msg = argc > 2 ? argv[2] : %q;`, s.Messages[0].Name)
 	h.line("    (void)msg;")
@@ -715,6 +715,14 @@ func (g *gen) emitMain(h *cfile, s *ir.Schema) {
 		h.line("                (void)sofab_ostream_flush(&os);")
 		h.line("                free(buf);")
 		h.line("            }")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		h.line(`        } else if (strcmp(mode, "recode") == 0) {`)
+		h.line("            if (%s(&obj, in, len) != SOFAB_RET_OK) return 1;", role(b, "decode"))
+		h.line("            unsigned char out[_SOFAB_BUF(%s)];", macro(b, "MAX_SIZE"))
+		h.line("            size_t used = 0;")
+		h.line("            if (%s(&obj, out, sizeof(out), &used) != SOFAB_RET_OK) return 1;", role(b, "encode"))
+		h.line("            fwrite(out, 1, used, stdout);")
 		h.line(`        } else if (strcmp(mode, "decode") == 0) {`)
 		h.line("            if (%s(&obj, in, len) != SOFAB_RET_OK) return 1;", role(b, "decode"))
 		h.line("            %s(&obj, stdout);", toJSON(b))

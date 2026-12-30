@@ -85,7 +85,7 @@ func (g *gen) harness(s *ir.Schema) []byte {
 	f.line("    static readonly JsonSerializerOptions Opts = new() { IncludeFields = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, Converters = { %s } };", strings.Join(convs, ", "))
 	g.emitBenchBody(f, s)
 	f.line("    static int Main(string[] args) {")
-	f.line("        if (args.Length < 1) { Console.Error.WriteLine(\"usage: harness <encode|decode|streamdecode|streamencode|trydecode|reusedecode|bench> [Message|workload] [prev-hex]\"); return 2; }")
+	f.line("        if (args.Length < 1) { Console.Error.WriteLine(\"usage: harness <encode|decode|recode|streamdecode|streamencode|trydecode|reusedecode|bench> [Message|workload] [prev-hex]\"); return 2; }")
 	f.line("        string mode = args[0];")
 	f.line("        string name = args.Length > 1 ? args[1] : %q;", defaultMessage(s))
 	f.line("        using var ms = new MemoryStream();")
@@ -128,6 +128,11 @@ func (g *gen) harness(s *ir.Schema) []byte {
 		f.line("                        bytes = sinkStream.ToArray();")
 		f.line("                    }")
 		f.line("                } catch (SofabException e) { Console.Error.WriteLine($\"encode error: {e.Error}: {e.Message}\"); return 1; }")
+		f.line("                stdout.Write(bytes, 0, bytes.Length);")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		f.line("            } else if (mode == \"recode\") {")
+		f.line("                var bytes = %s.Decode(input).Encode();", mt)
 		f.line("                stdout.Write(bytes, 0, bytes.Length);")
 		f.line("            } else if (mode == \"decode\") {")
 		f.line("                var obj = %s.Decode(input);", mt)

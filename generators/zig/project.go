@@ -233,6 +233,11 @@ func (g *gen) harness(s *ir.Schema) []byte {
 		f.line("                _ = os.flush();")
 		f.line("                try out.writeAll(try sink.toOwnedSlice());")
 		f.line("            }")
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
+		f.line("        } else if (std.mem.eql(u8, mode, \"recode\")) {")
+		f.line("            const obj = try message.%s.decode(alloc, input);", mt)
+		f.line("            try out.writeAll(try obj.encode(alloc));")
 		f.line("        } else if (std.mem.eql(u8, mode, \"decode\")) {")
 		f.line("            const obj = try message.%s.decode(alloc, input);", mt)
 		f.line("            try toJson_%s(&obj, out);", mb)

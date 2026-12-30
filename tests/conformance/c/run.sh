@@ -983,6 +983,8 @@ python3 "$ROOT/tests/conformance/lib/check_vectors_decode.py" --emit-schema --ma
 # `id_max_32bit` cannot be declared here and are excluded, by name, in the run.
 python3 "$ROOT/tests/conformance/lib/check_vectors_encode.py" --emit-schema --max-id 65535 \
     "$CORELIB/assets/test_vectors.json" >> "$WORK/vecskip.yaml"
+# The NaN messages, printed by the driver that asserts against them.
+python3 "$ROOT/tests/conformance/lib/check_nan.py" --emit-schema >> "$WORK/vecskip.yaml"
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/proj.yaml" --lang c \
     --in "$WORK/vecskip.yaml" --out "$WORK/vecskip" )
 make -C "$WORK/vecskip" SOFAB_C_CORELIB="$CORELIB" >/dev/null
@@ -996,6 +998,12 @@ for surface in decode streamdecode; do
         "$CORELIB/assets/test_vectors.json" "C" --max-id 65535 --mode "$surface" \
         -- "$WORK/vecskip/harness/harness"
 done
+
+# Every NaN goes back out as the canonical one and every other value unchanged
+# (CORELIB_PLAN §4.6), for fp32 and fp64: bytes -> object -> bytes, no JSON.
+echo "==> NaN round-trip (CORELIB_PLAN §4.6)"
+python3 "$ROOT/tests/conformance/lib/check_nan.py" "C" \
+    -- "$WORK/vecskip/harness/harness"
 
 # ...and the VALUES: the same dense bytes into the message the encode driver derives
 # from each vector, every decoded field compared with the vector's `fields`

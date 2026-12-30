@@ -186,8 +186,8 @@ func (g *gen) harness(s *ir.Schema) []byte {
 		f.line("        io.stdout.writeln(st.name.toUpperCase());")
 		f.line("        io.stdout.writeln(_showJSON(%s(obj)));", toJSONName(raw))
 		f.line("      } else if (mode == 'recode') {")
-		// Wire -> object -> wire, no JSON in the loop: the byte-exact re-encode path
-		// that must preserve an fp32 signaling NaN's raw bits (issue #226).
+		// Wire -> object -> wire, no JSON in between: JSON has no one rendering for a
+		// NaN. tests/conformance/lib/check_nan.py drives it.
 		f.line("        final obj = %s();", mt)
 		f.line("        final st = %s.tryDecode(input, obj);", mt)
 		f.line("        if (st != sofab.DecodeStatus.complete) {")
