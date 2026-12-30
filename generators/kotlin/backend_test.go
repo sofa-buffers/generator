@@ -849,15 +849,13 @@ func TestKotlinBulkOfferOnlyForIntegerArrays(t *testing.T) {
 	if !strings.Contains(m, "override fun arrayBulk(id: Int, kind: ArrayKind, count: Int): Any? {") {
 		t.Fatal("a bulk-capable message must implement arrayBulk")
 	}
-	for _, want := range []string{"abulk = m.bounded.asIntArray()", "abulk = m.unbounded.asIntArray()"} {
+	for _, want := range []string{"abulk = m.bounded.asIntArray()", "abulk = m.unbounded.asIntArray()", "abulk = m.floats }"} {
 		if !strings.Contains(m, want) {
-			t.Errorf("an integer array must offer its own backing array, missing %q", want)
+			t.Errorf("a numeric array must offer its own backing array, missing %q", want)
 		}
 	}
-	for _, no := range []string{"abulk = m.floats", "abulk = m.bools"} {
-		if strings.Contains(m, no) {
-			t.Errorf("the bulk offer must not be made for %q", no)
-		}
+	if strings.Contains(m, "abulk = m.bools") {
+		t.Error("the bulk offer must not be made for a boolean array")
 	}
 	// The unbounded array is sized from the wire count -- which the cap has just
 	// bounded on the line before, and that is what makes it safe.
@@ -865,7 +863,7 @@ func TestKotlinBulkOfferOnlyForIntegerArrays(t *testing.T) {
 		t.Error("an unbounded array must be checked against the cap, then allocated at exactly the count")
 	}
 	// A message with no bulk-capable array emits neither hook.
-	plain := genFromYAML(t, "version: 1\nmessages:\n  P:\n    payload:\n      a: { id: 0, type: array, items: { type: fp32, count: 2 } }\n",
+	plain := genFromYAML(t, "version: 1\nmessages:\n  P:\n    payload:\n      a: { id: 0, type: array, items: { type: boolean, count: 2 } }\n",
 		map[string]any{})["src/main/kotlin/message/P.kt"]
 	if strings.Contains(plain, "arrayBulk") {
 		t.Error("a message with no bulk-capable array must not implement the offer")
@@ -1664,38 +1662,38 @@ func TestKotlinWidthAdmitsUndeclaredValues(t *testing.T) {
 // The bulk decision is pinned in the same table, because it follows from exactly
 // this mapping: the offer's only bound is the destination's width, so it may be
 // taken wherever that width IS the declared one — which, now that the two kinds
-// have one, is every integer element.
+// have one, is every integer element. Float arrays take it as well.
 func TestKotlinEnumBitfieldArrayElementWidth(t *testing.T) {
 	for _, tc := range []struct {
 		name, decl, want, view string
-		bulk                   bool
 	}{
 		// enum: the extremes decide, so one constant at the edge of a width is
 		// enough to take the array up to it. An enum width is SIGNED whatever its
 		// constants are, so a purely non-negative set still lands on ByteArray and
 		// never on UByteArray.
-		{"enum_i8", `{ type: enum, count: 4, enum: { A: -128, B: 127 } }`, "ByteArray", "", true},
-		{"enum_i8_nonneg", `{ type: enum, count: 4, enum: { A: 0, B: 127 } }`, "ByteArray", "", true},
-		{"enum_i16", `{ type: enum, count: 4, enum: { A: 0, B: 128 } }`, "ShortArray", "", true},
-		{"enum_i16_low", `{ type: enum, count: 4, enum: { A: -129, B: 0 } }`, "ShortArray", "", true},
-		{"enum_i32", `{ type: enum, count: 4, enum: { A: 0, B: 32768 } }`, "IntArray", "", true},
-		{"enum_i32_max", `{ type: enum, count: 4, enum: { A: 0, B: 2147483647 } }`, "IntArray", "", true},
+		{"enum_i8", `{ type: enum, count: 4, enum: { A: -128, B: 127 } }`, "ByteArray", ""},
+		{"enum_i8_nonneg", `{ type: enum, count: 4, enum: { A: 0, B: 127 } }`, "ByteArray", ""},
+		{"enum_i16", `{ type: enum, count: 4, enum: { A: 0, B: 128 } }`, "ShortArray", ""},
+		{"enum_i16_low", `{ type: enum, count: 4, enum: { A: -129, B: 0 } }`, "ShortArray", ""},
+		{"enum_i32", `{ type: enum, count: 4, enum: { A: 0, B: 32768 } }`, "IntArray", ""},
+		{"enum_i32_max", `{ type: enum, count: 4, enum: { A: 0, B: 2147483647 } }`, "IntArray", ""},
 		// bitfield: the highest declared position decides, and the width is
 		// UNSIGNED, so each one is the unsigned peer of the enum row above it.
-		{"bf_u8", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "UByteArray", ".asByteArray()", true},
-		{"bf_u16", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "UShortArray", ".asShortArray()", true},
-		{"bf_u32", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "UIntArray", ".asIntArray()", true},
+		{"bf_u8", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "UByteArray", ".asByteArray()"},
+		{"bf_u16", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "UShortArray", ".asShortArray()"},
+		{"bf_u32", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "UIntArray", ".asIntArray()"},
 		// u64 is the accumulator's own width: `ULongArray` states it, and there is
 		// no bound left for the offer to lose — the position array<u64> is in.
-		{"bf_u64", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "ULongArray", ".asLongArray()", true},
-		{"bf_u64_top", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "ULongArray", ".asLongArray()", true},
+		{"bf_u64", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "ULongArray", ".asLongArray()"},
+		{"bf_u64_top", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "ULongArray", ".asLongArray()"},
 		// The references the derivation has to match, narrow and wide.
-		{"i8_ref", `{ type: i8, count: 4 }`, "ByteArray", "", true},
-		{"u8_ref", `{ type: u8, count: 4 }`, "UByteArray", ".asByteArray()", true},
-		{"u64_ref", `{ type: u64, count: 4 }`, "ULongArray", ".asLongArray()", true},
-		// fp is the one integer-array offer still declined: those elements arrive
-		// through the decoder's fixlen loop, which the offer does not cover.
-		{"fp32_ref", `{ type: fp32, count: 4 }`, "FloatArray", "", false},
+		{"i8_ref", `{ type: i8, count: 4 }`, "ByteArray", ""},
+		{"u8_ref", `{ type: u8, count: 4 }`, "UByteArray", ".asByteArray()"},
+		{"u64_ref", `{ type: u64, count: 4 }`, "ULongArray", ".asLongArray()"},
+		// A float array has no width to state; the corelib copies its payload into
+		// the destination.
+		{"fp32_ref", `{ type: fp32, count: 4 }`, "FloatArray", ""},
+		{"fp64_ref", `{ type: fp64, count: 4 }`, "DoubleArray", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := genFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
@@ -1708,16 +1706,12 @@ func TestKotlinEnumBitfieldArrayElementWidth(t *testing.T) {
 			if !strings.Contains(m, alloc) {
 				t.Errorf("the destination is not sized as a %s; missing %q:\n%s", tc.want, alloc, m)
 			}
-			if tc.bulk {
-				// The offer hands back the SIGNED peer: an unsigned array is an
-				// inline class over it, so this is the same backing array and not a
-				// copy -- and the corelib picks narrowU*/narrowI* off the header's
-				// ArrayKind rather than off the destination's signedness.
-				if want := "abulk = m.a" + tc.view; !strings.Contains(m, want) {
-					t.Errorf("a %s destination states the declared width, so the bulk offer must be taken; missing %q:\n%s", tc.want, want, m)
-				}
-			} else if strings.Contains(m, "abulk") {
-				t.Errorf("the bulk offer must not be made for a %s destination:\n%s", tc.want, m)
+			// The offer hands back the SIGNED peer: an unsigned array is an
+			// inline class over it, so this is the same backing array and not a
+			// copy -- and the corelib picks narrowU*/narrowI* off the header's
+			// ArrayKind rather than off the destination's signedness.
+			if want := "abulk = m.a" + tc.view; !strings.Contains(m, want) {
+				t.Errorf("a %s destination states the declared type, so the bulk offer must be taken; missing %q:\n%s", tc.want, want, m)
 			}
 		})
 	}
@@ -1854,5 +1848,23 @@ messages:
 	// An i64 is already a Long: .toLong() would be a compiler warning.
 	if !strings.Contains(files["src/main/kotlin/p/_Main.kt"], "Wide.decode(wire).w\n") {
 		t.Error("bench sink on an i64 field must not call the redundant .toLong()")
+	}
+}
+
+// A message with no nested scope does not zero a deep scope stack per decode; one
+// that has them keeps it.
+func TestKotlinScopeStackFitsTheMessage(t *testing.T) {
+	for _, tc := range []struct{ name, field, stack string }{
+		{"flat", "{ id: 0, type: fp32 }", "stk = IntArray(1) "},
+		{"strings", "{ id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }", "stk = IntArray(16) "},
+		{"nested", "{ id: 0, type: struct, fields: { b: { id: 0, type: fp32 } } }", "stk = IntArray(16) "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := genFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n      a: "+tc.field+"\n",
+				map[string]any{})["src/main/kotlin/message/W.kt"]
+			if !strings.Contains(m, tc.stack) {
+				t.Errorf("missing %q:\n%s", tc.stack, m)
+			}
+		})
 	}
 }

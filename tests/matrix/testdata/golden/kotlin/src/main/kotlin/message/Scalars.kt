@@ -219,7 +219,7 @@ internal class _Scalars__Visitor(private val m: Scalars) : Visitor {
     private var askip = 0               // elements left to discard from a wire-type-contradictory array (S7.3)
     private var afill = 0               // elements still expected by an armed native-array fill (S7.3)
     private var atgt = 0                // which destination the armed fill writes into
-    private var stk = IntArray(16)      // sequence scope stack
+    private var stk = IntArray(1)       // sequence scope stack
     private var sp = 0
 
     private companion object {

@@ -205,7 +205,7 @@ internal class _Names__Visitor(private val m: Names) : Visitor {
     private var afill = 0               // elements still expected by an armed native-array fill (S7.3)
     private var atgt = 0                // which destination the armed fill writes into
     private var abulk: Any? = null      // destination offered to Visitor.arrayBulk, null when not offered
-    private var stk = IntArray(16)      // sequence scope stack
+    private var stk = IntArray(1)       // sequence scope stack
     private var sp = 0
 
     private companion object {
@@ -296,8 +296,8 @@ internal class _Names__Visitor(private val m: Names) : Visitor {
 
     override fun arrayBulk(id: Int, kind: ArrayKind, count: Int): Any? {
         // Offered iff arrayBegin sized a schema-bounded destination just now. Its
-        // element width IS the declared width, so the decoder checks and narrows
-        // in the pass that decodes.
+        // element type IS the declared one, so the decoder checks and narrows an
+        // integer in the pass that decodes.
         return abulk
     }
 
