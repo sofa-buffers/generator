@@ -982,7 +982,8 @@ pub const Names = struct {
     /// Truncated input (the corelib's .incomplete decode Status) fails with
     /// error.IncompleteMessage; malformed input with error.InvalidMessage.
     pub fn decode(alloc: std.mem.Allocator, data: []const u8) DecodeError!Names {
-        var m: Names = .{};
+        var m: Names = undefined;
+        sofab.setDefaults(&m);
         var v: _Names__Visitor = .{ .m = &m, .alloc = alloc };
         const st = try sofab.decode(data, &v);
         // A scalar array over its schema count, or a wrapper-array element
@@ -1052,7 +1053,7 @@ pub const Names = struct {
     /// omits fires nothing, and must not keep an older message's value. The
     /// storage it held is not freed; it stays with the allocator it came from.
     pub fn decoder(out: *Names, alloc: std.mem.Allocator) Decoder {
-        out.* = .{};
+        sofab.setDefaults(out);
         return .{ .v = .{ .m = out, .alloc = alloc } };
     }
 };
@@ -1324,7 +1325,8 @@ pub const Positions = struct {
     /// Truncated input (the corelib's .incomplete decode Status) fails with
     /// error.IncompleteMessage; malformed input with error.InvalidMessage.
     pub fn decode(alloc: std.mem.Allocator, data: []const u8) DecodeError!Positions {
-        var m: Positions = .{};
+        var m: Positions = undefined;
+        sofab.setDefaults(&m);
         var v: _Positions__Visitor = .{ .m = &m, .alloc = alloc };
         const st = try sofab.decode(data, &v);
         // A scalar array over its schema count, or a wrapper-array element
@@ -1394,7 +1396,7 @@ pub const Positions = struct {
     /// omits fires nothing, and must not keep an older message's value. The
     /// storage it held is not freed; it stays with the allocator it came from.
     pub fn decoder(out: *Positions, alloc: std.mem.Allocator) Decoder {
-        out.* = .{};
+        sofab.setDefaults(out);
         return .{ .v = .{ .m = out, .alloc = alloc } };
     }
 };
@@ -1505,7 +1507,8 @@ pub const Widths = struct {
     /// Truncated input (the corelib's .incomplete decode Status) fails with
     /// error.IncompleteMessage; malformed input with error.InvalidMessage.
     pub fn decode(alloc: std.mem.Allocator, data: []const u8) DecodeError!Widths {
-        var m: Widths = .{};
+        var m: Widths = undefined;
+        sofab.setDefaults(&m);
         var v: _Widths__Visitor = .{ .m = &m, .alloc = alloc };
         const st = try sofab.decode(data, &v);
         // A scalar array over its schema count, or a wrapper-array element
@@ -1575,7 +1578,7 @@ pub const Widths = struct {
     /// omits fires nothing, and must not keep an older message's value. The
     /// storage it held is not freed; it stays with the allocator it came from.
     pub fn decoder(out: *Widths, alloc: std.mem.Allocator) Decoder {
-        out.* = .{};
+        sofab.setDefaults(out);
         return .{ .v = .{ .m = out, .alloc = alloc } };
     }
 };
@@ -1681,8 +1684,7 @@ const _Names__Visitor = struct {
                 },
                 else => count,
             },
-            .fp32 => 0,
-            .fp64 => 0,
+            .fp32, .fp64 => 0,
         };
         self.afill = switch (kind) {
             .unsigned => switch (self.cur) {
@@ -1695,12 +1697,7 @@ const _Names__Visitor = struct {
                 },
                 else => 0,
             },
-            .fp32 => switch (self.cur) {
-                else => 0,
-            },
-            .fp64 => switch (self.cur) {
-                else => 0,
-            },
+            .fp32, .fp64 => 0,
         };
         switch (self.cur) {
             .root => switch (id) {
@@ -2462,8 +2459,7 @@ const _Positions__Visitor = struct {
                 },
                 else => count,
             },
-            .fp32 => 0,
-            .fp64 => 0,
+            .fp32, .fp64 => 0,
         };
         self.afill = switch (kind) {
             .unsigned => switch (self.cur) {
@@ -2530,12 +2526,7 @@ const _Positions__Visitor = struct {
                 },
                 else => 0,
             },
-            .fp32 => switch (self.cur) {
-                else => 0,
-            },
-            .fp64 => switch (self.cur) {
-                else => 0,
-            },
+            .fp32, .fp64 => 0,
         };
         self.an = count;
         switch (self.cur) {
@@ -3045,8 +3036,7 @@ const _Widths__Visitor = struct {
             .signed => switch (self.cur) {
                 else => count,
             },
-            .fp32 => 0,
-            .fp64 => 0,
+            .fp32, .fp64 => 0,
         };
     }
 

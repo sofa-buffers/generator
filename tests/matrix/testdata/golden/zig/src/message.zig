@@ -16,6 +16,10 @@ const sofab = @import("sofab");
 /// error.InvalidMessage so INCOMPLETE and INVALID never collapse.
 pub const DecodeError = sofab.Error || error{IncompleteMessage};
 
+comptime {
+    _ = sofab.arrays.putRun; // needs a corelib that delivers float arrays in runs
+}
+
 pub const Scalars = struct {
     u8min: u8 = 0,
     u8max: u8 = 255,
@@ -80,7 +84,8 @@ pub const Scalars = struct {
     /// Truncated input (the corelib's .incomplete decode Status) fails with
     /// error.IncompleteMessage; malformed input with error.InvalidMessage.
     pub fn decode(alloc: std.mem.Allocator, data: []const u8) DecodeError!Scalars {
-        var m: Scalars = .{};
+        var m: Scalars = undefined;
+        sofab.setDefaults(&m);
         var v: _Scalars__Visitor = .{ .m = &m, .alloc = alloc };
         const st = try sofab.decode(data, &v);
         // A scalar array over its schema count, or a wrapper-array element
@@ -150,7 +155,7 @@ pub const Scalars = struct {
     /// omits fires nothing, and must not keep an older message's value. The
     /// storage it held is not freed; it stays with the allocator it came from.
     pub fn decoder(out: *Scalars, alloc: std.mem.Allocator) Decoder {
-        out.* = .{};
+        sofab.setDefaults(out);
         return .{ .v = .{ .m = out, .alloc = alloc } };
     }
 };
@@ -230,10 +235,6 @@ const _Scalars__Visitor = struct {
     }
 
     pub fn fp32(self: *_Scalars__Visitor, id: sofab.Id, value: f32) void {
-        if (self.askip > 0) {
-            self.askip -= 1;
-            return;
-        }
         switch (self.cur) {
             .root => switch (id) {
                 5 => self.m.f32 = value,
@@ -243,11 +244,9 @@ const _Scalars__Visitor = struct {
         }
     }
 
+    pub fn fp32Run(_: *_Scalars__Visitor, _: sofab.Id, _: []const [4]u8) void {} // an array at a scalar id is skipped
+
     pub fn fp64(self: *_Scalars__Visitor, id: sofab.Id, value: f64) void {
-        if (self.askip > 0) {
-            self.askip -= 1;
-            return;
-        }
         switch (self.cur) {
             .root => switch (id) {
                 6 => self.m.f64 = value,
@@ -256,6 +255,8 @@ const _Scalars__Visitor = struct {
             else => {},
         }
     }
+
+    pub fn fp64Run(_: *_Scalars__Visitor, _: sofab.Id, _: []const [8]u8) void {} // an array at a scalar id is skipped
 
     pub fn arrayBegin(self: *_Scalars__Visitor, id: sofab.Id, kind: sofab.ArrayKind, count: usize) void {
         self.askip = switch (kind) {
@@ -269,12 +270,7 @@ const _Scalars__Visitor = struct {
             .signed => switch (self.cur) {
                 else => count,
             },
-            .fp32 => switch (self.cur) {
-                else => count,
-            },
-            .fp64 => switch (self.cur) {
-                else => count,
-            },
+            .fp32, .fp64 => 0,
         };
         self.afill = switch (kind) {
             .unsigned => switch (self.cur) {
@@ -287,12 +283,7 @@ const _Scalars__Visitor = struct {
             .signed => switch (self.cur) {
                 else => 0,
             },
-            .fp32 => switch (self.cur) {
-                else => 0,
-            },
-            .fp64 => switch (self.cur) {
-                else => 0,
-            },
+            .fp32, .fp64 => 0,
         };
         switch (self.cur) {
             .root => switch (id) {
