@@ -16,7 +16,7 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart acc759c | go 2fc1067 | java fe9cbcb | kotlin-mp a410c11 | py 580c15f | rs 7d5f9b1 | rs-no-std c15ad03 | ts 6d052f4 | zig c45ece0
+# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart 0c9ecc9 | go 2fc1067 | java fe9cbcb | kotlin-mp 0849abf | py 3460188 | rs 7d5f9b1 | rs-no-std c15ad03 | ts 8a4995d | zig c45ece0
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
@@ -27,11 +27,11 @@ cpp-cpp            maxspeed   toggle    11546         26899
 cpp-cpp-static     maxspeed   toggle    10654         20661
 cpp-cpp-unbounded  maxspeed   toggle    8441          20838
 csharp             maxspeed   subtract  29767         62812
-dart               maxspeed   subtract  24803         39094
+dart               maxspeed   subtract  24803         38951
 go                 maxspeed   toggle    18814         38196
 go-unbounded       maxspeed   toggle    13156         28914
 java               maxspeed   subtract  17483         30248
-kotlin             maxspeed   subtract  17532         31514
+kotlin             maxspeed   subtract  17532         31390
 python             maxspeed   subtract  1073575       1977192
 python-native      maxspeed   subtract  111074        431336
 rust-rs            maxspeed   toggle    9674          16471
@@ -39,9 +39,9 @@ rust-rs-no-std     footprint  toggle    10225         30138
 rust-rs-no-std-dyn footprint  toggle    10638         38139
 rust-rs-static     maxspeed   toggle    9726          15463
 rust-rs-unbounded  maxspeed   toggle    6850          12755
-ts-bigint          maxspeed   subtract  588642        654999
-ts-long            maxspeed   subtract  580832        655581
-ts-number          maxspeed   subtract  598065        650597
+ts-bigint          maxspeed   subtract  584638        646895
+ts-long            maxspeed   subtract  576815        647686
+ts-number          maxspeed   subtract  594043        642808
 zig                maxspeed   toggle    9408          21960
 zig-unbounded      maxspeed   toggle    8258          18604
 
