@@ -16,7 +16,7 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart 0c9ecc9 | go 2fc1067 | java fe9cbcb | kotlin-mp 0849abf | py 3460188 | rs 7d5f9b1 | rs-no-std c15ad03 | ts 8a4995d | zig c45ece0
+# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart 0c9ecc9 | go 2fc1067 | java fe9cbcb | kotlin-mp 0849abf | py 3460188 | rs 7d5f9b1 | rs-no-std c15ad03 | ts 5c28346 | zig c45ece0
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
@@ -39,9 +39,9 @@ rust-rs-no-std     footprint  toggle    10225         30138
 rust-rs-no-std-dyn footprint  toggle    10638         38139
 rust-rs-static     maxspeed   toggle    9726          15463
 rust-rs-unbounded  maxspeed   toggle    6850          12755
-ts-bigint          maxspeed   subtract  584638        646895
-ts-long            maxspeed   subtract  576815        647686
-ts-number          maxspeed   subtract  594043        642808
+ts-bigint          maxspeed   subtract  609319        671197
+ts-long            maxspeed   subtract  600723        670758
+ts-number          maxspeed   subtract  618539        666272
 zig                maxspeed   toggle    9408          21960
 zig-unbounded      maxspeed   toggle    8258          18604
 
@@ -54,7 +54,7 @@ gcc                       15.2.0        c
 go                        1.27.0        go,go-unbounded
 javac                     25.0.3        java
 kotlin-jdk                21.0.11       kotlin
-node                      24.19.0       ts-bigint,ts-long,ts-number
+node                      26.15.1       ts-bigint,ts-long,ts-number
 python3                   3.14.4        python,python-native
 riscv64-unknown-elf-gcc   14.2.0        c
 rustc                     1.98.0        rust-rs,rust-rs-no-std,rust-rs-no-std-dyn,rust-rs-static,rust-rs-unbounded
