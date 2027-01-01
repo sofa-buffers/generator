@@ -84,7 +84,7 @@ jobs:
       # 21, like SOFAB_KOTLIN_JDK in the devcontainer.
       - uses: actions/setup-java@v6
         if: matrix.row == 'kotlin'
-        with: { distribution: temurin, java-version: "21" }
+        with: { distribution: temurin, java-version: "25" }
 
       - uses: actions/setup-dotnet@v6
         if: matrix.row == 'csharp'
