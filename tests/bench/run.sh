@@ -273,6 +273,8 @@ print(r.get('message', d['message']))")"
         fi
         if [ -z "$out" ]; then
             echo "  !! $id/$arch size FAILED (see $WORK)" >&2
+            # $WORK is gone by the time anyone can look on a CI runner.
+            [ ! -s "$WORK/$lang.err" ] || tail -n 20 "$WORK/$lang.err" | sed 's/^/     /' >&2
             printf '%s\t%s\t!\t!\t!\n' "$id" "$arch" >> "$SIZES"
         else
             echo "  ok $id/$arch size: $out" >&2
