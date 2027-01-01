@@ -916,19 +916,23 @@ func (g *gen) marshalArray(f *cfile, ind, idExpr, val string, elem ir.Kind, ref 
 	case ir.KindArray:
 		f.line("%sos.WriteSequenceBeginLazy(%s);", ind, idExpr)
 		f.line("%s%s {", ind, loop)
+		// A null row is the element default, the empty row, like a null string, blob
+		// or struct element above (MESSAGE_SPEC §5.1).
+		row := fmt.Sprintf("_e%d", depth)
+		f.line("%s    var %s = %s[%s] ?? new %s();", ind, row, val, iv, g.csArrayElemType(elem, ref, items))
 		if nativeArrayElem(items.Elem) {
 			// A native row is a single count-prefixed value with no frame of its own,
 			// so the rule lands on the WRITE rather than on a closer: an interior row
 			// equal to the element default (the empty row) is not written at all, and
 			// the last row always is.
-			f.line("%s    if (%s[%s].Count != 0 || %s) {", ind, val, iv, last)
-			g.marshalArray(f, ind+"        ", iv, fmt.Sprintf("%s[%s]", val, iv), items.Elem, items.ElemRef, items.ElemItems, rowBound(bnd, iv, items), depth+1, false, "")
+			f.line("%s    if (%s.Count != 0 || %s) {", ind, row, last)
+			g.marshalArray(f, ind+"        ", iv, row, items.Elem, items.ElemRef, items.ElemItems, rowBound(bnd, iv, items), depth+1, false, "")
 			f.line("%s    }", ind)
 		} else {
 			// A wrapper row has its own frame, so it takes the closer instead -- the
 			// same interior/last choice, expressed the same way as for a struct element
 			// above.
-			g.marshalArray(f, ind+"    ", iv, fmt.Sprintf("%s[%s]", val, iv), items.Elem, items.ElemRef, items.ElemItems, rowBound(bnd, iv, items), depth+1, false, last)
+			g.marshalArray(f, ind+"    ", iv, row, items.Elem, items.ElemRef, items.ElemItems, rowBound(bnd, iv, items), depth+1, false, last)
 		}
 		f.line("%s}", ind)
 		emitSeqEnd(f, ind, keepIf)

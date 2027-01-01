@@ -218,6 +218,11 @@ constant names. `M_Flags(m.flags)` accepts any in-width value, undeclared bits
 included (`M_Flags(4)` is a valid flag value), because an `IntFlag` keeps the
 bits it does not name.
 
+## Missing array elements
+
+`None` is not a valid array element. Encoding a list that contains one raises an
+exception. Use the default instead: `""`, `b""`, `[]` or a new object.
+
 ## Unions
 
 A `union` holds exactly one of its options. It is a `@dataclass` of its own with

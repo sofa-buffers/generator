@@ -767,11 +767,13 @@ messages:
 			"            if (_i0 == _n0 - 1) os.WriteSequenceEndKeep(); else os.WriteSequenceEnd();",
 
 		// A NATIVE nested row has no frame of its own, so the rule lands on the write.
-		"            if (this.rows[_i0].Count != 0 || _i0 == _n0 - 1) {\n" +
-			"                os.WriteArrayUnsigned(_i0, this.rows[_i0].ToArray());\n" +
+		// A null row is the empty row (MESSAGE_SPEC §5.1).
+		"            var _e0 = this.rows[_i0] ?? new global::System.Collections.Generic.List<uint>();\n" +
+			"            if (_e0.Count != 0 || _i0 == _n0 - 1) {\n" +
+			"                os.WriteArrayUnsigned(_i0, _e0.ToArray());\n" +
 			"            }",
 		// A WRAPPER nested row does have one, so it takes the closer instead.
-		"            for (int _i1 = 0, _n1 = this.srows[_i0].Count; _i1 < _n1; _i1++) { if ((this.srows[_i0][_i1] ?? \"\") != \"\" || _i1 == _n1 - 1) os.WriteString(_i1, this.srows[_i0][_i1] ?? \"\", 8); }\n" +
+		"            for (int _i1 = 0, _n1 = _e0.Count; _i1 < _n1; _i1++) { if ((_e0[_i1] ?? \"\") != \"\" || _i1 == _n1 - 1) os.WriteString(_i1, _e0[_i1] ?? \"\", 8); }\n" +
 			"            if (_i0 == _n0 - 1) os.WriteSequenceEndKeep(); else os.WriteSequenceEnd();",
 	} {
 		if !strings.Contains(m, want) {
@@ -859,8 +861,9 @@ messages:
 		// the positional closer one level in.
 		"        os.WriteSequenceBeginLazy(3);\n" +
 			"        for (int _i0 = 0, _n0 = this.grid.Count; _i0 < _n0; _i0++) {\n" +
+			"            var _e0 = this.grid[_i0] ?? new global::System.Collections.Generic.List<string>();\n" +
 			"            os.WriteSequenceBeginLazy(_i0);\n" +
-			"            for (int _i1 = 0, _n1 = this.grid[_i0].Count; _i1 < _n1; _i1++) { if ((this.grid[_i0][_i1] ?? \"\") != \"\" || _i1 == _n1 - 1) os.WriteString(_i1, this.grid[_i0][_i1] ?? \"\", 8); }\n" +
+			"            for (int _i1 = 0, _n1 = _e0.Count; _i1 < _n1; _i1++) { if ((_e0[_i1] ?? \"\") != \"\" || _i1 == _n1 - 1) os.WriteString(_i1, _e0[_i1] ?? \"\", 8); }\n" +
 			"            if (_i0 == _n0 - 1) os.WriteSequenceEndKeep(); else os.WriteSequenceEnd();\n" +
 			"        }\n" +
 			"        os.WriteSequenceEnd();",
@@ -1923,7 +1926,7 @@ messages:
 		// A matrix ROW is unchanged: the corelib hands its elements over one at a
 		// time into a List that grows, so it keeps the named type and the bridge.
 		"public global::System.Collections.Generic.List<global::System.Collections.Generic.List<M_Mat>> mat = new(2);",
-		"os.WriteArraySigned(_i0, global::System.Array.ConvertAll(this.mat[_i0].ToArray(), _x => (sbyte)_x));",
+		"os.WriteArraySigned(_i0, global::System.Array.ConvertAll(_e0.ToArray(), _x => (sbyte)_x));",
 	} {
 		if !strings.Contains(m, want) {
 			t.Errorf("Message.cs missing %q:\n%s", want, m)
@@ -2178,10 +2181,10 @@ messages:
 		`if (this.mx.Count > 2) ` + arg + `"mx: array count above schema capacity 2");`,
 		// A row's refusal names the row: the field, then the index of every
 		// enclosing row, interpolated only in the throw.
-		`if (this.mx[_i0].Count > 11) ` + arg + `$"mx[{_i0}]: array count above schema capacity 11");`,
+		`if (_e0.Count > 11) ` + arg + `$"mx[{_i0}]: array count above schema capacity 11");`,
 		`if (this.deep.Count > 2) ` + arg + `"deep: array count above schema capacity 2");`,
-		`if (this.deep[_i0].Count > 3) ` + arg + `$"deep[{_i0}]: array count above schema capacity 3");`,
-		`if (this.deep[_i0][_i1].Count > 2) ` + arg + `$"deep[{_i0}][{_i1}]: array count above schema capacity 2");`,
+		`if (_e0.Count > 3) ` + arg + `$"deep[{_i0}]: array count above schema capacity 3");`,
+		`if (_e1.Count > 2) ` + arg + `$"deep[{_i0}][{_i1}]: array count above schema capacity 2");`,
 		`if (_b2.Length > 2) ` + arg + `$"deep[{_i0}][{_i1}] element: blob length above schema maxlen 2");`,
 		`if (this.bl.Count > 12) ` + arg + `"bl: array count above schema capacity 12");`,
 		`os.WriteString(10, this.us ?? "");`,

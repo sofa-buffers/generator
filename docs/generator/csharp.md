@@ -122,6 +122,11 @@ project harness (`Program.cs`) imports no generated namespace either: it names
 every generated type as `global::<namespace>.<Type>`, so a message may be
 called `program`, `console` or `message`.
 
+## Missing array elements
+
+A `null` in a list of strings, blobs, structs, unions or lists is encoded like an
+element at its default, so the array keeps its length.
+
 ## Code analysis
 
 Several generated names contain underscores on purpose: every union has the

@@ -6508,6 +6508,7 @@ target renders the same metadata as HTML page content
   |---|---|---|
   | **placement** | element written at its index | element decoded **into** `dest[id]` after gap-filling with element defaults — never appended |
   | **interior sparsity** | an element before the last one that equals its element default is **omitted**, leaving an id gap — a `string`/`blob` is not written *and* a `struct`/`union`/nested-array element is **not framed** | the absent `dest[id]` is restored from the element default |
+  | **missing element** | a target whose arrays can hold one (`null` in Java and C#, a hole in TypeScript) writes the element default in its place, for every element kind, so the array keeps its length; Python refuses `None` with an exception, never silently (generator#834). Go, Rust, Zig, C, C++, Kotlin and Dart cannot express one | — |
   | **the last element** | **always** written — a leaf as its value, a sequence element as an **empty frame** | its presence is what fixes the length |
   One rule governs both element kinds; the old carve-out ("a sequence element is
   never omitted") is gone, and so is any dependence on whether the field declares

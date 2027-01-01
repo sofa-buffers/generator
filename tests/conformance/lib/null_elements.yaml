@@ -1,0 +1,13 @@
+# An array of every element kind a missing element can occur in: the NullElements checks
+# of the C# and Java suites build these arrays with null elements (MESSAGE_SPEC §5.1).
+version: 1
+messages:
+  holes:
+    payload:
+      s: { id: 0, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
+      u: { id: 1, type: array, items: { type: union, default_id: 0, oneof: { a: { id: 0, type: u32 }, b: { id: 1, type: string } } } }
+      n: { id: 2, type: array, items: { type: array, items: { type: u64 } } }
+      t: { id: 3, type: array, items: { type: array, items: { type: string } } }
+      str: { id: 4, type: array, items: { type: string } }
+      bin: { id: 5, type: array, items: { type: blob, maxlen: 4 } }
+      d: { id: 6, type: array, items: { type: array, items: { type: array, items: { type: u64 } } } }
