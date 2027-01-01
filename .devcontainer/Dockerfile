@@ -1,12 +1,14 @@
 FROM ubuntu:26.04
 
+# renovate: datasource=golang-version depName=go
 ARG GO_VERSION=1.27.5
 # Keep in lockstep with the mlugg/setup-zig version pinned by the lang-zig job
 # in .github/workflows/ci.yml and the zig bench row in .github/workflows/bench.yml.
 ARG ZIG_VERSION=0.16.0
 # Must be at least the Kotlin that built corelib-kotlin-mp: an older compiler
 # refuses its jar on a metadata check. Only _review/check.sh uses it.
-ARG KOTLINC_VERSION=2.4.10
+# renovate: datasource=github-releases depName=JetBrains/kotlin extractVersion=^v(?<version>.+)$
+ARG KOTLINC_VERSION=2.5.0
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV GOPATH=/root/go
@@ -185,12 +187,12 @@ ENV PATH=/opt/kotlinc/bin:$PATH
 # generated crate for thumbv6m-none-eabi and sizes it with llvm-size, which
 # require `rustup target add thumbv6m-none-eabi` and the llvm-tools-preview
 # component — apt's rustc has no way to add either. One rustup toolchain serves
-# both harnesses.
+# both harnesses. The Rust suite also runs clippy and rustfmt over generated code.
 ENV RUSTUP_HOME=/root/.rustup CARGO_HOME=/root/.cargo
 ENV PATH=/root/.cargo/bin:$PATH
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
        | sh -s -- -y --default-toolchain stable --profile minimal \
-    && rustup component add llvm-tools-preview \
+    && rustup component add clippy rustfmt llvm-tools-preview \
     && rustup target add thumbv6m-none-eabi
 
 # Bench toolchain (tests/bench/run.sh, ARCHITECTURE §15). Not needed by the
@@ -242,6 +244,13 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
+
+# The formatters the Python and TypeScript suites hold generated code to. Both
+# suites refuse any other version: keep these in step with RUFF_VERSION and
+# PRETTIER_VERSION in tests/conformance/{python,typescript}/run.sh and with the
+# install steps in .github/workflows/ci.yml.
+RUN python3 -m pip install --no-cache-dir --break-system-packages ruff==0.16.8 \
+    && npm install -g prettier@3.9.8
 
 # Claude Code
 RUN npm install -g @anthropic-ai/claude-code
