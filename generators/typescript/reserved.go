@@ -222,6 +222,7 @@ func visitorName(raw string) string      { return "_" + raw + "__Visitor" }
 func visitorCacheName(raw string) string { return "_" + raw + "__VisitorCache" }
 func makeName(raw string) string         { return "_" + raw + "__Make" }
 func resetName(raw string) string        { return "_" + raw + "__Reset" }
+func writeName(raw string) string        { return "_" + raw + "__Write" }
 func scopeRoot(raw string) string        { return "_" + raw + "__Loc" }
 
 // locChild is the decoder scope of the field `name` below the scope `loc`. The

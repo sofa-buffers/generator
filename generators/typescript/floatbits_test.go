@@ -34,7 +34,7 @@ func TestTSFloatZeroDefaultComparesSign(t *testing.T) {
 // A float ARRAY default is compared by bit pattern through the corelib helper of
 // its width, against a module-level typed constant built once, in the omit guard
 // and in isDefault, in every int64 mode; an integer array next to it keeps
-// elementsEqual against its literal, and no IEEE array compare is left for the
+// elementsEqual, against a plain-array constant, and no IEEE array compare is left for the
 // floats.
 func TestTSFloatArrayDefaultUsesBitsHelper(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
@@ -51,7 +51,8 @@ func TestTSFloatArrayDefaultUsesBitsHelper(t *testing.T) {
 			"if (!fp64ArrayBitsEqual(this.d, _DEF_1)) {",
 			"if (!(fp32ArrayBitsEqual(this.a, _DEF_0))) return false;",
 			"if (!fp32ArrayBitsEqual(this.b, _DEF_0)) {",
-			"if (!elementsEqual(this.n, [1, 2])) {",
+			"const _DEF_2 = [1, 2];",
+			"if (!elementsEqual(this.n, _DEF_2)) {",
 		} {
 			if !strings.Contains(mod, want) {
 				t.Errorf("%s: missing %q", mode, want)
@@ -59,10 +60,10 @@ func TestTSFloatArrayDefaultUsesBitsHelper(t *testing.T) {
 		}
 		// Equal defaults of one carrier share one constant, and nothing is built
 		// at the compare site.
-		if strings.Contains(mod, "_DEF_2") {
-			t.Errorf("%s: a third default constant for two equal defaults", mode)
+		if strings.Contains(mod, "_DEF_3") {
+			t.Errorf("%s: a second constant for two equal defaults", mode)
 		}
-		for _, bad := range []string{"elementsEqual(this.a,", "elementsEqual(this.d,", "floatArrayBitsEqual", "BitsEqual(this.a, [", "BitsEqual(this.d, ["} {
+		for _, bad := range []string{"elementsEqual(this.a,", "elementsEqual(this.d,", "floatArrayBitsEqual", "BitsEqual(this.a, [", "BitsEqual(this.d, [", "elementsEqual(this.n, ["} {
 			if strings.Contains(mod, bad) {
 				t.Errorf("%s: %q left in the output", mode, bad)
 			}
@@ -75,16 +76,16 @@ func TestTSFloatArrayDefaultUsesBitsHelper(t *testing.T) {
 	}
 }
 
-// A schema with no float array default declares no default constants, and an
-// import list that names no float helper.
-func TestTSNoFloatDefaultNoConstants(t *testing.T) {
+// A schema with no array default declares no default constants, and an import list
+// that names no float helper. An empty default is no constant either.
+func TestTSNoArrayDefaultNoConstants(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      n: { id: 0, type: array, items: { type: u8 }, default: [1, 2] }\n" +
+		"      n: { id: 0, type: array, items: { type: u8 }, default: [] }\n" +
 		"      f: { id: 1, type: array, items: { type: fp32 } }\n"
 	mod := genTSWith(t, src, map[string]any{})
 	for _, bad := range []string{"_DEF_", "ArrayBitsEqual"} {
 		if strings.Contains(mod, bad) {
-			t.Errorf("%q in the output of a schema with no float array default", bad)
+			t.Errorf("%q in the output of a schema with no array default", bad)
 		}
 	}
 }

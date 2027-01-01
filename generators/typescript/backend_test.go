@@ -446,8 +446,8 @@ func TestTSStructural(t *testing.T) {
 		// while each ELEMENT chooses its closer POSITIONALLY (§2) — the keeping one
 		// at the last index, whose presence carries the array's length (§5.1), the
 		// dropping one in the interior, where an all-default element leaves an id gap.
-		"    os.writeSequenceBeginLazy(23);\n    this.somestructarray.forEach((_e0, _i0, _a0) => {\n      os.writeSequenceBeginLazy(_i0);\n      _e0.serialize(os);\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    });\n    os.writeSequenceEnd();\n",
-		"    os.writeSequenceBeginLazy(25);\n    this.someunionarray.forEach((_e0, _i0, _a0) => {\n      os.writeSequenceBeginLazy(_i0);\n      _e0.serialize(os);\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    });\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(23);\n    _Myfirstmessage_Somestructarray__Write(os, this.somestructarray);\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(25);\n    _Myfirstmessage_Someunionarray__Write(os, this.someunionarray);\n    os.writeSequenceEnd();\n",
 		// A leaf string/blob wrapper array is a FIELD as well.
 		"    os.writeSequenceBeginLazy(18);\n",
 		"    os.writeSequenceBeginLazy(19);\n",
@@ -582,10 +582,10 @@ func TestTSLazySequenceFraming(t *testing.T) {
 		// element escapes the omit test (§2, see TestTSArrayElementSparsityIsPositional).
 		"    os.writeSequenceBeginLazy(2);\n    for (let _i0 = 0, _a0 = this.strs; _i0 < _a0.length; _i0++) {",
 		"    os.writeSequenceBeginLazy(4);\n    for (let _i0 = 0, _a0 = this.blobs; _i0 < _a0.length; _i0++) {",
-		"    os.writeSequenceBeginLazy(1);\n    this.ss.forEach((_e0, _i0, _a0) => {\n      os.writeSequenceBeginLazy(_i0);\n      _e0.serialize(os);\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    });\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(1);\n    _M_Ss__Write(os, this.ss);\n    os.writeSequenceEnd();\n",
 		// The nested row is an ELEMENT of `rows`, so its own wrapper takes the
 		// positional closer too; the outer `rows` wrapper is a FIELD and may vanish.
-		"    os.writeSequenceBeginLazy(3);\n    this.rows.forEach((_e0, _i0, _a0) => {\n      os.writeSequenceBeginLazy(_i0);\n      for (let _i1 = 0, _a1 = _e0; _i1 < _a1.length; _i1++) {\n        if (_a1[_i1]! !== \"\" || _i1 === _a1.length - 1) {\n          os.writeString(_i1, _a1[_i1]!);\n        }\n      }\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    });\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(3);\n    for (let _i0 = 0, _a0 = this.rows; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? [];\n      os.writeSequenceBeginLazy(_i0);\n      for (let _i1 = 0, _a1 = _e0; _i1 < _a1.length; _i1++) {\n        if (_a1[_i1]! !== \"\" || _i1 === _a1.length - 1) {\n          os.writeString(_i1, _a1[_i1]!);\n        }\n      }\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    }\n    os.writeSequenceEnd();\n",
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("message.ts missing lazy-framing shape %q\n%s", want, mod)
@@ -602,11 +602,34 @@ func TestTSLazySequenceFraming(t *testing.T) {
 	if got, want := strings.Count(mod, "os.writeSequenceEndKeep();"), 2; got != want {
 		t.Errorf("writeSequenceEndKeep() count = %d, want %d (one per wrapper-array element site)", got, want)
 	}
-	if got, want := strings.Count(mod, "if (_i0 === _a0.length - 1) {"), 2; got != want {
+	if got, want := strings.Count(mod, "if (_i0 === _a0.length - 1) {")+strings.Count(mod, "if (i === a.length - 1) {"), 2; got != want {
 		t.Errorf("positional closer guard count = %d, want %d (one per sequence-form element site)", got, want)
 	}
 	if got, want := strings.Count(mod, "os.writeSequenceBeginLazy("), 7; got != want {
 		t.Errorf("writeSequenceBeginLazy() count = %d, want %d (5 fields + 2 element frames)", got, want)
+	}
+}
+
+// An array of structs or unions is written by one module-level function per element
+// type, shared by every array of that type and absent from a module with none. Its
+// optional call is what makes a hole a default element (MESSAGE_SPEC §5.1).
+func TestTSElementWriterPerType(t *testing.T) {
+	src := "version: 1\n$defs:\n  struct:\n    P: { x: { id: 0, type: i32 } }\nmessages:\n  M:\n    payload:\n" +
+		"      a: { id: 0, type: array, items: { type: struct, fields: { $ref: '#/$defs/struct/P' } } }\n" +
+		"      b: { id: 1, type: array, items: { type: struct, fields: { $ref: '#/$defs/struct/P' } } }\n"
+	mod := genTSWith(t, src, map[string]any{})
+	if got := strings.Count(mod, "__Write = (os: OStream, a: readonly "); got != 1 {
+		t.Errorf("%d element writers, want one for two arrays of the same type\n%s", got, mod)
+	}
+	if got := strings.Count(mod, "    a[i]?.serialize(os);\n"); got != 1 {
+		t.Errorf("the element writer must call serialize optionally, found %d", got)
+	}
+	if strings.Contains(mod, ".forEach((_e") {
+		t.Error("serialize still writes an array through .forEach")
+	}
+	none := genTSWith(t, "version: 1\nmessages:\n  M:\n    payload:\n      n: { id: 0, type: u8 }\n", map[string]any{})
+	if strings.Contains(none, "__Write") {
+		t.Error("element writer in a module with no array of structs or unions")
 	}
 }
 
@@ -877,7 +900,8 @@ func TestTSInt64Long(t *testing.T) {
 		// corelib type and a (low, high) walk over two of them is the same code for
 		// every schema (ARCHITECTURE §8, generator#587).
 		`private _ud: Long[] = [Long.fromValue(1n), Long.fromValue(18446744073709551615n)];`,
-		"if (!longElementsEqual(this._ud, [Long.fromValue(1n), Long.fromValue(18446744073709551615n)])) {",
+		"if (!longElementsEqual(this._ud, _DEF_",
+		" = [Long.fromValue(1n), Long.fromValue(18446744073709551615n)];",
 		// Decode bypasses the setter (the hot path writes the canonical Long[]
 		// directly); a wire count above the schema capacity rejects as INVALID at
 		// the count word (generator#100), and a wire count below it is simply the
@@ -1383,7 +1407,8 @@ func TestTSCountIsACapacityNotADefaultLength(t *testing.T) {
 		// The omit guard reads that same unpadded default; a count:N array with no
 		// default is omitted only when it is EMPTY.
 		"if (this.none.length !== 0) {",
-		"if (!elementsEqual(this.short, [1, 2])) {",
+		"if (!elementsEqual(this.short, _DEF_",
+		" = [1, 2];",
 		// A count:N WRAPPER array constructs empty for the same reason.
 		`strs: string[] = [];`,
 	} {
@@ -1426,7 +1451,8 @@ func TestTSCountIsACapacityNotADefaultLengthLong(t *testing.T) {
 		mod := genTSWith(t, fixedDefaultDef, map[string]any{"int64": mode})
 		for _, want := range []string{
 			"private _fu64: Long[] = [Long.fromValue(1n)];",
-			"if (!longElementsEqual(this._fu64, [Long.fromValue(1n)])) {",
+			"if (!longElementsEqual(this._fu64, _DEF_",
+			" = [Long.fromValue(1n)];",
 		} {
 			if !strings.Contains(mod, want) {
 				t.Errorf("int64: %s fixed-default message.ts missing %q", mode, want)
@@ -1721,8 +1747,8 @@ messages:
 		// last index (its presence fixes the length), drop it in the interior (an
 		// all-default element vanishes into an id gap). Counted and dynamic alike —
 		// `count: 5` buys the fixed array no exemption.
-		"    os.writeSequenceBeginLazy(0);\n    this.fixed.forEach((_e0, _i0, _a0) => {\n      os.writeSequenceBeginLazy(_i0);\n      _e0.serialize(os);\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    });\n    os.writeSequenceEnd();\n",
-		"    os.writeSequenceBeginLazy(1);\n    this.dynamic.forEach((_e0, _i0, _a0) => {\n      os.writeSequenceBeginLazy(_i0);\n      _e0.serialize(os);\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    });\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(0);\n    _Vec_Fixed__Write(os, this.fixed);\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(1);\n    _Vec_Dynamic__Write(os, this.dynamic);\n    os.writeSequenceEnd();\n",
 		// A leaf element gets the same rule as an unconditional `|| last` disjunct,
 		// walking the value whole — nothing is narrowed away first.
 		// The bounds ride along (generator#656): the element maxlen is handed to
@@ -1730,7 +1756,7 @@ messages:
 		"    for (let _i0 = 0, _a0 = this.fstrs; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]! !== \"\" || _i0 === _a0.length - 1) {\n        os.writeString(_i0, _a0[_i0]!, 8);\n      }\n    }\n",
 		"    for (let _i0 = 0, _a0 = this.fblobs; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]!.length !== 0 || _i0 === _a0.length - 1) {\n        if (_a0[_i0]!.length > 4) throw new SofabError(SofabErrorCode.Argument, \"fblobs[]: blob byte length above schema maxlen 4\");\n        os.writeBlob(_i0, _a0[_i0]!);\n      }\n    }\n",
 		// A NATIVE nested row has no frame of its own, so the rule lands on the write.
-		"    this.rows.forEach((_e0, _i0, _a0) => {\n      if (_e0.length !== 0 || _i0 === _a0.length - 1) {\n        if (_e0.length > 3) throw new SofabError(SofabErrorCode.Argument, `rows[${_i0}]: array count above schema capacity 3`);\n        os.writeUnsignedArray(_i0, _e0);\n      }\n    });\n",
+		"    for (let _i0 = 0, _a0 = this.rows; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? _E_Uint32Array;\n      if (_e0.length !== 0 || _i0 === _a0.length - 1) {\n        if (_e0.length > 3) throw new SofabError(SofabErrorCode.Argument, `rows[${_i0}]: array count above schema capacity 3`);\n        os.writeUnsignedArray(_i0, _e0);\n      }\n    }\n",
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("message.ts missing positional element rule %q:\n%s", want, mod)
@@ -1927,7 +1953,8 @@ messages:
 		`if (!(this.s === "hi")) return false;`,
 		"if (!(this.b.length === 0)) return false;",
 		"if (!(this.sub.isDefault())) return false;",
-		"if (!(elementsEqual(this.nat, [1, 2, 3]))) return false;",
+		"const _DEF_0 = [1, 2, 3];",
+		"if (!(elementsEqual(this.nat, _DEF_0))) return false;",
 		"if (!(this.dynn.length === 0)) return false;",
 	} {
 		if !strings.Contains(mod, want) {

@@ -9,6 +9,7 @@ package typescript
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -56,21 +57,24 @@ type gen struct {
 	// keyed by name and kept in first-use order (see factory).
 	mks    map[string]string
 	mkName []string
-	// defs are the module-level float array defaults the omit tests compare
-	// against, keyed by their rendered constructor call and kept in first-use
-	// order (see floatDefault).
+	// writers are the graph keys of the types an elemWriter is emitted for, in
+	// first-use order.
+	writers []string
+	// defs are the module-level array defaults the omit tests compare
+	// against, keyed by their rendered expression and kept in first-use
+	// order (see arrayDefault).
 	defs    map[string]string
 	defName []string
 }
 
-// floatDefault registers the declared default of a float array as a module-level
-// typed constant and returns its name. The omit test and isDefault compare
-// against it on every encode, so a literal at the call site would build a fresh
-// array each time; the constant is built once and, as the corelib compare only
+// arrayDefault registers the declared default of a native array, given as the
+// expression that builds it, as a module-level constant and returns its name. The
+// omit test and isDefault compare against it on every encode, so a literal at the
+// call site would build a fresh array (and, in the Long modes, convert every
+// element) each time; the constant is built once and, as the corelib compare only
 // reads its arguments, is never written. The member's own initialiser still
 // builds a fresh array per message, because that one is mutable.
-func (g *gen) floatDefault(carrier, lit string) string {
-	expr := fmt.Sprintf("new %s(%s)", carrier, lit)
+func (g *gen) arrayDefault(expr string) string {
 	if g.defs == nil {
 		g.defs = map[string]string{}
 	}
@@ -117,6 +121,26 @@ func (g *gen) factory(name, expr string) string {
 		g.mkName = append(g.mkName, name)
 	}
 	return name
+}
+
+// elemWriter registers the module-level function that writes the elements of an
+// array of ref's struct or union, and returns its name.
+//
+// A function per element type rather than a loop at each array field: V8 inlines
+// into one function up to a budget, and a serialize() holding two such loops ran
+// past it and lost more than the loop saves over a .forEach closure. And generated
+// rather than one corelib function over every type, which is the measured override
+// of ARCHITECTURE §8: its serialize() call sees every element type of the program
+// (six types of eight elements, against .forEach: 0.94x there, 0.80x here on Node
+// 26; 0.85x and 0.80x on Bun 1.5).
+//
+// A missing element (a hole) is the element default (MESSAGE_SPEC §5.1): it writes
+// no child, so the closer treats it like any all-default element.
+func (g *gen) elemWriter(ref *ir.TypeRef) string {
+	if !slices.Contains(g.writers, ref.Key) {
+		g.writers = append(g.writers, ref.Key)
+	}
+	return writeName(g.typeRaw(ref.Key))
 }
 
 // messageSize resolves a message's worst-case encoded size via the shared walk
@@ -246,7 +270,7 @@ func (g *gen) module(s *ir.Schema) []byte {
 		f.blank()
 	}
 	if len(g.defName) > 0 {
-		f.line("// Float array defaults, built once: the omit tests compare against these on")
+		f.line("// Array defaults, built once: the omit tests compare against these on")
 		f.line("// every encode.")
 		for i, expr := range g.defName {
 			f.line("const _DEF_%d = %s;", i, expr)
@@ -475,6 +499,20 @@ func (g *gen) moduleBody(f *tsfile, s *ir.Schema) {
 		}
 		for _, name := range g.mkName {
 			f.line("const %s = %s;", name, g.mks[name])
+		}
+		f.blank()
+	}
+	if len(g.writers) > 0 {
+		f.line("// Element writers: the elements of an array of structs or unions, each in its")
+		f.line("// own frame. One per element type, shared by every array of it.")
+		for _, key := range g.writers {
+			f.line("const %s = (os: OStream, a: readonly %s[]): void => {", writeName(g.typeRaw(key)), g.typeName(key))
+			f.line("  for (let i = 0; i < a.length; i++) {")
+			f.line("    os.writeSequenceBeginLazy(i);")
+			f.line("    a[i]?.serialize(os);")
+			emitSeqEnd(f, "    ", lastElemExpr("i", "a"))
+			f.line("  }")
+			f.line("};")
 		}
 		f.blank()
 	}
@@ -918,12 +956,18 @@ func (g *gen) arrayEqualFn(fld *ir.Field) string {
 }
 
 // compareDefault is the right-hand side of a native array's compare: the hoisted
-// typed constant for a float array, the literal for every other kind.
+// constant, in the member's own container for a float array (its compare takes one
+// container per width) and as a plain array for every other kind. An empty default
+// stays a literal: there is nothing to build, and an untyped `const _ = []` does
+// not typecheck under noImplicitAny.
 func (g *gen) compareDefault(fld *ir.Field, lit string) string {
 	if isFloatKind(fld.Elem) {
-		return g.floatDefault(g.tsTypedArray(fld.Elem, fld.ElemRef), lit)
+		return g.arrayDefault(fmt.Sprintf("new %s(%s)", g.tsTypedArray(fld.Elem, fld.ElemRef), lit))
 	}
-	return lit
+	if lit == "[]" {
+		return lit
+	}
+	return g.arrayDefault(lit)
 }
 
 func (g *gen) emitMarshal(f *tsfile, fld *ir.Field) {
@@ -1345,15 +1389,19 @@ func (g *gen) marshalArray(f *tsfile, ind, idExpr, val string, elem ir.Kind, ref
 		// one at the last index, where it survives as an empty frame because that
 		// presence is what fixes the array's length.
 		f.line("%sos.writeSequenceBeginLazy(%s);", ind, idExpr)
-		f.line("%s%s.forEach((%s, %s, %s) => {", ind, val, ev, iv, av)
-		f.line("%s  os.writeSequenceBeginLazy(%s);", ind, iv)
-		f.line("%s  %s.serialize(os);", ind, ev)
-		emitSeqEnd(f, ind+"  ", lastElemExpr(iv, av))
-		f.line("%s});", ind)
+		f.line("%s%s(os, %s);", ind, g.elemWriter(ref), val)
 		emitSeqEnd(f, ind, keepIf)
 	case ir.KindArray:
 		f.line("%sos.writeSequenceBeginLazy(%s);", ind, idExpr)
-		f.line("%s%s.forEach((%s, %s, %s) => {", ind, val, ev, iv, av)
+		f.line("%sfor (let %s = 0, %s = %s; %s < %s.length; %s++) {", ind, iv, av, val, iv, av, iv)
+		// A missing row (a hole) is the element default, the empty row.
+		empty := "[]"
+		if nativeArrayElem(items.Elem) {
+			if c := g.tsTypedArray(items.Elem, items.ElemRef); c != "" {
+				empty = emptyTyped(c)
+			}
+		}
+		f.line("%s  const %s = %s[%s] ?? %s;", ind, ev, av, iv, empty)
 		if nativeArrayElem(items.Elem) {
 			// A native row is a single count-prefixed value with no frame of its own,
 			// so the rule lands on the WRITE rather than on a closer: an interior row
@@ -1368,7 +1416,7 @@ func (g *gen) marshalArray(f *tsfile, ind, idExpr, val string, elem ir.Kind, ref
 			// above.
 			g.marshalArray(f, ind+"  ", iv, ev, items.Elem, items.ElemRef, items.ElemItems, depth+1, lastElemExpr(iv, av), itemsBound(b, iv, items))
 		}
-		f.line("%s});", ind)
+		f.line("%s}", ind)
 		emitSeqEnd(f, ind, keepIf)
 	}
 }
