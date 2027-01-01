@@ -89,6 +89,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         if: matrix.row == 'csharp'
         with: { dotnet-version: "10.0.x" }
+      # The runner image brings a newer SDK, and `dotnet` takes the newest one
+      # unless a global.json above the project (run.sh builds in /tmp) says otherwise.
+      - name: Use the .NET 10 SDK
+        if: matrix.row == 'csharp'
+        run: echo '{"sdk":{"version":"10.0.100","rollForward":"latestFeature"}}' > /tmp/global.json
 
       - uses: dart-lang/setup-dart@v1
         if: matrix.row == 'dart'
