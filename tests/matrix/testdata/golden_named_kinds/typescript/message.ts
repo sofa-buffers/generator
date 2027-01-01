@@ -12,6 +12,16 @@ const _E_Uint32Array = new Uint32Array(0);
 const _E_Int32Array = new Int32Array(0);
 const _E_BigUint64Array = new BigUint64Array(0);
 
+// Array defaults, built once: the omit tests compare against these on
+// every encode.
+const _DEF_0 = [1, 2];
+const _DEF_1 = [-128, 127, 0];
+const _DEF_2 = [-2147483648, 2147483647];
+const _DEF_3 = [300];
+const _DEF_4 = [0n, 1n, 4294967296n, 9223372036854775808n];
+const _DEF_5 = [256, 32768, 33024];
+const _DEF_6 = [1048578];
+
 export enum Holder_Perm {
   R = 1,
   /** (default: true) */
@@ -1664,7 +1674,7 @@ export class Names {
       if (this.opts > 255) throw new SofabError(SofabErrorCode.Argument, "opts: value outside declared bitfield width");
       os.writeUnsigned(4, this.opts);
     }
-    if (!elementsEqual(this.words, [1, 2])) {
+    if (!elementsEqual(this.words, _DEF_0)) {
       if (this.words.length > 2) throw new SofabError(SofabErrorCode.Argument, "words: array count above schema capacity 2");
       os.writeSignedArray(5, this.words);
     }
@@ -1702,7 +1712,7 @@ export class Names {
     if (!(this.names_kind === (0 as NamesKind))) return false;
     if (!(this.word === Word.Default)) return false;
     if (!(this.opts === 0)) return false;
-    if (!(elementsEqual(this.words, [1, 2]))) return false;
+    if (!(elementsEqual(this.words, _DEF_0))) return false;
     return true;
   }
 
@@ -1867,11 +1877,11 @@ export class Positions {
       if (this.b_in_old > 65535) throw new SofabError(SofabErrorCode.Argument, "b_in_old: value outside declared bitfield width");
       os.writeUnsigned(6, this.b_in_old);
     }
-    if (!elementsEqual(this.ea_dflt, [-128, 127, 0])) {
+    if (!elementsEqual(this.ea_dflt, _DEF_1)) {
       if (this.ea_dflt.length > 4) throw new SofabError(SofabErrorCode.Argument, "ea_dflt: array count above schema capacity 4");
       os.writeSignedArray(7, this.ea_dflt);
     }
-    if (!elementsEqual(this.ea_wide, [-2147483648, 2147483647])) {
+    if (!elementsEqual(this.ea_wide, _DEF_2)) {
       if (this.ea_wide.length > 2) throw new SofabError(SofabErrorCode.Argument, "ea_wide: array count above schema capacity 2");
       os.writeSignedArray(8, this.ea_wide);
     }
@@ -1879,15 +1889,15 @@ export class Positions {
       if (this.ea_short.length > 3) throw new SofabError(SofabErrorCode.Argument, "ea_short: array count above schema capacity 3");
       os.writeSignedArray(9, this.ea_short);
     }
-    if (!elementsEqual(this.ea_in, [300])) {
+    if (!elementsEqual(this.ea_in, _DEF_3)) {
       if (this.ea_in.length > 3) throw new SofabError(SofabErrorCode.Argument, "ea_in: array count above schema capacity 3");
       os.writeSignedArray(10, this.ea_in);
     }
-    if (!elementsEqual(this.ba_dflt, [0n, 1n, 4294967296n, 9223372036854775808n])) {
+    if (!elementsEqual(this.ba_dflt, _DEF_4)) {
       if (this.ba_dflt.length > 4) throw new SofabError(SofabErrorCode.Argument, "ba_dflt: array count above schema capacity 4");
       os.writeUnsignedArray(11, this.ba_dflt);
     }
-    if (!elementsEqual(this.ba_16, [256, 32768, 33024])) {
+    if (!elementsEqual(this.ba_16, _DEF_5)) {
       if (this.ba_16.length > 3) throw new SofabError(SofabErrorCode.Argument, "ba_16: array count above schema capacity 3");
       os.writeUnsignedArray(12, this.ba_16);
     }
@@ -1895,45 +1905,49 @@ export class Positions {
       if (this.ba_none.length > 2) throw new SofabError(SofabErrorCode.Argument, "ba_none: array count above schema capacity 2");
       os.writeUnsignedArray(13, this.ba_none);
     }
-    if (!elementsEqual(this.ba_in, [1048578])) {
+    if (!elementsEqual(this.ba_in, _DEF_6)) {
       if (this.ba_in.length > 2) throw new SofabError(SofabErrorCode.Argument, "ba_in: array count above schema capacity 2");
       os.writeUnsignedArray(14, this.ba_in);
     }
     if (this.e_rows.length > 2) throw new SofabError(SofabErrorCode.Argument, "e_rows: array count above schema capacity 2");
     os.writeSequenceBeginLazy(15);
-    this.e_rows.forEach((_e0, _i0, _a0) => {
+    for (let _i0 = 0, _a0 = this.e_rows; _i0 < _a0.length; _i0++) {
+      const _e0 = _a0[_i0] ?? _E_Int16Array;
       if (_e0.length !== 0 || _i0 === _a0.length - 1) {
         if (_e0.length > 2) throw new SofabError(SofabErrorCode.Argument, `e_rows[${_i0}]: array count above schema capacity 2`);
         os.writeSignedArray(_i0, _e0);
       }
-    });
+    }
     os.writeSequenceEnd();
     if (this.b_rows.length > 2) throw new SofabError(SofabErrorCode.Argument, "b_rows: array count above schema capacity 2");
     os.writeSequenceBeginLazy(16);
-    this.b_rows.forEach((_e0, _i0, _a0) => {
+    for (let _i0 = 0, _a0 = this.b_rows; _i0 < _a0.length; _i0++) {
+      const _e0 = _a0[_i0] ?? _E_BigUint64Array;
       if (_e0.length !== 0 || _i0 === _a0.length - 1) {
         if (_e0.length > 2) throw new SofabError(SofabErrorCode.Argument, `b_rows[${_i0}]: array count above schema capacity 2`);
         os.writeUnsignedArray(_i0, _e0);
       }
-    });
+    }
     os.writeSequenceEnd();
     if (this.e_cube.length > 2) throw new SofabError(SofabErrorCode.Argument, "e_cube: array count above schema capacity 2");
     os.writeSequenceBeginLazy(17);
-    this.e_cube.forEach((_e0, _i0, _a0) => {
+    for (let _i0 = 0, _a0 = this.e_cube; _i0 < _a0.length; _i0++) {
+      const _e0 = _a0[_i0] ?? [];
       if (_e0.length > 2) throw new SofabError(SofabErrorCode.Argument, `e_cube[${_i0}]: array count above schema capacity 2`);
       os.writeSequenceBeginLazy(_i0);
-      _e0.forEach((_e1, _i1, _a1) => {
+      for (let _i1 = 0, _a1 = _e0; _i1 < _a1.length; _i1++) {
+        const _e1 = _a1[_i1] ?? _E_Int8Array;
         if (_e1.length !== 0 || _i1 === _a1.length - 1) {
           if (_e1.length > 2) throw new SofabError(SofabErrorCode.Argument, `e_cube[${_i0}][${_i1}]: array count above schema capacity 2`);
           os.writeSignedArray(_i1, _e1);
         }
-      });
+      }
       if (_i0 === _a0.length - 1) {
         os.writeSequenceEndKeep();
       } else {
         os.writeSequenceEnd();
       }
-    });
+    }
     os.writeSequenceEnd();
     os.writeSequenceBeginLazy(18);
     this.holder.serialize(os);
@@ -1943,15 +1957,7 @@ export class Positions {
     os.writeSequenceEnd();
     if (this.holders.length > 2) throw new SofabError(SofabErrorCode.Argument, "holders: array count above schema capacity 2");
     os.writeSequenceBeginLazy(20);
-    this.holders.forEach((_e0, _i0, _a0) => {
-      os.writeSequenceBeginLazy(_i0);
-      _e0.serialize(os);
-      if (_i0 === _a0.length - 1) {
-        os.writeSequenceEndKeep();
-      } else {
-        os.writeSequenceEnd();
-      }
-    });
+    _Holder__Write(os, this.holders);
     os.writeSequenceEnd();
     os.writeSequenceBeginLazy(21);
     this.u_tiny.serialize(os);
@@ -1967,15 +1973,7 @@ export class Positions {
     os.writeSequenceEnd();
     if (this.u_list.length > 2) throw new SofabError(SofabErrorCode.Argument, "u_list: array count above schema capacity 2");
     os.writeSequenceBeginLazy(25);
-    this.u_list.forEach((_e0, _i0, _a0) => {
-      os.writeSequenceBeginLazy(_i0);
-      _e0.serialize(os);
-      if (_i0 === _a0.length - 1) {
-        os.writeSequenceEndKeep();
-      } else {
-        os.writeSequenceEnd();
-      }
-    });
+    _Choice__DefaultShort__Write(os, this.u_list);
     os.writeSequenceEnd();
     if (this.e_doc !== Level.LOW) {
       if ((this.e_doc as number) < -128 || (this.e_doc as number) > 127) throw new SofabError(SofabErrorCode.Argument, "e_doc: value outside declared enum width");
@@ -1987,36 +1985,30 @@ export class Positions {
     }
     if (this.b_cube.length > 2) throw new SofabError(SofabErrorCode.Argument, "b_cube: array count above schema capacity 2");
     os.writeSequenceBeginLazy(28);
-    this.b_cube.forEach((_e0, _i0, _a0) => {
+    for (let _i0 = 0, _a0 = this.b_cube; _i0 < _a0.length; _i0++) {
+      const _e0 = _a0[_i0] ?? [];
       if (_e0.length > 2) throw new SofabError(SofabErrorCode.Argument, `b_cube[${_i0}]: array count above schema capacity 2`);
       os.writeSequenceBeginLazy(_i0);
-      _e0.forEach((_e1, _i1, _a1) => {
+      for (let _i1 = 0, _a1 = _e0; _i1 < _a1.length; _i1++) {
+        const _e1 = _a1[_i1] ?? _E_Uint16Array;
         if (_e1.length !== 0 || _i1 === _a1.length - 1) {
           if (_e1.length > 2) throw new SofabError(SofabErrorCode.Argument, `b_cube[${_i0}][${_i1}]: array count above schema capacity 2`);
           os.writeUnsignedArray(_i1, _e1);
         }
-      });
+      }
       if (_i0 === _a0.length - 1) {
         os.writeSequenceEndKeep();
       } else {
         os.writeSequenceEnd();
       }
-    });
+    }
     os.writeSequenceEnd();
     os.writeSequenceBeginLazy(29);
     this.outer.serialize(os);
     os.writeSequenceEnd();
     if (this.u_blist.length > 2) throw new SofabError(SofabErrorCode.Argument, "u_blist: array count above schema capacity 2");
     os.writeSequenceBeginLazy(30);
-    this.u_blist.forEach((_e0, _i0, _a0) => {
-      os.writeSequenceBeginLazy(_i0);
-      _e0.serialize(os);
-      if (_i0 === _a0.length - 1) {
-        os.writeSequenceEndKeep();
-      } else {
-        os.writeSequenceEnd();
-      }
-    });
+    _Choice__DefaultFlags__Write(os, this.u_blist);
     os.writeSequenceEnd();
   }
 
@@ -2054,14 +2046,14 @@ export class Positions {
     if (!(this.b === 0n)) return false;
     if (!(this.b_old === 9223372039002259457n)) return false;
     if (!(this.b_in_old === 4096)) return false;
-    if (!(elementsEqual(this.ea_dflt, [-128, 127, 0]))) return false;
-    if (!(elementsEqual(this.ea_wide, [-2147483648, 2147483647]))) return false;
+    if (!(elementsEqual(this.ea_dflt, _DEF_1))) return false;
+    if (!(elementsEqual(this.ea_wide, _DEF_2))) return false;
     if (!(this.ea_short.length === 0)) return false;
-    if (!(elementsEqual(this.ea_in, [300]))) return false;
-    if (!(elementsEqual(this.ba_dflt, [0n, 1n, 4294967296n, 9223372036854775808n]))) return false;
-    if (!(elementsEqual(this.ba_16, [256, 32768, 33024]))) return false;
+    if (!(elementsEqual(this.ea_in, _DEF_3))) return false;
+    if (!(elementsEqual(this.ba_dflt, _DEF_4))) return false;
+    if (!(elementsEqual(this.ba_16, _DEF_5))) return false;
     if (!(this.ba_none.length === 0)) return false;
-    if (!(elementsEqual(this.ba_in, [1048578]))) return false;
+    if (!(elementsEqual(this.ba_in, _DEF_6))) return false;
     if (!(this.e_rows.length === 0)) return false;
     if (!(this.b_rows.length === 0)) return false;
     if (!(this.e_cube.length === 0)) return false;
@@ -2546,6 +2538,42 @@ const _MK_ARR = (): never[] => [];
 const _Holder__Make = () => new Holder();
 const _Choice__DefaultShort__Make = () => new Choice__DefaultShort();
 const _Choice__DefaultFlags__Make = () => new Choice__DefaultFlags();
+
+// Element writers: the elements of an array of structs or unions, each in its
+// own frame. One per element type, shared by every array of it.
+const _Holder__Write = (os: OStream, a: readonly Holder[]): void => {
+  for (let i = 0; i < a.length; i++) {
+    os.writeSequenceBeginLazy(i);
+    a[i]?.serialize(os);
+    if (i === a.length - 1) {
+      os.writeSequenceEndKeep();
+    } else {
+      os.writeSequenceEnd();
+    }
+  }
+};
+const _Choice__DefaultShort__Write = (os: OStream, a: readonly Choice__DefaultShort[]): void => {
+  for (let i = 0; i < a.length; i++) {
+    os.writeSequenceBeginLazy(i);
+    a[i]?.serialize(os);
+    if (i === a.length - 1) {
+      os.writeSequenceEndKeep();
+    } else {
+      os.writeSequenceEnd();
+    }
+  }
+};
+const _Choice__DefaultFlags__Write = (os: OStream, a: readonly Choice__DefaultFlags[]): void => {
+  for (let i = 0; i < a.length; i++) {
+    os.writeSequenceBeginLazy(i);
+    a[i]?.serialize(os);
+    if (i === a.length - 1) {
+      os.writeSequenceEndKeep();
+    } else {
+      os.writeSequenceEnd();
+    }
+  }
+};
 
 // Dispatch locations for Holder: one per sequence-framed scope in its tree.
 // A field id is only unique WITHIN a scope -- a nested sequence opens a fresh

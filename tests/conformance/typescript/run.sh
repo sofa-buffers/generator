@@ -791,6 +791,45 @@ ST=$( (cd "$VW/wlim" && "$TH" status wbnd) < "$WORK/wrapb17.bin" | head -n1 )
     || { echo "FAIL: over the schema maxlen is INVALID, got $ST"; exit 1; }
 echo "==> [$VL] wrapper-element caps OK"
 
+# A hole in a JS array is a missing element, and a missing element IS the element
+# default (MESSAGE_SPEC S5.1): in the interior it stays an id gap, at the last index
+# it is written, because that id fixes the array's length. So an array with holes
+# must encode to the bytes of the same array with default elements in their place.
+echo "==> [$VL] a hole in a sequence array is a default element (generator#833)"
+cat > "$WORK/holes.yaml" <<'YAML'
+version: 1
+messages:
+  holes:
+    payload:
+      s: { id: 0, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
+      u: { id: 1, type: array, items: { type: union, default_id: 0, oneof: { a: { id: 0, type: u32 }, b: { id: 1, type: string } } } }
+      n: { id: 2, type: array, items: { type: array, items: { type: u64 } } }
+      t: { id: 3, type: array, items: { type: array, items: { type: string } } }
+YAML
+gen "$WORK/holes.yaml" "$VW/holes" "$VCFG"
+ln -s "$WORK/ex/node_modules" "$VW/holes/node_modules"
+cat > "$VW/holes/holes.ts" <<'TS'
+import { Holes } from "./message.js";
+const json = (at: (i: number) => boolean) => {
+  const pick = <T,>(v: T, d: T): T[] => [0, 1, 2].map((i) => (at(i) ? d : v));
+  return { s: pick({ x: 7 }, { x: 0 }), u: pick({ a: 7 }, { a: 0 }), n: pick(["7"], []), t: pick(["z"], []) };
+};
+for (const holes of [[1], [2], [0], [1, 2], [0, 1, 2]]) {
+  const want = Holes.fromJSON(json((i) => holes.includes(i)) as never).encode();
+  const m = Holes.fromJSON(json(() => false) as never);
+  for (const list of [m.s, m.u, m.n, m.t] as unknown[][]) for (const i of holes) delete list[i];
+  const got = m.encode();
+  if (Buffer.compare(got, want) !== 0) {
+    throw new Error(`holes at ${holes}: ${Buffer.from(got).toString("hex")}, want ${Buffer.from(want).toString("hex")}`);
+  }
+  const back = Holes.decode(got);
+  for (const list of [back.s, back.u, back.n, back.t]) if (list.length !== 3) throw new Error(`holes at ${holes}: length ${list.length}`);
+}
+TS
+tsc_strict "$VW/holes"
+( cd "$VW/holes" && npx tsx holes.ts ) || { echo "FAIL: a hole must encode as a default element"; exit 1; }
+echo "==> [$VL] holes OK"
+
 # The same cap on every kind it governs, through the shared driver
 # (CORELIB_PLAN S6.3, generator#416): an unbounded blob over max_dyn_blob_len is
 # LIMIT_EXCEEDED (the generated header guard), one the schema bounds is not capped,

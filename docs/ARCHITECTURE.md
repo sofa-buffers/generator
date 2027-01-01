@@ -2006,6 +2006,16 @@ points worth recording:
   The `Long` flavour of the default compare (`longElementsEqual`) left the backend
   in the same move, so a generated module declares no top-level `function` at all.
 
+  One helper came back since, per element type: `_<T>__Write(os, a)` writes the
+  elements of an array of `T` (struct or union). Its shape is the same for every
+  schema, so this is a measured §8 override (generator#833). Against the `.forEach`
+  it replaced, on a message with six arrays of eight elements, each of its own type:
+  0.80x per type against 0.94x for one shared function on Node 26, 0.80x against
+  0.85x on Bun 1.5 (CPU time, paired runs). A loop written into `serialize()` itself
+  loses on Node once a message has two larger such arrays (1.15x to 1.22x), because
+  V8 then runs past its inlining budget for that function. A hole in the array is the
+  element default (MESSAGE_SPEC §5.1).
+
   **What it cost, measured END TO END** (Callgrind, subtract method, §15,
   `vehicle_telemetry`). §8 makes a cost in instructions/op on a maxspeed target one
   of exactly three overrides that can block a helper move, *measured and never
@@ -7018,7 +7028,8 @@ A reimplementation is **conformant** when it reproduces these gates:
    Float32Array([...])` / `Float64Array`) and calls corelib-ts's
    `fp32ArrayBitsEqual` / `fp64ArrayBitsEqual(field, _DEF_<n>)` in both the omission
    guard and `isDefault` in all three int64 modes (one function per element type,
-   so every call site stays monomorphic); Dart holds each
+   so every call site stays monomorphic; every other native array default is hoisted
+   as a plain-array `_DEF_<n>` for `elementsEqual` / `longElementsEqual`, generator#833); Dart holds each
    default in a corelib `sofab.Float32ArrayDefault` / `Float64ArrayDefault`
    (`static final`, the field filled from its `list`) and calls
    `matches(x.storage, x.length)`, which runs one `!=` loop split at the default's
