@@ -104,8 +104,10 @@ bench_size() {
     # The message's header, not the shared $defs one (sofab-defs.hpp) it includes.
     hdr="$(basename "$(find "$gen" -name '*.hpp' ! -name 'sofab-defs.hpp' | head -1)")"
 
-    cat > "$build/driver.cpp" <<EOF
-#include "$hdr"
+    # Quoted, so that nothing in the C++ below is expanded: a comment's `n` in
+    # backquotes ran the program of that name where one was installed.
+    echo "#include \"$hdr\"" > "$build/driver.cpp"
+    cat >> "$build/driver.cpp" <<'EOF'
 #include <cstddef>
 #include <cstdint>
 
