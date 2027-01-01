@@ -60,7 +60,7 @@ def declared(lang, project, corelib):
             return {}
         return {
             "rust": (find(p / "Cargo.toml", r'^rust-version = "([\d.]+)"'),
-                     find(c / "README.md", r"Rust \**([\d.]+)\+?(?: or newer)?\**\s*\(heapless 0\.9")),
+                     find(c / "README.md", r"\*\*([\d.]+)\*\* or newer with the `heapless09` feature")),
             "heapless": (find(p / "Cargo.toml", r'^heapless = \{ version = "([\d.]+)"'),
                          find(c / "Cargo.toml", r'^heapless09 = .*version = "([\d.]+)"')),
         }
