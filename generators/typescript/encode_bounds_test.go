@@ -91,9 +91,9 @@ func TestTSEncodeRefusesOverBound(t *testing.T) {
 				// A wrapper array: its count before the frame opens, its element maxlen
 				// on each element's write.
 				"    "+argThrow("this.as.length > 6", "as: array count above schema capacity 6")+"\n    os.writeSequenceBeginLazy(12);",
-				"        os.writeString(_i0, _a0[_i0]!, 7);",
+				"        os.writeString(_i0, _e0, 7);",
 				"    "+argThrow("this.ab.length > 2", "ab: array count above schema capacity 2")+"\n    os.writeSequenceBeginLazy(13);",
-				"        "+argThrow("_a0[_i0]!.length > 8", "ab[]: blob byte length above schema maxlen 8")+"\n        os.writeBlob(_i0, _a0[_i0]!);",
+				"        "+argThrow("_e0.length > 8", "ab[]: blob byte length above schema maxlen 8")+"\n        os.writeBlob(_i0, _e0);",
 				// A nested array: the outer count, and each row's own.
 				"    "+argThrow("this.rows.length > 2", "rows: array count above schema capacity 2")+"\n    os.writeSequenceBeginLazy(14);",
 				// A row's refusal names the row: the field, then the index of every
@@ -102,7 +102,7 @@ func TestTSEncodeRefusesOverBound(t *testing.T) {
 				"    "+argThrow("this.deep.length > 2", "deep: array count above schema capacity 2")+"\n    os.writeSequenceBeginLazy(16);",
 				"      "+argThrowAt("_e0.length > 3", "deep[${_i0}]: array count above schema capacity 3"),
 				"        "+argThrowAt("_e1.length > 2", "deep[${_i0}][${_i1}]: array count above schema capacity 2"),
-				"            "+argThrowAt("_a2[_i2]!.length > 2", "deep[${_i0}][${_i1}][]: blob byte length above schema maxlen 2")+"\n            os.writeBlob(_i2, _a2[_i2]!);",
+				"            "+argThrowAt("_e2.length > 2", "deep[${_i0}][${_i1}][]: blob byte length above schema maxlen 2")+"\n            os.writeBlob(_i2, _e2);",
 			)
 			// The nested struct's array is guarded in that struct's own serialize.
 			mustContain(t, "M_N serialize", tsClass(t, mod, "M_N"),
@@ -114,7 +114,7 @@ func TestTSEncodeRefusesOverBound(t *testing.T) {
 			free := tsClass(t, mod, "Free")
 			free = free[:strings.Index(free, "static readonly MAX_SIZE")]
 			mustContain(t, "Free serialize", free,
-				"os.writeString(0, this.s);", "os.writeString(_i0, _a0[_i0]!);")
+				"os.writeString(0, this.s);", "os.writeString(_i0, _e0);")
 			if strings.Contains(free, "SofabErrorCode.Argument") {
 				t.Errorf("an unbounded field must not be guarded:\n%s", free)
 			}

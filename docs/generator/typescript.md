@@ -79,10 +79,9 @@ Three consequences worth knowing:
   stores `4464`. That is JavaScript's rule for the container you asked for; the
   generator adds no check in front of it. Decoding is unaffected: an over-width
   element on the wire is rejected as `InvalidMsg`, never masked.
-- **A hole in an array of structs, unions or arrays is a default element.** An
-  unset slot (`new Array(3)` only partly filled) encodes like an element at its
-  default, so the array keeps its length. An array of strings or blobs must have no
-  holes: `encode` throws a `TypeError` there.
+- **A hole in an array of strings, blobs, structs, unions or arrays is a default
+  element.** An unset slot (`new Array(3)` only partly filled) encodes like an
+  element at its default, so the array keeps its length.
 - **`toJSON` emits plain JSON arrays** and `fromJSON` builds the typed container
   back, so JSON round-trips are unchanged. A 64-bit array prints as decimal
   strings, as a 64-bit scalar does under `int64: bigint`.

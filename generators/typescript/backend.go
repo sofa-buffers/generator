@@ -1362,8 +1362,10 @@ func (g *gen) marshalArray(f *tsfile, ind, idExpr, val string, elem ir.Kind, ref
 		// for statement, so sibling array fields cannot collide).
 		f.line("%sos.writeSequenceBeginLazy(%s);", ind, idExpr)
 		f.line("%sfor (let %s = 0, %s = %s; %s < %s.length; %s++) {", ind, iv, av, val, iv, av, iv)
-		f.line("%s  if (%s[%s]! !== \"\" || %s) {", ind, av, iv, lastElemExpr(iv, av))
-		f.line("%s    %s", ind, writeStringCall(iv, av+"["+iv+"]!", b.elemMaxHas, b.elemMax))
+		// A missing element (a hole) is the element default (MESSAGE_SPEC §5.1).
+		f.line("%s  const %s = %s[%s] ?? \"\";", ind, ev, av, iv)
+		f.line("%s  if (%s !== \"\" || %s) {", ind, ev, lastElemExpr(iv, av))
+		f.line("%s    %s", ind, writeStringCall(iv, ev, b.elemMaxHas, b.elemMax))
 		f.line("%s  }", ind)
 		f.line("%s}", ind)
 		emitSeqEnd(f, ind, keepIf)
@@ -1371,12 +1373,13 @@ func (g *gen) marshalArray(f *tsfile, ind, idExpr, val string, elem ir.Kind, ref
 		// A blob element is a leaf, exactly like the string element above.
 		f.line("%sos.writeSequenceBeginLazy(%s);", ind, idExpr)
 		f.line("%sfor (let %s = 0, %s = %s; %s < %s.length; %s++) {", ind, iv, av, val, iv, av, iv)
-		f.line("%s  if (%s[%s]!.length !== 0 || %s) {", ind, av, iv, lastElemExpr(iv, av))
+		f.line("%s  const %s = %s[%s] ?? %s;", ind, ev, av, iv, emptyTyped("Uint8Array"))
+		f.line("%s  if (%s.length !== 0 || %s) {", ind, ev, lastElemExpr(iv, av))
 		if b.elemMaxHas {
-			f.line("%s    %s", ind, argGuardLit(fmt.Sprintf("%s[%s]!.length > %d", av, iv, b.elemMax),
+			f.line("%s    %s", ind, argGuardLit(fmt.Sprintf("%s.length > %d", ev, b.elemMax),
 				b.refusal("[]", fmt.Sprintf("blob byte length above schema maxlen %d", b.elemMax))))
 		}
-		f.line("%s    os.writeBlob(%s, %s[%s]!);", ind, iv, av, iv)
+		f.line("%s    os.writeBlob(%s, %s);", ind, iv, ev)
 		f.line("%s  }", ind)
 		f.line("%s}", ind)
 		emitSeqEnd(f, ind, keepIf)

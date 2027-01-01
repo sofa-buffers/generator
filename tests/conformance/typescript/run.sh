@@ -805,6 +805,8 @@ messages:
       u: { id: 1, type: array, items: { type: union, default_id: 0, oneof: { a: { id: 0, type: u32 }, b: { id: 1, type: string } } } }
       n: { id: 2, type: array, items: { type: array, items: { type: u64 } } }
       t: { id: 3, type: array, items: { type: array, items: { type: string } } }
+      str: { id: 4, type: array, items: { type: string } }
+      bin: { id: 5, type: array, items: { type: blob, maxlen: 4 } }
 YAML
 gen "$WORK/holes.yaml" "$VW/holes" "$VCFG"
 ln -s "$WORK/ex/node_modules" "$VW/holes/node_modules"
@@ -812,18 +814,18 @@ cat > "$VW/holes/holes.ts" <<'TS'
 import { Holes } from "./message.js";
 const json = (at: (i: number) => boolean) => {
   const pick = <T,>(v: T, d: T): T[] => [0, 1, 2].map((i) => (at(i) ? d : v));
-  return { s: pick({ x: 7 }, { x: 0 }), u: pick({ a: 7 }, { a: 0 }), n: pick(["7"], []), t: pick(["z"], []) };
+  return { s: pick({ x: 7 }, { x: 0 }), u: pick({ a: 7 }, { a: 0 }), n: pick(["7"], []), t: pick(["z"], []), str: pick("z", ""), bin: pick([7], []) };
 };
 for (const holes of [[1], [2], [0], [1, 2], [0, 1, 2]]) {
   const want = Holes.fromJSON(json((i) => holes.includes(i)) as never).encode();
   const m = Holes.fromJSON(json(() => false) as never);
-  for (const list of [m.s, m.u, m.n, m.t] as unknown[][]) for (const i of holes) delete list[i];
+  for (const list of [m.s, m.u, m.n, m.t, m.str, m.bin] as unknown[][]) for (const i of holes) delete list[i];
   const got = m.encode();
   if (Buffer.compare(got, want) !== 0) {
     throw new Error(`holes at ${holes}: ${Buffer.from(got).toString("hex")}, want ${Buffer.from(want).toString("hex")}`);
   }
   const back = Holes.decode(got);
-  for (const list of [back.s, back.u, back.n, back.t]) if (list.length !== 3) throw new Error(`holes at ${holes}: length ${list.length}`);
+  for (const list of [back.s, back.u, back.n, back.t, back.str, back.bin]) if (list.length !== 3) throw new Error(`holes at ${holes}: length ${list.length}`);
 }
 TS
 tsc_strict "$VW/holes"
