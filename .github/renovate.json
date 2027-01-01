@@ -17,7 +17,7 @@
     {
       "description": "bench.yml measures with the compilers of .devcontainer/Dockerfile, which the committed results come from.",
       "matchFileNames": [".github/workflows/bench.yml"],
-      "matchPackageNames": ["python", "dotnet-sdk"],
+      "matchDepNames": ["python", "dotnet-sdk", "java-jdk"],
       "enabled": false
     }
   ]
