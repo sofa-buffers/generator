@@ -585,7 +585,7 @@ func TestTSLazySequenceFraming(t *testing.T) {
 		"    os.writeSequenceBeginLazy(1);\n    _M_Ss__Write(os, this.ss);\n    os.writeSequenceEnd();\n",
 		// The nested row is an ELEMENT of `rows`, so its own wrapper takes the
 		// positional closer too; the outer `rows` wrapper is a FIELD and may vanish.
-		"    os.writeSequenceBeginLazy(3);\n    for (let _i0 = 0, _a0 = this.rows; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? [];\n      os.writeSequenceBeginLazy(_i0);\n      for (let _i1 = 0, _a1 = _e0; _i1 < _a1.length; _i1++) {\n        if (_a1[_i1]! !== \"\" || _i1 === _a1.length - 1) {\n          os.writeString(_i1, _a1[_i1]!);\n        }\n      }\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    }\n    os.writeSequenceEnd();\n",
+		"    os.writeSequenceBeginLazy(3);\n    for (let _i0 = 0, _a0 = this.rows; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? [];\n      os.writeSequenceBeginLazy(_i0);\n      for (let _i1 = 0, _a1 = _e0; _i1 < _a1.length; _i1++) {\n        const _e1 = _a1[_i1] ?? \"\";\n        if (_e1 !== \"\" || _i1 === _a1.length - 1) {\n          os.writeString(_i1, _e1);\n        }\n      }\n      if (_i0 === _a0.length - 1) {\n        os.writeSequenceEndKeep();\n      } else {\n        os.writeSequenceEnd();\n      }\n    }\n    os.writeSequenceEnd();\n",
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("message.ts missing lazy-framing shape %q\n%s", want, mod)
@@ -1753,8 +1753,8 @@ messages:
 		// walking the value whole — nothing is narrowed away first.
 		// The bounds ride along (generator#656): the element maxlen is handed to
 		// writeString, a blob element and a row are compared before they are written.
-		"    for (let _i0 = 0, _a0 = this.fstrs; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]! !== \"\" || _i0 === _a0.length - 1) {\n        os.writeString(_i0, _a0[_i0]!, 8);\n      }\n    }\n",
-		"    for (let _i0 = 0, _a0 = this.fblobs; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]!.length !== 0 || _i0 === _a0.length - 1) {\n        if (_a0[_i0]!.length > 4) throw new SofabError(SofabErrorCode.Argument, \"fblobs[]: blob byte length above schema maxlen 4\");\n        os.writeBlob(_i0, _a0[_i0]!);\n      }\n    }\n",
+		"    for (let _i0 = 0, _a0 = this.fstrs; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? \"\";\n      if (_e0 !== \"\" || _i0 === _a0.length - 1) {\n        os.writeString(_i0, _e0, 8);\n      }\n    }\n",
+		"    for (let _i0 = 0, _a0 = this.fblobs; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? _E_Uint8Array;\n      if (_e0.length !== 0 || _i0 === _a0.length - 1) {\n        if (_e0.length > 4) throw new SofabError(SofabErrorCode.Argument, \"fblobs[]: blob byte length above schema maxlen 4\");\n        os.writeBlob(_i0, _e0);\n      }\n    }\n",
 		// A NATIVE nested row has no frame of its own, so the rule lands on the write.
 		"    for (let _i0 = 0, _a0 = this.rows; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? _E_Uint32Array;\n      if (_e0.length !== 0 || _i0 === _a0.length - 1) {\n        if (_e0.length > 3) throw new SofabError(SofabErrorCode.Argument, `rows[${_i0}]: array count above schema capacity 3`);\n        os.writeUnsignedArray(_i0, _e0);\n      }\n    }\n",
 	} {
@@ -1997,17 +1997,17 @@ messages:
 	for _, want := range []string{
 		// The run is walked whole and the last index escapes the omit test — the same
 		// shape with and without a count.
-		"for (let _i0 = 0, _a0 = this.dynstr; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]! !== \"\" || _i0 === _a0.length - 1) {",
-		"for (let _i0 = 0, _a0 = this.fixedstr; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]! !== \"\" || _i0 === _a0.length - 1) {",
-		"for (let _i0 = 0, _a0 = this.dynblob; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]!.length !== 0 || _i0 === _a0.length - 1) {",
-		"for (let _i0 = 0, _a0 = this.fixedblob; _i0 < _a0.length; _i0++) {\n      if (_a0[_i0]!.length !== 0 || _i0 === _a0.length - 1) {",
+		"for (let _i0 = 0, _a0 = this.dynstr; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? \"\";\n      if (_e0 !== \"\" || _i0 === _a0.length - 1) {",
+		"for (let _i0 = 0, _a0 = this.fixedstr; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? \"\";\n      if (_e0 !== \"\" || _i0 === _a0.length - 1) {",
+		"for (let _i0 = 0, _a0 = this.dynblob; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? _E_Uint8Array;\n      if (_e0.length !== 0 || _i0 === _a0.length - 1) {",
+		"for (let _i0 = 0, _a0 = this.fixedblob; _i0 < _a0.length; _i0++) {\n      const _e0 = _a0[_i0] ?? _E_Uint8Array;\n      if (_e0.length !== 0 || _i0 === _a0.length - 1) {",
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("message.ts missing %q:\n%s", want, mod)
 		}
 	}
 	// A bare omit test with no last-index escape would encode ["a",""] as ["a"].
-	if strings.Contains(mod, "if (_a0[_i0]! !== \"\") {") || strings.Contains(mod, "if (_a0[_i0]!.length !== 0) {") {
+	if strings.Contains(mod, "if (_e0 !== \"\") {") || strings.Contains(mod, "if (_e0.length !== 0) {") {
 		t.Errorf("no leaf element may be omitted without the last-index escape:\n%s", mod)
 	}
 	// The all-default predicate follows the writer: [""] now puts an element on the
