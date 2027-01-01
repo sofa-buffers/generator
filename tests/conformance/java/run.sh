@@ -172,6 +172,16 @@ cp "$ROOT/tests/conformance/java/NamedConstants.java" "$WORK/ex/src/main/java/me
 java -cp "$WORK/ex/target/harness.jar" message.NamedConstants \
     || { echo "FAIL: enum/bitfield named constants"; exit 1; }
 
+# The harness cannot build a null element from JSON, so a program of its own does: a
+# null element must encode like a default one and keep the length of the array.
+echo "==> a null array element is the element default (MESSAGE_SPEC §5.1, generator#834)"
+( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg.yaml" --lang java \
+    --in "$ROOT/tests/conformance/lib/null_elements.yaml" --out "$WORK/nulls" )
+cp "$ROOT/tests/conformance/java/NullElements.java" "$WORK/nulls/src/main/java/message/"
+( cd "$WORK/nulls" && mvn -q $MVN_STRICT -Dsofab.version="$VER" package )
+java -cp "$WORK/nulls/target/harness.jar" message.NullElements \
+    || { echo "FAIL: a null array element did not encode as the element default"; exit 1; }
+
 # Over-count scalar array (generator#100): someuintarray declares count: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
 # INVALID per MESSAGE_SPEC 3+7 (decode exits non-zero); exactly 4 still decode.

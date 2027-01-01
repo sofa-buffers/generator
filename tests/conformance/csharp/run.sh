@@ -491,6 +491,17 @@ dbuild "$WORK/sur"
 dotnet "$WORK/sur/bin/Debug/net8.0/harness.dll" \
     || { echo "FAIL: the encoder accepted or mis-categorised an unpaired surrogate"; exit 1; }
 
+# The harness cannot build a null element from JSON, so a program of its own does: a
+# null element must encode like a default one and keep the length of the array.
+echo "==> a null array element is the element default (MESSAGE_SPEC §5.1, generator#834)"
+( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg.yaml" --lang csharp \
+    --in "$ROOT/tests/conformance/lib/null_elements.yaml" --out "$WORK/nulls" )
+rm "$WORK/nulls/Program.cs"
+cp "$ROOT/tests/conformance/csharp/NullElements.cs" "$WORK/nulls/"
+dbuild "$WORK/nulls"
+dotnet "$WORK/nulls/bin/Debug/net8.0/harness.dll" \
+    || { echo "FAIL: a null array element did not encode as the element default"; exit 1; }
+
 # S7.3 x S7.4, array wrapper (generator#174 + generator#175): "An occurrence
 # skipped under S7.3 is not an occurrence for this clause: a correctly typed
 # earlier occurrence survives a mis-typed later one." somestringarray (id 18) is

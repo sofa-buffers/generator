@@ -158,6 +158,11 @@ uses the same class; its elements may be stored narrower than `long` (a
 `byte[]` for an enum whose values fit 8 bits), so assigning a constant to an
 element takes a cast: `m.levels[0] = (byte) Level.MAX`.
 
+## Missing array elements
+
+A `null` in a list of strings, blobs, structs, unions or arrays is encoded like an
+element at its default, so the array keeps its length.
+
 ## Errors
 
 Every entry point that can be refused declares a **checked** exception, and

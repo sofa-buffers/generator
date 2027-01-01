@@ -1317,30 +1317,34 @@ public sealed class Positions {
         if (this.e_rows.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, "e_rows: array count above schema capacity 2");
         os.WriteSequenceBeginLazy(15);
         for (int _i0 = 0, _n0 = this.e_rows.Count; _i0 < _n0; _i0++) {
-            if (this.e_rows[_i0].Count != 0 || _i0 == _n0 - 1) {
-                if (this.e_rows[_i0].Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"e_rows[{_i0}]: array count above schema capacity 2");
-                os.WriteArraySigned(_i0, global::System.Array.ConvertAll(this.e_rows[_i0].ToArray(), _x => (short)_x));
+            var _e0 = this.e_rows[_i0] ?? new global::System.Collections.Generic.List<Short>();
+            if (_e0.Count != 0 || _i0 == _n0 - 1) {
+                if (_e0.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"e_rows[{_i0}]: array count above schema capacity 2");
+                os.WriteArraySigned(_i0, global::System.Array.ConvertAll(_e0.ToArray(), _x => (short)_x));
             }
         }
         os.WriteSequenceEnd();
         if (this.b_rows.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, "b_rows: array count above schema capacity 2");
         os.WriteSequenceBeginLazy(16);
         for (int _i0 = 0, _n0 = this.b_rows.Count; _i0 < _n0; _i0++) {
-            if (this.b_rows[_i0].Count != 0 || _i0 == _n0 - 1) {
-                if (this.b_rows[_i0].Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"b_rows[{_i0}]: array count above schema capacity 2");
-                os.WriteArrayUnsigned(_i0, global::System.Array.ConvertAll(this.b_rows[_i0].ToArray(), _x => (ulong)_x));
+            var _e0 = this.b_rows[_i0] ?? new global::System.Collections.Generic.List<Bits64>();
+            if (_e0.Count != 0 || _i0 == _n0 - 1) {
+                if (_e0.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"b_rows[{_i0}]: array count above schema capacity 2");
+                os.WriteArrayUnsigned(_i0, global::System.Array.ConvertAll(_e0.ToArray(), _x => (ulong)_x));
             }
         }
         os.WriteSequenceEnd();
         if (this.e_cube.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, "e_cube: array count above schema capacity 2");
         os.WriteSequenceBeginLazy(17);
         for (int _i0 = 0, _n0 = this.e_cube.Count; _i0 < _n0; _i0++) {
-            if (this.e_cube[_i0].Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"e_cube[{_i0}]: array count above schema capacity 2");
+            var _e0 = this.e_cube[_i0] ?? new global::System.Collections.Generic.List<global::System.Collections.Generic.List<Positions_ECube>>();
+            if (_e0.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"e_cube[{_i0}]: array count above schema capacity 2");
             os.WriteSequenceBeginLazy(_i0);
-            for (int _i1 = 0, _n1 = this.e_cube[_i0].Count; _i1 < _n1; _i1++) {
-                if (this.e_cube[_i0][_i1].Count != 0 || _i1 == _n1 - 1) {
-                    if (this.e_cube[_i0][_i1].Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"e_cube[{_i0}][{_i1}]: array count above schema capacity 2");
-                    os.WriteArraySigned(_i1, global::System.Array.ConvertAll(this.e_cube[_i0][_i1].ToArray(), _x => (sbyte)_x));
+            for (int _i1 = 0, _n1 = _e0.Count; _i1 < _n1; _i1++) {
+                var _e1 = _e0[_i1] ?? new global::System.Collections.Generic.List<Positions_ECube>();
+                if (_e1.Count != 0 || _i1 == _n1 - 1) {
+                    if (_e1.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"e_cube[{_i0}][{_i1}]: array count above schema capacity 2");
+                    os.WriteArraySigned(_i1, global::System.Array.ConvertAll(_e1.ToArray(), _x => (sbyte)_x));
                 }
             }
             if (_i0 == _n0 - 1) os.WriteSequenceEndKeep(); else os.WriteSequenceEnd();
@@ -1371,12 +1375,14 @@ public sealed class Positions {
         if (this.b_cube.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, "b_cube: array count above schema capacity 2");
         os.WriteSequenceBeginLazy(28);
         for (int _i0 = 0, _n0 = this.b_cube.Count; _i0 < _n0; _i0++) {
-            if (this.b_cube[_i0].Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"b_cube[{_i0}]: array count above schema capacity 2");
+            var _e0 = this.b_cube[_i0] ?? new global::System.Collections.Generic.List<global::System.Collections.Generic.List<Positions_BCube>>();
+            if (_e0.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"b_cube[{_i0}]: array count above schema capacity 2");
             os.WriteSequenceBeginLazy(_i0);
-            for (int _i1 = 0, _n1 = this.b_cube[_i0].Count; _i1 < _n1; _i1++) {
-                if (this.b_cube[_i0][_i1].Count != 0 || _i1 == _n1 - 1) {
-                    if (this.b_cube[_i0][_i1].Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"b_cube[{_i0}][{_i1}]: array count above schema capacity 2");
-                    os.WriteArrayUnsigned(_i1, global::System.Array.ConvertAll(this.b_cube[_i0][_i1].ToArray(), _x => (ushort)_x));
+            for (int _i1 = 0, _n1 = _e0.Count; _i1 < _n1; _i1++) {
+                var _e1 = _e0[_i1] ?? new global::System.Collections.Generic.List<Positions_BCube>();
+                if (_e1.Count != 0 || _i1 == _n1 - 1) {
+                    if (_e1.Count > 2) throw new global::sofab.SofabException(global::sofab.SofabError.Argument, $"b_cube[{_i0}][{_i1}]: array count above schema capacity 2");
+                    os.WriteArrayUnsigned(_i1, global::System.Array.ConvertAll(_e1.ToArray(), _x => (ushort)_x));
                 }
             }
             if (_i0 == _n0 - 1) os.WriteSequenceEndKeep(); else os.WriteSequenceEnd();
