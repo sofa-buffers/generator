@@ -637,12 +637,12 @@ func TestCppSparse(t *testing.T) {
 		"      st: { id: 5, type: struct, fields: { x: { id: 0, type: i32 } } }\n"
 	h := headerFromYAML(t, src, "m.hpp")
 	for _, want := range []string{
-		"if (a != 7) { (void)_os.write(0, a); }",            // scalar guard
-		"if (!s.empty()) {",                                 // string guard (empty default -> empty())
-		"if (!bl.empty()) {",                                // blob guard (empty default -> empty())
-		"std::vector<std::int32_t> nums = {1, 2, 3};",       // native array default materialized
-		"if (nums != std::vector<std::int32_t>{1, 2, 3}) {", // native array whole-omit
-		"(void)_os.writeLazy(5, st);",                       // struct framed lazily (no guard)
+		"if (a != 7) { (void)_os.write(0, a); }",      // scalar guard
+		"if (!s.empty()) {",                           // string guard (empty default -> empty())
+		"if (!bl.empty()) {",                          // blob guard (empty default -> empty())
+		"std::vector<std::int32_t> nums = {1, 2, 3};", // native array default materialized
+		"if (!std::ranges::equal(nums, std::initializer_list<std::int32_t>{1, 2, 3})) {", // native array whole-omit
+		"(void)_os.writeLazy(5, st);", // struct framed lazily (no guard)
 	} {
 		if !strings.Contains(h, want) {
 			t.Errorf("header missing %q", want)
