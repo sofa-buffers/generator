@@ -535,3 +535,18 @@ messages:
 		t.Fatalf("want circular $ref error, got %v", err)
 	}
 }
+
+// `default: ""` on a blob is the empty blob, which is what no default means.
+func TestEmptyBlobDefaultIsNoDefault(t *testing.T) {
+	doc, err := parser.Parse([]byte("version: 1\nmessages: { m: { payload: { b: { id: 0, type: blob, default: \"\" } } } }\n"), "t.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := model.Build(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := s.Messages[0].Fields[0].Default; d != nil {
+		t.Errorf("Default = %#v, want nil", d)
+	}
+}

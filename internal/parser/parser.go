@@ -127,8 +127,11 @@ func normalize(v any) any {
 // against the document's own $defs (JSON-pointer "#/..." form). This is the
 // tree the validator checks: a dangling $ref therefore fails fast (README §1).
 // The original Document is left untouched so generation still sees the shared
-// $ref graph.
+// $ref graph. A $ref where the model does not follow one is refused (checkRefs).
 func (d *Document) Resolve() (any, error) {
+	if errs := checkRefs(d.Root); errs != nil {
+		return nil, d.LocateErrors(errs)
+	}
 	r := &resolver{root: d.Root}
 	out, err := r.resolve(d.Root, "#", map[string]bool{})
 	if err != nil {

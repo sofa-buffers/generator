@@ -1,0 +1,7 @@
+# `enum` may only name an enum in $defs, not the one written in another field.
+version: 1
+messages:
+  probe:
+    payload:
+      a: { id: 0, type: enum, enum: { A: 0, B: 1 } }
+      b: { id: 1, type: enum, enum: { $ref: '#/messages/probe/payload/a/enum' } }

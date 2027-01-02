@@ -257,6 +257,13 @@ Both are local-pointer forms; across files only the whole-definition
 `file.yaml#/$defs/<category>/<Name>` form is accepted (so a cross-file payload
 `$ref` works, a cross-file single-field `$ref` does not).
 
+**A `$ref` anywhere else is refused** (`internal/parser/refs.go`). `Resolve`
+replaces a `$ref` wherever it stands, so the validator would accept one in `items`
+or `count`; the model reads the unresolved document and follows only the forms
+above, so it would build an element without a type or an array without a bound.
+`Resolve` therefore checks the positions first. `enum` and `bits` must name a
+`$defs` type: the model reads their body directly.
+
 **A `$defs` entry may itself be a `$ref`** — an alias — and then declares the
 members of the definition it names: a struct's or union's fields, and (since
 generator#777) an enum's constants or a bitfield's flags. The alias stays its
