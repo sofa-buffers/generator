@@ -44,42 +44,42 @@ messages:
       n:    { id: 0, type: u32, default: 5 }
       s:    { id: 1, type: string, maxlen: 8, default: "ab" }
       b:    { id: 2, type: blob, maxlen: 4, default: "AQI=" }
-      a:    { id: 3, type: array, items: { type: u16, count: 4 }, default: [1, 2] }
-      ss:   { id: 4, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      bs:   { id: 5, type: array, items: { type: blob, count: 3, maxlen: 8 } }
+      a:    { id: 3, type: array, maxcount: 4, items: { type: u16 }, default: [1, 2] }
+      ss:   { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      bs:   { id: 5, type: array, maxcount: 3, items: { type: blob, maxlen: 8 } }
       objs:
         id: 6
         type: array
+        maxcount: 3
         items:
           type: struct
-          count: 3
           fields:
             k:    { id: 0, type: u8 }
-            tags: { id: 1, type: array, items: { type: string, count: 2, maxlen: 4 } }
+            tags: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
       us:
         id: 7
         type: array
+        maxcount: 2
         items:
           type: union
-          count: 2
           oneof:
             p: { id: 0, type: u8 }
             q: { id: 1, type: string, maxlen: 4 }
-      mat:  { id: 8, type: array, items: { type: array, count: 2, items: { type: u8, count: 3 } } }
-      rows: { id: 9, type: array, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }
+      mat:  { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u8 } } }
+      rows: { id: 9, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }
       st:
         id: 10
         type: struct
         fields:
           x:    { id: 0, type: i8, default: -1 }
-          vals: { id: 1, type: array, items: { type: string, count: 2, maxlen: 4 } }
+          vals: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
           in:   { id: 2, type: struct, fields: { y: { id: 0, type: u8 } } }
       u:
         id: 11
         type: union
         oneof:
           d:  { id: 0, type: struct, fields: { z: { id: 0, type: string, maxlen: 4 } } }
-          xs: { id: 1, type: array, items: { type: string, count: 2, maxlen: 4 } }
+          xs: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
 `
 
 var noStdCfgs = []map[string]any{
@@ -208,7 +208,7 @@ version: 1
 messages:
   m:
     payload:
-      a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } }
+      a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } }
 `, map[string]any{"corelib": "rs"})
 	if strings.Contains(m, "_rearm") {
 		t.Errorf("an empty _rearm was emitted or called:\n%s", m)

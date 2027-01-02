@@ -27,7 +27,7 @@ type BoundsInfo struct {
 	HasDynArray  bool
 	HasDynString bool
 	HasDynBlob   bool
-	MaxCount     int64 // largest schema `count` over all reachable arrays
+	MaxCount     int64 // largest schema `maxcount` over all reachable arrays
 	MaxStringLen int64 // largest schema `maxlen` over all reachable strings
 	MaxBlobLen   int64 // largest schema `maxlen` over all reachable blobs
 }

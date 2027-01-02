@@ -54,7 +54,7 @@ backend can get one right and the next wrong:
     objs   array<struct>               the MERGING half
     uni    union                       one option held (§7.4.1)
 
-Every array is schema-bounded (`count`, and `maxlen` on the payload elements) so
+Every array is schema-bounded (`maxcount`, and `maxlen` on the payload elements) so
 the statically bounded profiles — C, C++ `corelib: c-cpp`, Rust `no_std` — can
 build it too. This concern is not gated on `dynamic_arrays`: replacement is
 semantics, not storage, and a heapless container clears just as well as a
@@ -120,16 +120,16 @@ def emit_schema() -> int:
     print("# Every array is bounded so the statically sized profiles can build it.")
     print(f"  {MSG}:")
     print("    payload:")
-    print(f"      nums:   {{ id: {NUMS}, type: array, items: {{ type: u32, count: 4 }} }}")
+    print(f"      nums:   {{ id: {NUMS}, type: array, maxcount: 4, items: {{ type: u32 }} }}")
     print(f"      strs:   {{ id: {STRS}, type: array,"
-          " items: { type: string, count: 5, maxlen: 16 } }")
-    print(f"      mat:    {{ id: {MAT}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: u32, count: 4 } } }")
-    print(f"      matstr: {{ id: {MATSTR}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: string, count: 3, maxlen: 8 } } }")
-    print(f"      deep:   {{ id: {DEEP}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: array, count: 2, items: { type: u32, count: 3 } } } }")
-    print(f"      objs:   {{ id: {OBJS}, type: array, items: {{ type: struct, count: 2,"
+          " maxcount: 5, items: { type: string, maxlen: 16 } }")
+    print(f"      mat:    {{ id: {MAT}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 4, items: { type: u32 } } }")
+    print(f"      matstr: {{ id: {MATSTR}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 3, items: { type: string, maxlen: 8 } } }")
+    print(f"      deep:   {{ id: {DEEP}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } } }")
+    print(f"      objs:   {{ id: {OBJS}, type: array, maxcount: 2, items: {{ type: struct,"
           " fields: { x: { id: 0, type: i32 }, y: { id: 1, type: i32 } } } }")
     print(f"      uni:    {{ id: {UNI}, type: union, default_id: 0, oneof: {{"
           " n: { id: 0, type: u32 },"

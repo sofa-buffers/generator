@@ -78,7 +78,7 @@ func (g *gen) javaDefaultValue(f *ir.Field) string {
 // It is used both to materialize the field default and, in serialize, as the RHS to
 // compare against for whole-array omission.
 //
-// A declared `count: N` takes no part in it. `count` is a CAPACITY, never a
+// A declared `maxcount: N` takes no part in it. `maxcount` is a CAPACITY, never a
 // length (MESSAGE_SPEC §3): it never reaches the wire, so a default shorter than
 // N stands exactly as written rather than being tail-padded to N, and a count:N
 // array with no declared default is simply the EMPTY array.
@@ -316,7 +316,7 @@ func maskTo(expr string, hi uint64) string {
 // primArrayBase gives the element), exactly as the schema wrote it.
 // ("", false) when there is no default.
 //
-// A declared `count: N` contributes nothing: `count` is a CAPACITY, not a length
+// A declared `maxcount: N` contributes nothing: `maxcount` is a CAPACITY, not a length
 // (MESSAGE_SPEC §3), so a short default is NOT tail-padded to N and a count:N
 // array with no default has no literal at all — its value is the empty array,
 // which is also what an absent field decodes back to. Padding here would make an
@@ -472,8 +472,8 @@ func (g *gen) javaInit(f *ir.Field) string {
 				return " = new ArrayList<>(" + lit + ")"
 			}
 		}
-		// A wrapper array starts EMPTY, with or without a declared `count: N`:
-		// `count` is a capacity, not a length (MESSAGE_SPEC §3), so a fresh count:N
+		// A wrapper array starts EMPTY, with or without a declared `maxcount: N`:
+		// `maxcount` is a capacity, not a length (MESSAGE_SPEC §3), so a fresh count:N
 		// array holds no elements and an absent field decodes back to none.
 		return " = new ArrayList<>()"
 	case ir.KindString:

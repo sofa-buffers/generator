@@ -32,16 +32,16 @@ messages:
           num:   { id: 0, type: u16, default: 5 }
           s:     { id: 1, type: string, maxlen: 8 }
           pt:    { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-          arr:   { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:   { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           bl:    { id: 5, type: blob, maxlen: 4 }
           inner: { id: 6, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: i8, default: -2 } } }
           f:     { id: 7, type: fp32, default: 1.5 }
-          flags: { id: 8, type: array, items: { type: boolean, count: 2 } }
+          flags: { id: 8, type: array, maxcount: 2, items: { type: boolean } }
       z: { id: 1, type: union, default_id: 0, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: u8, default: 3 } } }
-      v: { id: 2, type: array, items: { type: union, count: 3, default_id: 1, oneof: { a: { id: 0, type: u8 }, p: { id: 1, type: struct, fields: { q: { id: 0, type: u8, default: 9 } } } } } }
+      v: { id: 2, type: array, maxcount: 3, items: { type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, p: { id: 1, type: struct, fields: { q: { id: 0, type: u8, default: 9 } } } } } }
       pf: { id: 4, type: union, default_id: 1, oneof: { $ref: "#/$defs/union/Pick" } }
-      pe: { id: 5, type: array, items: { type: union, count: 3, oneof: { $ref: "#/$defs/union/Pick" } } }
+      pe: { id: 5, type: array, maxcount: 3, items: { type: union, oneof: { $ref: "#/$defs/union/Pick" } } }
 `
 
 const unionDir = "src/main/kotlin/message/"
@@ -151,11 +151,11 @@ func TestKotlinUnionEncodeArms(t *testing.T) {
 		"NUM_ID -> {\n                os.writeUnsigned(0, this._num.toLong())\n            }",
 		"S_ID -> {\n                os.writeString(1, this._s, 8)\n            }",
 		"PT_ID -> {\n                os.writeSequenceBeginLazy(2); this._pt!!.serialize(os); os.writeSequenceEnd()\n            }",
-		"ARR_ID -> {\n                if (this._arr.size > 4) throw SofabException(SofabError.ARGUMENT, \"arr: more than count 4 elements\")\n                os.writeArrayUnsigned(3, this._arr.asShortArray())\n            }",
+		"ARR_ID -> {\n                if (this._arr.size > 4) throw SofabException(SofabError.ARGUMENT, \"arr: more than maxcount 4 elements\")\n                os.writeArrayUnsigned(3, this._arr.asShortArray())\n            }",
 		"BL_ID -> {\n                if (this._bl.size > 4) throw SofabException(SofabError.ARGUMENT, \"bl: longer than maxlen 4 bytes\")\n                os.writeBlob(5, this._bl)\n            }",
 		"os.writeSequenceBeginLazy(6); this._inner!!.serialize(os); os.writeSequenceEndKeep()",
 		"F_ID -> {\n                os.writeFp32(7, this._f)\n            }",
-		"FLAGS_ID -> {\n                if (this._flags.size > 2) throw SofabException(SofabError.ARGUMENT, \"flags: more than count 2 elements\")\n                os.writeArrayUnsigned(8, Seq.boolsToBytes(this._flags))\n            }")
+		"FLAGS_ID -> {\n                if (this._flags.size > 2) throw SofabException(SofabError.ARGUMENT, \"flags: more than maxcount 2 elements\")\n                os.writeArrayUnsigned(8, Seq.boolsToBytes(this._flags))\n            }")
 	strs := ser[strings.Index(ser, "STRS_ID ->"):strings.Index(ser, "BL_ID ->")]
 	mustContain(t, "M_U.serialize strs", strs, "= this._strs!!", "os.writeSequenceBeginLazy(4)", "os.writeSequenceEndKeep()", "os.writeString(_i0, _e0, 4)")
 	// No ≠-default guard on any forced option (the bound guards above are not one).

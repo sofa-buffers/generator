@@ -16,7 +16,7 @@ public class Names {
     /** @see Opts */
     public long opts;
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Word
      */
@@ -28,7 +28,7 @@ public class Names {
      *
      * @throws SofabException with {@code ARGUMENT} when a field holds a value
      *         past its schema bound (a string or blob over its maxlen in
-     *         UTF-8 bytes, an array over its count, an integer, enum or
+     *         UTF-8 bytes, an array over its maxcount, an integer, enum or
      *         bitfield outside its declared width); the value is never
      *         written, clamped or masked
      * @throws IOException on buffer overflow or sink failure

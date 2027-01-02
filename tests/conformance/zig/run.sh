@@ -47,7 +47,7 @@ messages:
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
-  vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
+  vecsa: { payload: { a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } } } }
 YAML
 # The decode-side message (generator#444). Printed by the driver that asserts
 # against it, so the ids it declares and the ids that driver expects to read
@@ -149,12 +149,12 @@ OUT=$(printf '%s' "$IN" | "$WORK/ex/zig-out/bin/harness" encode myfirstmessage |
 echo "$OUT" | grep -q '"someu64":18446744073709551614' || { echo "FAIL: u64 round-trip"; exit 1; }
 echo "$OUT" | grep -q '"deepint":99' || { echo "FAIL: nested struct round-trip"; exit 1; }
 echo "$OUT" | grep -q '"someblob":\[1,2,3,4\]' || { echo "FAIL: blob round-trip"; exit 1; }
-# somestringarray declares count: 5, but `count` is a CAPACITY, never a length
+# somestringarray declares maxcount: 5, but `maxcount` is a CAPACITY, never a length
 # (MESSAGE_SPEC S3, documentation af536c4): the wire carries 0..5 elements and
 # the wire count IS the length. Three strings in, three strings back -- nothing
 # is filled in at [M, N). The five-element form asserted here before pinned the
-# superseded fixed-length reading of `count`.
-echo "$OUT" | grep -q '"somestringarray":\["a","bb","ccc"\]' || { echo "FAIL: string array round-trip (count:5 is a capacity, not a length)"; exit 1; }
+# superseded fixed-length reading of `maxcount`.
+echo "$OUT" | grep -q '"somestringarray":\["a","bb","ccc"\]' || { echo "FAIL: string array round-trip (maxcount:5 is a capacity, not a length)"; exit 1; }
 echo "$OUT" | grep -q '"somefp32":1.5' || { echo "FAIL: fp32 round-trip"; exit 1; }
 echo "==> round-trip OK"
 
@@ -202,8 +202,8 @@ zig_build "$WORK/reuse.yaml" "$WORK/reuse" >/dev/null
 python3 "$ROOT/tests/conformance/lib/check_reused_destination.py" "zig: own schema" \
     -- "$WORK/reuse/zig-out/bin/harness" || exit 1
 
-# `count` is a CAPACITY, never a length (MESSAGE_SPEC S3, documentation af536c4).
-# someuintarray declares count: 4 (id 15 -> header 0x7b). Two things follow, and
+# `maxcount` is a CAPACITY, never a length (MESSAGE_SPEC S3, documentation af536c4).
+# someuintarray declares maxcount: 4 (id 15 -> header 0x7b). Two things follow, and
 # both are asserted here because each was the opposite before:
 #   - the wire count M IS the length: a 2-element wire decodes to 2 elements, not
 #     to 4 with the tail refilled from the schema count;
@@ -221,7 +221,7 @@ OUT=$(printf '%s' '{"someuintarray":[1,2,0,0]}' | "$WORK/ex/zig-out/bin/harness"
 echo "$OUT" | grep -q '"someuintarray":\[1,2,0,0\]' || { echo "FAIL: a trailing default run must stay on the wire; got: $OUT"; exit 1; }
 echo "==> count-is-capacity OK"
 
-# Over-count scalar array (generator#100): someuintarray declares count: 4
+# Over-count scalar array (generator#100): someuintarray declares maxcount: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
 # INVALID per MESSAGE_SPEC 3+7 (decode exits non-zero); exactly 4 still decode.
 echo "==> over-count scalar array must reject (generator#100)"
@@ -235,8 +235,8 @@ echo "==> over-count reject OK"
 
 # Fixlen-array element subtype decides BEFORE the schema count bound
 # (CORELIB_PLAN S4.8, generator#259 / Crucible F-0042). somefloatarray declares
-# fp32 with count: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
-# array carries a fixlen_word after its count: 20 = 4-byte elements (fp32),
+# fp32 with maxcount: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
+# array carries a fixlen_word after its maxcount: 20 = 4-byte elements (fp32),
 # 41 = 8-byte elements (fp64).
 #
 #   fp64 header, count 5 at the fp32-declared id: the subtype contradicts the
@@ -333,7 +333,7 @@ fi
 grep -q "IncompleteMessage" "$WORK/imt.err" || { echo "FAIL: in-bound(16==16)+truncated must be IncompleteMessage; got:"; cat "$WORK/imt.err"; exit 1; }
 echo "==> maxlen/truncation ordering OK"
 
-# Over-index wrapper array (generator#142): somestringarray declares count: 5
+# Over-index wrapper array (generator#142): somestringarray declares maxcount: 5
 # (id 18). A string element with a wire index >= 5 is INVALID for every target
 # (MESSAGE_SPEC S5.1/S7), never grown-into -- which also bounds an over-index
 # heap-amplification DoS. Wire: 96 01 (sequence_begin id 18) 2a (string id 5,
@@ -415,7 +415,7 @@ version: 1
 messages:
   skiprepro:
     payload:
-      a:    { id: 2, type: array, items: { type: u32, count: 4 } }
+      a:    { id: 2, type: array, maxcount: 4, items: { type: u32 } }
       keep: { id: 4, type: u32 }
 YAML
 zig_build "$WORK/skiprepro.yaml" "$WORK/sk"
@@ -567,7 +567,7 @@ done
 # the wrapper before it checks the wire type.
 # Wire: 96 01 (seq start id 18) 02 0a 61 (string id 0 "a") 07 (seq end)
 #       90 01 (id 18, UNSIGNED) 05
-# Asserted as a prefix: every profile renders ["a"] now that `count` adds no
+# Asserted as a prefix: every profile renders ["a"] now that `maxcount` adds no
 # elements, but a fixed-capacity target that still padded would print ["a","",...].
 echo "==> mis-typed later occurrence must not clear the array (MESSAGE_SPEC S7.4, generator#175)"
 printf '\226\001\002\012\141\007\220\001\005' > "$WORK/skipped_occ_array.bin"
@@ -624,8 +624,8 @@ version: 1
 messages:
   probe:
     payload:
-      string_array: { id: 200, type: array, items: { type: string, count: 8, maxlen: 64 } }
-      blob_array: { id: 201, type: array, items: { type: blob, count: 8, maxlen: 64 } }
+      string_array: { id: 200, type: array, maxcount: 8, items: { type: string, maxlen: 64 } }
+      blob_array: { id: 201, type: array, maxcount: 8, items: { type: blob, maxlen: 64 } }
       a: { id: 0, type: string, maxlen: 64 }
       b: { id: 1, type: string, maxlen: 64 }
       c: { id: 2, type: string, maxlen: 64 }
@@ -1149,7 +1149,7 @@ python3 "$ROOT/tests/conformance/lib/check_union.py" "Zig" --sizes 1 \
     -- "$WORK/union/zig-out/bin/harness"
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.
@@ -1235,7 +1235,7 @@ for surface in decode streamdecode; do
 done
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-# string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 echo "==> an over-bound value is refused at encode (generator#656)"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --self-test

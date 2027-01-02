@@ -1,7 +1,7 @@
 # The bench's SECOND schema: the one the receiver caps can be seen in.
 #
 # `examples/messages/realworld/vehicle_telemetry.yaml` — the schema every other
-# row measures — bounds every array with `count` and every string/blob with
+# row measures — bounds every array with `maxcount` and every string/blob with
 # `maxlen`. That is deliberate (it is what lets the footprint rows generate at
 # all), but it means no field there is schema-UNBOUNDED, and a receiver cap
 # governs unbounded fields only (CORELIB_PLAN §6.2.1, ARCHITECTURE §9.5). On that
@@ -13,7 +13,7 @@
 # kind a cap can govern appears here WITHOUT its schema bound:
 #
 #   * a scalar `string` and a scalar `blob`   -> max_dyn_string_len / _blob_len
-#   * a native scalar array with no `count`   -> max_dyn_array_count, at the count
+#   * a native scalar array with no `maxcount`   -> max_dyn_array_count, at the count
 #                                                header (ARCHITECTURE §9.5 shape A)
 #   * a matrix whose outer AND inner arrays are unbounded -> the row's index, then
 #                                                the row's own element count
@@ -67,7 +67,8 @@ messages:
         id: 6
         type: array
         description: "One CRC per segment; schema-bounded"
-        items: { type: u32, count: 4 }
+        maxcount: 4
+        items: { type: u32 }
 
       # --- unbounded matrix: the row index, then the row's own count -----------
       channel_mv:
@@ -95,7 +96,8 @@ messages:
         id: 10
         type: array
         description: "Operator labels; schema-bounded in count and in element length"
-        items: { type: string, count: 3, maxlen: 12 }
+        maxcount: 3
+        items: { type: string, maxlen: 12 }
 
       # --- unbounded sequence array: no count header, so the cap binds the index
       events:

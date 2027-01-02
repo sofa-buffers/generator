@@ -56,8 +56,8 @@ func TestMaxSizeUnionIsItsLargestOption(t *testing.T) {
 		"          n: { id: 0, type: u8 }\n"+ // 1 + 2
 		"          s: { id: 1, type: string, maxlen: 10 }\n"+ // 1 + 1 + 10
 		"          v: { id: 2, type: u64 }\n"+ // 1 + 10
-		"      l:\n        id: 1\n        type: array\n        items:\n"+
-		"          type: union\n          count: 2\n          oneof:\n"+
+		"      l:\n        id: 1\n        type: array\n        maxcount: 2\n        items:\n"+
+		"          type: union\n          oneof:\n"+
 		"            a: { id: 0, type: u32 }\n"+ // 1 + 5
 		"            b: { id: 1, type: string, maxlen: 3 }\n") // 1 + 1 + 3
 	if err != nil {
@@ -161,7 +161,7 @@ func TestMaxMessageSizeCeiling(t *testing.T) {
 	// A bounded schema keeps its computed size — the ceiling does not replace a
 	// number the schema can supply.
 	bounded, err := buildIRFromSource(t, "version: 1\nmessages:\n  m:\n    payload:\n"+
-		"      a: { id: 0, type: array, items: { type: u32, count: 4 } }\n")
+		"      a: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n")
 	if err != nil {
 		t.Fatal(err)
 	}

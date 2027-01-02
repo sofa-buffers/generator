@@ -14,16 +14,16 @@ const reuseSrc = `version: 1
 messages:
   m:
     payload:
-      a:  { id: 0, type: array, items: { type: u16, count: 4 } }
-      w:  { id: 1, type: array, items: { type: u64, count: 4 } }
+      a:  { id: 0, type: array, maxcount: 4, items: { type: u16 } }
+      w:  { id: 1, type: array, maxcount: 4, items: { type: u64 } }
       b:  { id: 2, type: blob, maxlen: 8 }
-      sa: { id: 3, type: array, items: { type: string, count: 2, maxlen: 4 } }
-      ra: { id: 4, type: array, items: { type: struct, count: 2, fields: { t: { id: 0, type: array, items: { type: u8, count: 2 } } } } }
-      ua: { id: 5, type: array, items: { type: union, count: 2, default_id: 0, oneof: { p: { id: 0, type: u8 } } } }
-      mx: { id: 6, type: array, items: { type: array, count: 2, items: { type: u8, count: 2 } } }
-      mw: { id: 7, type: array, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }
-      st: { id: 8, type: struct, fields: { ta: { id: 0, type: array, items: { type: i32, count: 2 } } } }
-      un: { id: 9, type: union, default_id: 0, oneof: { xs: { id: 0, type: array, items: { type: u16, count: 2 } } } }
+      sa: { id: 3, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
+      ra: { id: 4, type: array, maxcount: 2, items: { type: struct, fields: { t: { id: 0, type: array, maxcount: 2, items: { type: u8 } } } } }
+      ua: { id: 5, type: array, maxcount: 2, items: { type: union, default_id: 0, oneof: { p: { id: 0, type: u8 } } } }
+      mx: { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: u8 } } }
+      mw: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }
+      st: { id: 8, type: struct, fields: { ta: { id: 0, type: array, maxcount: 2, items: { type: i32 } } } }
+      un: { id: 9, type: union, default_id: 0, oneof: { xs: { id: 0, type: array, maxcount: 2, items: { type: u16 } } } }
 `
 
 // visitorBody is the text of the flat visitor class of raw type name `raw`.
@@ -133,7 +133,7 @@ func TestTSReuseEmitsNoDeadStatement(t *testing.T) {
 	flat := genTSWith(t, "version: 1\nmessages:\n  flat:\n    payload:\n"+
 		"      x: { id: 0, type: u8 }\n"+
 		"      s: { id: 1, type: string, maxlen: 4 }\n"+
-		"      a: { id: 2, type: array, items: { type: u16, count: 2 } }\n", map[string]any{})
+		"      a: { id: 2, type: array, maxcount: 2, items: { type: u16 } }\n", map[string]any{})
 	vis := visitorBody(t, flat, "Flat")
 	if !strings.Contains(vis, "this._c") {
 		t.Fatalf("a flat message's hooks still COMPARE against the cursor:\n%s", vis)
@@ -164,7 +164,7 @@ func TestTSReuseEmitsNoDeadStatement(t *testing.T) {
 	// No string, no blob: nothing in the visitor touches the accumulator.
 	noPayload := genTSWith(t, "version: 1\nmessages:\n  nums:\n    payload:\n"+
 		"      x: { id: 0, type: u8 }\n"+
-		"      a: { id: 1, type: array, items: { type: u16, count: 2 } }\n", map[string]any{})
+		"      a: { id: 1, type: array, maxcount: 2, items: { type: u16 } }\n", map[string]any{})
 	if nv := visitorBody(t, noPayload, "Nums"); strings.Contains(nv, "this.a.release()") {
 		t.Errorf("no payload field reaches the accumulator, so there is nothing to release:\n%s", nv)
 	}

@@ -132,40 +132,40 @@ messages:
             description: "Feature B flag at bit 1"
 
       # --- Arrays: fixed-count, grouped by element type ------------------------
-      # `items.count` is the length; `items.maxlen` bounds each variable-length
+      # `maxcount` is the length; `items.maxlen` bounds each variable-length
       # element so fixed-storage targets can size buffers. Numeric arrays use the
       # array wire types (u/i/fp); string/blob arrays lower to sequences.
       someuintarray:
         id: 15
         type: array
         description: "Fixed array of 4 unsigned 32-bit integers"
+        maxcount: 4
         items:
           type: u32
-          count: 4
         default: [0, 1, 1000, 4294967295]
       someintarray:
         id: 16
         type: array
         description: "Fixed array of 5 signed 32-bit integers"
+        maxcount: 5
         items:
           type: i32
-          count: 5
         default: [10, 20, 300, 4000, 50000]
       somefloatarray:
         id: 17
         type: array
         description: "Fixed array of 3 32-bit floats"
+        maxcount: 3
         items:
           type: fp32
-          count: 3
         default: [0.0, -1.5, 3.25]
       somestringarray:
         id: 18
         type: array
         description: "Fixed array of 5 strings"
+        maxcount: 5
         items:
           type: string
-          count: 5
           maxlen: 16                       # caps the encoded byte length (per element)
         # No `default` here, nor on someblobarray below. A string or blob element
         # is lowered to a WRAPPER SEQUENCE, and no target materializes a default
@@ -177,9 +177,9 @@ messages:
         id: 19
         type: array
         description: "Fixed array of 3 byte blobs"
+        maxcount: 3
         items:
           type: blob
-          count: 3
           maxlen: 8                        # caps the encoded byte length (per element)
 
       # --- Struct (nested) -----------------------------------------------------
@@ -258,9 +258,9 @@ messages:
             id: 1
             type: array
             description: "An array living inside a struct"
+            maxcount: 4
             items:
               type: u16
-              count: 4
             default: [1, 2, 3, 4]
 
       # --- Array of structs ----------------------------------------------------
@@ -269,9 +269,9 @@ messages:
         id: 23
         type: array
         description: "Array of up to 3 point structs"
+        maxcount: 3
         items:
           type: struct
-          count: 3
           fields:
             x:
               id: 0
@@ -288,12 +288,12 @@ messages:
         id: 24
         type: array
         description: "Array of up to 2 rows, each up to 4 u32"
+        maxcount: 2
         items:
           type: array
-          count: 2
+          maxcount: 4
           items:
             type: u32
-            count: 4
 
       # --- Array of unions -----------------------------------------------------
       # items.type: union -> wrapper sequence of union sequences.
@@ -301,9 +301,9 @@ messages:
         id: 25
         type: array
         description: "Array of up to 2 variant values"
+        maxcount: 2
         items:
           type: union
-          count: 2
           default_id: 0
           oneof:
             asint:
@@ -320,9 +320,9 @@ messages:
         id: 26
         type: array
         description: "Array of up to 4 colors"
+        maxcount: 4
         items:
           type: enum
-          count: 4
           enum:
             RED: 0
             GREEN: 1
@@ -335,9 +335,9 @@ messages:
         id: 27
         type: array
         description: "Array of up to 8 boolean flags"
+        maxcount: 8
         items:
           type: boolean
-          count: 8
         default: [true, true, false]
 
       # --- Array of bitfield ---------------------------------------------------
@@ -346,17 +346,17 @@ messages:
         id: 28
         type: array
         description: "Array of up to 3 flag sets"
+        maxcount: 3
         items:
           type: bitfield
-          count: 3
           bits:
             flagA: { pos: 0 }
             flagB: { pos: 1 }
 
       # --- Map = array of key/value structs, dynamic length --------------------
-      # A map is just an array of {key, value} structs. `count` is OMITTED here:
+      # A map is just an array of {key, value} structs. `maxcount` is OMITTED here:
       # the collection is dynamic (heap targets). A heap-less target would add a
-      # `count` (capacity) so the buffer can be pre-sized. `count` never goes on
+      # `maxcount` (capacity) so the buffer can be pre-sized. `maxcount` never goes on
       # the wire either way.
       somemap:
         id: 29

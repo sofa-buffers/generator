@@ -38,7 +38,7 @@ func buildExampleIR(t *testing.T) *ir.Schema {
 	// The shared example intentionally leaves `somemap` unbounded (a dynamic map
 	// for heap targets). The heapless C target requires a bound on every array
 	// (checkBounded rejects unbounded fields), so give it an explicit capacity —
-	// exactly what a C-target schema author does. `count` never reaches the wire,
+	// exactly what a C-target schema author does. `maxcount` never reaches the wire,
 	// so this does not affect the shared conformance vectors.
 	boundArrayField(s, "somemap", 8)
 	if err := analysis.Analyze(s); err != nil {
@@ -236,7 +236,7 @@ func TestUnboundedFieldsRejected(t *testing.T) {
 		{"string array no count",
 			"version: 1\nmessages:\n  m: { payload: { a: { id: 0, type: array, items: { type: string, maxlen: 8 } } } }", "a", "count"},
 		{"string array no element maxlen",
-			"version: 1\nmessages:\n  m: { payload: { a: { id: 0, type: array, items: { type: string, count: 4 } } } }", "a", "element maxlen"},
+			"version: 1\nmessages:\n  m: { payload: { a: { id: 0, type: array, maxcount: 4, items: { type: string } } } }", "a", "element maxlen"},
 		{"struct array no count",
 			"version: 1\nmessages:\n  m: { payload: { a: { id: 0, type: array, items: { type: struct, fields: { x: { id: 0, type: u8 } } } } } }", "a", "count"},
 		{"unbounded string inside nested struct",
@@ -270,8 +270,8 @@ messages:
     payload:
       s:    { id: 0, type: string, maxlen: 16 }
       b:    { id: 1, type: blob, maxlen: 8 }
-      a:    { id: 2, type: array, items: { type: u32, count: 4 } }
-      sa:   { id: 3, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      a:    { id: 2, type: array, maxcount: 4, items: { type: u32 } }
+      sa:   { id: 3, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
 `)
 	if err != nil {
 		t.Fatalf("a fully bounded schema must generate: %v", err)
@@ -292,7 +292,7 @@ messages:
     payload:
       s:    { id: 0, type: string, maxlen: 4 }
       b:    { id: 1, type: blob, maxlen: 4 }
-      arr:  { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      arr:  { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
 `)
 	h := files["m_sofab.h"]
 	for _, want := range []string{
@@ -371,9 +371,9 @@ messages:
       sa:
         id: 3
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             ab: { id: 0, type: blob, maxlen: 8, default: "SGk=" }
 `)
@@ -407,8 +407,8 @@ version: 1
 messages:
   m:
     payload:
-      ba: { id: 0, type: array, items: { type: blob, count: 3, maxlen: 4 } }
-      sa: { id: 1, type: array, items: { type: string, count: 2, maxlen: 8 } }
+      ba: { id: 0, type: array, maxcount: 3, items: { type: blob, maxlen: 4 } }
+      sa: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 8 } }
 `)
 	h, c := files["m_sofab.h"], files["m_sofab.c"]
 	if !strings.Contains(h, "struct { uint8_t len; uint8_t buf[4]; } items[3];") {
@@ -441,9 +441,9 @@ version: 1
 messages:
   m:
     payload:
-      sa: { id: 0, type: array, items: { type: string, count: 4, maxlen: 8 } }
-      ba: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 8 } }
-      pa: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }
+      sa: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
+      ba: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 8 } }
+      pa: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
 `)
 	c := files["m_sofab.c"]
 	for _, want := range []string{
@@ -543,7 +543,7 @@ messages:
 	}
 }
 
-// TestCompactArraySized: MESSAGE_SPEC §3 makes `count: N` the array's CAPACITY
+// TestCompactArraySized: MESSAGE_SPEC §3 makes `maxcount: N` the array's CAPACITY
 // and the wire count M its LENGTH — no element is elided, and no decoder refills
 // [M, N). The C backend writes no encode logic of its own; it hands object.c a
 // descriptor, and a plain SOFAB_OBJECT_FIELD_ARRAY derives the count structurally
@@ -556,10 +556,10 @@ version: 1
 messages:
   m:
     payload:
-      u8s:  { id: 0, type: array, items: { type: u8,   count: 4 } }
-      u32s: { id: 1, type: array, items: { type: u32,  count: 4 } }
-      f64s: { id: 2, type: array, items: { type: fp64, count: 3 } }
-      wide: { id: 3, type: array, items: { type: u16,  count: 400 } }
+      u8s:  { id: 0, type: array, maxcount: 4, items: { type: u8 } }
+      u32s: { id: 1, type: array, maxcount: 4, items: { type: u32 } }
+      f64s: { id: 2, type: array, maxcount: 3, items: { type: fp64 } }
+      wide: { id: 3, type: array, maxcount: 400, items: { type: u16 } }
 `)
 	h, c := files["m_sofab.h"], files["m_sofab.c"]
 	// The length must be at least as wide as one element: it sits immediately
@@ -595,7 +595,7 @@ messages:
 }
 
 // TestWrapperHolderSized: MESSAGE_SPEC §5.1 gives a wrapper array the length
-// *highest present id + 1*, i.e. any of 0..N, with `count` bounding it only. A C
+// *highest present id + 1*, i.e. any of 0..N, with `maxcount` bounding it only. A C
 // holder materializes all N slots, so without a length member it can express
 // nothing but 0 (every slot default — the enclosing object omits the field) and
 // N. The holder therefore leads with an element-count member and is emitted as
@@ -607,10 +607,10 @@ version: 1
 messages:
   m:
     payload:
-      sa: { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      pa: { id: 1, type: array, items: { type: struct, count: 3, fields: { x: { id: 0, type: i32 } } } }
-      wa: { id: 2, type: array, items: { type: struct, count: 3, fields: { x: { id: 0, type: u64 } } } }
-      na: { id: 3, type: array, items: { type: array,  count: 2, items: { type: string, count: 2, maxlen: 4 } } }
+      sa: { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      pa: { id: 1, type: array, maxcount: 3, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
+      wa: { id: 2, type: array, maxcount: 3, items: { type: struct, fields: { x: { id: 0, type: u64 } } } }
+      na: { id: 3, type: array, maxcount: 2, items: { type: array,  maxcount: 2, items: { type: string, maxlen: 4 } } }
 `)
 	h, c := files["m_sofab.h"], files["m_sofab.c"]
 	for _, want := range []string{
@@ -659,8 +659,8 @@ version: 1
 messages:
   m:
     payload:
-      ba:   { id: 0, type: array, items: { type: blob,  count: 3, maxlen: 4 } }
-      rows: { id: 1, type: array, items: { type: array, count: 2, items: { type: u16, count: 3 } } }
+      ba:   { id: 0, type: array, maxcount: 3, items: { type: blob,  maxlen: 4 } }
+      rows: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u16 } } }
 `)
 	h, c := files["m_sofab.h"], files["m_sofab.c"]
 	for _, want := range []string{
@@ -688,7 +688,7 @@ messages:
 	}
 }
 
-// TestArrayDefaultKeepsItsLength: a declared `default` shorter than `count` is an
+// TestArrayDefaultKeepsItsLength: a declared `default` shorter than `maxcount` is an
 // array of ITS OWN length — §3 dropped the padding to N that the fixed-length
 // reading implied. The length lives in the companion member, and sofab_object_init
 // seeds that from the default image (at offset − width), so the image must carry
@@ -701,9 +701,9 @@ version: 1
 messages:
   m:
     payload:
-      few: { id: 0, type: array, items: { type: u32, count: 5 }, default: [1, 2, 3] }
-      zeros: { id: 1, type: array, items: { type: u32, count: 5 }, default: [0, 0, 0] }
-      none:  { id: 2, type: array, items: { type: u32, count: 5 } }
+      few: { id: 0, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2, 3] }
+      zeros: { id: 1, type: array, maxcount: 5, items: { type: u32 }, default: [0, 0, 0] }
+      none:  { id: 2, type: array, maxcount: 5, items: { type: u32 } }
 `)
 	c := files["m_sofab.c"]
 	for _, want := range []string{
@@ -729,16 +729,16 @@ messages:
 // TestHarnessRendersArrayLength: the project harness is what the conformance
 // round-trips run through, so it has to speak the same language as the wire — a
 // JSON array is read into the length member and rendered from it, never from the
-// capacity. Rendering `count` elements would print a decoded 2-of-5 array as five.
+// capacity. Rendering `maxcount` elements would print a decoded 2-of-5 array as five.
 func TestHarnessRendersArrayLength(t *testing.T) {
 	files := genCProject(t, `
 version: 1
 messages:
   m:
     payload:
-      a:  { id: 0, type: array, items: { type: u32, count: 5 } }
-      sa: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      ba: { id: 2, type: array, items: { type: blob, count: 3, maxlen: 4 } }
+      a:  { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      sa: { id: 1, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      ba: { id: 2, type: array, maxcount: 3, items: { type: blob, maxlen: 4 } }
 `)
 	hs := files["harness/main.c"]
 	for _, want := range []string{
@@ -920,7 +920,7 @@ func TestCBitfieldArrayDefaultAtBit63IsUnsignedConstant(t *testing.T) {
 		"messages:\n" +
 		"  bf3:\n" +
 		"    payload:\n" +
-		"      masks: { id: 0, type: array, items: { type: bitfield, count: 2, bits: { low: { pos: 0 }, high: { pos: 63 } } }, default: [1, 9223372036854775808] }\n"
+		"      masks: { id: 0, type: array, maxcount: 2, items: { type: bitfield, bits: { low: { pos: 0 }, high: { pos: 63 } } }, default: [1, 9223372036854775808] }\n"
 	files := genCFromYAML(t, src)
 	all := strings.Join([]string{files["bf3_sofab.h"], files["bf3_sofab.c"]}, "\n")
 
@@ -1178,7 +1178,8 @@ messages:
       flags:
         id: 0
         type: array
-        items: { type: bitfield, count: 3, bits: { ready: { pos: 0 } } }
+        maxcount: 3
+        items: { type: bitfield, bits: { ready: { pos: 0 } } }
 `)
 	h := files["m_sofab.h"]
 	if !strings.Contains(h, "#define MESSAGE_M___FLAGS___READY ((uint32_t)1 << 0)") {
@@ -1324,8 +1325,8 @@ messages:
   m:
     payload:
       flag:  { id: 0, type: boolean }
-      flags: { id: 1, type: array, items: { type: boolean, count: 5 } }
-      rows:  { id: 2, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }
+      flags: { id: 1, type: array, maxcount: 5, items: { type: boolean } }
+      rows:  { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: boolean } } }
 `)
 	h, c := files["m_sofab.h"], files["m_sofab.c"]
 	for _, want := range []string{

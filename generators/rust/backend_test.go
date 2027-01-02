@@ -17,7 +17,7 @@ func exampleSchema(t *testing.T) *ir.Schema { return exampleSchemaOpt(t, false) 
 
 // exampleSchemaBounded is the same example with a capacity on the deliberately
 // count-less `somemap`, which the no_std profile requires in both storage modes.
-// `count` never reaches the wire, so nothing about the encoding changes — the
+// `maxcount` never reaches the wire, so nothing about the encoding changes — the
 // same adjustment tests/conformance/c/run.sh makes for the C target.
 func exampleSchemaBounded(t *testing.T) *ir.Schema { return exampleSchemaOpt(t, true) }
 
@@ -29,10 +29,7 @@ func exampleSchemaOpt(t *testing.T, bound bool) *ir.Schema {
 	}
 	if bound {
 		b = []byte(strings.Replace(string(b),
-			"      somemap:", "      somemap:\n        # bounded for the no_std profile (count never reaches the wire)", 1))
-		b = []byte(strings.Replace(string(b),
-			"            value:\n              id: 1\n              type: u32",
-			"            value:\n              id: 1\n              type: u32\n          count: 8", 1))
+			"      somemap:\n", "      somemap:\n        maxcount: 8\n", 1))
 	}
 	doc, err := parser.Parse(b, "example.yaml")
 	if err != nil {
@@ -107,7 +104,7 @@ func TestRustStructural(t *testing.T) {
 		"pub somefloatarray: Vec<f32>,",                               // bounded fp array
 		"pub someboolarray: Vec<bool>,",                               // bounded bool array
 		"someuintarray: vec![0, 1, 1000, 4294967295],",                // default is an N-element array literal
-		"someboolarray: vec![true, true, false],",                     // the declared default exactly as written -- `count` never pads it
+		"someboolarray: vec![true, true, false],",                     // the declared default exactly as written -- `maxcount` never pads it
 		"if self.someuintarray[..] != [0, 1, 1000, 4294967295][..] {", // omit-guard is a default compare
 		// Over-count rejects (generator#100/#216), then the container is sized to the
 		// count the reject just approved and the wire's M elements are collected into
@@ -208,7 +205,7 @@ func TestRustNoStdCorelibRequiresBounds(t *testing.T) {
 		if err == nil {
 			t.Fatalf("(%v) expected an unbounded-field error", cfg)
 		}
-		if !strings.Contains(err.Error(), "somemap") || !strings.Contains(err.Error(), "no count") {
+		if !strings.Contains(err.Error(), "somemap") || !strings.Contains(err.Error(), "no maxcount") {
 			t.Errorf("(%v) unexpected error: %v", cfg, err)
 		}
 	}
@@ -231,7 +228,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 3 } }
+      barr: { id: 2, type: array, maxcount: 3, items: { type: i32 } }
       b:    { id: 3, type: blob }
       sa:   { id: 4, type: array, items: { type: string } }
       mat:  { id: 5, type: array, items: { type: array, items: { type: u32 } } }
@@ -294,7 +291,7 @@ messages:
 		// binds it (generator#387), and the row's own element count is capped
 		// beside it -- two bounds, id first, both LimitExceeded. The row is still
 		// CLEARED on open even here: §7.4 replacement is a semantics rule, so it does
-		// not depend on the bound being a schema `count` (generator#509). What the
+		// not depend on the bound being a schema `maxcount` (generator#509). What the
 		// missing bound suppresses is the pre-size, and only that.
 		"(sofab::ArrayKind::Unsigned, _Loc::Root_mat, _) => { if let Err(_e) = sofab::seq::check_index(id, sofab::seq::Bound::Cap(MAX_DYN_ARRAY_COUNT)) { self.refuse(_e); self.afill = 0; return; }; if count > MAX_DYN_ARRAY_COUNT { self.lim = true; self.afill = 0; return; }; if self.lim { return; }; if let Err(_e) = sofab::seq::reuse_row(&mut self.m.mat, &mut self.lv[1], id, sofab::seq::Bound::Cap(MAX_DYN_ARRAY_COUNT)) { self.refuse(_e); self.afill = 0; return; } self._ix0 = id as usize; },",
 		"(_Loc::Root_mat, _) => { if self.afill == 0 { return; } self.afill -= 1; if value > 4294967295 { self.inv = true; self.afill = 0; return; }; { if !self.lim { if let Some(_r) = self.m.mat.get_mut(self._ix0) { _r.push(value as u32); }; } }; },",
@@ -379,10 +376,10 @@ messages:
   dyn:
     payload:
       s:    { id: 0, type: string, maxlen: 16 }
-      arr:  { id: 1, type: array, items: { type: u64, count: 4 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 3 } }
+      arr:  { id: 1, type: array, maxcount: 4, items: { type: u64 } }
+      barr: { id: 2, type: array, maxcount: 3, items: { type: i32 } }
       b:    { id: 3, type: blob, maxlen: 8 }
-      sa:   { id: 4, type: array, items: { type: string, count: 4, maxlen: 16 } }
+      sa:   { id: 4, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }
 `
 	n := moduleFromYAML(t, boundedSrc, noStdCfg)
 	for _, notWant := range []string{"MAX_DYN_", "LimitExceeded"} {
@@ -551,7 +548,7 @@ messages:
 	}
 }
 
-// A `count: N` array is fixed-length: the encoder emits only the elements up to
+// A `maxcount: N` array is fixed-length: the encoder emits only the elements up to
 // the last non-default one and the decoder rebuilds the trailing default run
 // from N (MESSAGE_SPEC §3). A dynamic (count-less) array has no N to refill
 // from, so its trailing default elements are significant and must survive.
@@ -572,9 +569,9 @@ version: 1
 messages:
   m:
     payload:
-      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }
-      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }
-      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }
+      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }
+      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }
+      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
       ds: { id: 3, type: array, items: { type: string } }
 `
 	// std profile: rejects.
@@ -649,7 +646,7 @@ messages:
       blbs: { id: 4, type: array, items: { type: blob } }
       objs: { id: 5, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
       rows: { id: 6, type: array, items: { type: array, items: { type: string } } }
-      bstr: { id: 7, type: array, items: { type: string, count: 4 } }
+      bstr: { id: 7, type: array, maxcount: 4, items: { type: string } }
 `
 	m := moduleFromYAML(t, src, map[string]any{})
 	for _, want := range []string{
@@ -705,8 +702,8 @@ version: 1
 messages:
   m:
     payload:
-      strs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 8 } }
-      objs: { id: 1, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u32 } } } }
+      strs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
+      objs: { id: 1, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
 `
 	b := moduleFromYAML(t, bounded, map[string]any{})
 	if strings.Contains(b, "self.lim") {
@@ -735,7 +732,7 @@ messages:
     payload:
       s:  { id: 0, type: string, maxlen: 8 }
       b:  { id: 1, type: blob,   maxlen: 8 }
-      sa: { id: 2, type: array, items: { type: string, count: 3, maxlen: 5 } }
+      sa: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 5 } }
       ds: { id: 3, type: string }
 `
 	// no_std requires a maxlen on every string in both storage modes, so its leg
@@ -782,7 +779,7 @@ messages:
 	}
 }
 
-// MESSAGE_SPEC §3 (af536c4): `count: N` is a CAPACITY, so the wire count M IS the
+// MESSAGE_SPEC §3 (af536c4): `maxcount: N` is a CAPACITY, so the wire count M IS the
 // array's length and nothing that carries a length may be elided. The
 // trailing-default-run trim a fixed-count array used to apply is therefore gone,
 // for every element family and both storage modes -- the value goes to the wire
@@ -794,11 +791,11 @@ version: 1
 messages:
   m:
     payload:
-      fixedu:  { id: 0, type: array, items: { type: u32, count: 5 } }
-      fixedi:  { id: 1, type: array, items: { type: i16, count: 4 } }
-      fixedf32: { id: 2, type: array, items: { type: fp32, count: 3 } }
-      fixedf64: { id: 3, type: array, items: { type: fp64, count: 3 } }
-      fixedb:  { id: 4, type: array, items: { type: boolean, count: 3 } }
+      fixedu:  { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      fixedi:  { id: 1, type: array, maxcount: 4, items: { type: i16 } }
+      fixedf32: { id: 2, type: array, maxcount: 3, items: { type: fp32 } }
+      fixedf64: { id: 3, type: array, maxcount: 3, items: { type: fp64 } }
+      fixedb:  { id: 4, type: array, maxcount: 3, items: { type: boolean } }
       dynu:    { id: 5, type: array, items: { type: u32 } }
       dynf32:  { id: 6, type: array, items: { type: fp32 } }
 `
@@ -829,7 +826,7 @@ messages:
 				}
 			}
 		}
-		// A `count: N` array writes exactly what it holds, like a count-less one.
+		// A `maxcount: N` array writes exactly what it holds, like a count-less one.
 		for _, want := range []string{
 			"os.write_array_unsigned(0, &self.fixedu)",
 			"os.write_array_signed(1, &self.fixedi)",
@@ -844,7 +841,7 @@ messages:
 		// No trim of any kind, from the corelib or a local prelude.
 		for _, bad := range []string{"trim_tail", "_trim_seq", "fn is_default"} {
 			if strings.Contains(m, bad) {
-				t.Errorf("message.rs (%v) must not contain %q -- `count` is a capacity, so nothing is elided", cfg, bad)
+				t.Errorf("message.rs (%v) must not contain %q -- `maxcount` is a capacity, so nothing is elided", cfg, bad)
 			}
 		}
 	}
@@ -859,7 +856,7 @@ version: 1
 messages:
   m:
     payload:
-      grid: { id: 0, type: array, items: { type: array, items: { type: u32, count: 3 } } }
+      grid: { id: 0, type: array, items: { type: array, maxcount: 3, items: { type: u32 } } }
 `
 	m := moduleFromYAML(t, src, map[string]any{})
 	if strings.Contains(m, "trim_tail") || strings.Contains(m, "_trim_seq") {
@@ -872,7 +869,7 @@ messages:
 	}
 }
 
-// `count: N` is a CAPACITY, never a length (MESSAGE_SPEC §3), so it materializes
+// `maxcount: N` is a CAPACITY, never a length (MESSAGE_SPEC §3), so it materializes
 // nothing: a fresh count:N array is EMPTY, and a declared `default` shorter than N
 // stands exactly as written rather than being tail-padded out to N. The omit
 // guard compares against that same unpadded literal, so a field sitting on its
@@ -883,10 +880,10 @@ version: 1
 messages:
   m:
     payload:
-      short: { id: 0, type: array, items: { type: u32, count: 5 }, default: [1, 2] }
-      none:  { id: 1, type: array, items: { type: u32, count: 3 } }
-      fullf: { id: 2, type: array, items: { type: fp32, count: 2 }, default: [1.5] }
-      boolp: { id: 3, type: array, items: { type: boolean, count: 3 }, default: [true] }
+      short: { id: 0, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2] }
+      none:  { id: 1, type: array, maxcount: 3, items: { type: u32 } }
+      fullf: { id: 2, type: array, maxcount: 2, items: { type: fp32 }, default: [1.5] }
+      boolp: { id: 3, type: array, maxcount: 3, items: { type: boolean }, default: [true] }
 `
 	for _, tc := range []struct {
 		name  string
@@ -926,8 +923,8 @@ messages:
 	}
 }
 
-// The wrapper half of the same rule: a `count: N` wrapper array is constructed
-// EMPTY on every profile. `count` sizes the container's capacity (heapless::Vec<_,
+// The wrapper half of the same rule: a `maxcount: N` wrapper array is constructed
+// EMPTY on every profile. `maxcount` sizes the container's capacity (heapless::Vec<_,
 // N> under no_std) and bounds the decode, but it never adds elements, so the
 // field's initial value is the empty array -- the same value an absent field
 // decodes back to, and the same one its dropping closer omits.
@@ -941,11 +938,11 @@ $defs:
 messages:
   m:
     payload:
-      strs:    { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      blobs:   { id: 1, type: array, items: { type: blob, count: 2, maxlen: 4 } }
-      structs: { id: 2, type: array, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/Kv' } } }
-      rows:    { id: 3, type: array, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }
-      nums:    { id: 4, type: array, items: { type: u32, count: 3 } }
+      strs:    { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      blobs:   { id: 1, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
+      structs: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/Kv' } } }
+      rows:    { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }
+      nums:    { id: 4, type: array, maxcount: 3, items: { type: u32 } }
 `
 	for _, tc := range []struct {
 		name string
@@ -1006,9 +1003,9 @@ version: 1
 messages:
   m:
     payload:
-      defd:   { id: 0, type: array, items: { type: u32, count: 5 }, default: [1, 2, 3] }
-      nodef:  { id: 2, type: array, items: { type: u32, count: 3 } }
-      fdef:   { id: 3, type: array, items: { type: fp32, count: 3 }, default: [1.5] }
+      defd:   { id: 0, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2, 3] }
+      nodef:  { id: 2, type: array, maxcount: 3, items: { type: u32 } }
+      fdef:   { id: 3, type: array, maxcount: 3, items: { type: fp32 }, default: [1.5] }
 `
 	// The clear is followed by a reserve_exact of the just-checked count on a
 	// DYNAMIC container and by nothing at all on a heapless one, whose capacity is
@@ -1047,12 +1044,12 @@ messages:
 	}
 }
 
-// A NESTED ROW's own `count` must bound its elements, exactly like the
+// A NESTED ROW's own `maxcount` must bound its elements, exactly like the
 // top-level over-count reject above (generator#216 / F-0032).
 //
 // The defect this pins: array_begin's row arm checked only the ROW id against the
 // OUTER count and then opened the row, so the row's inner `count: M` was not a
-// decode bound at all. On corelib-rs a `count: 3` row filled to whatever element
+// decode bound at all. On corelib-rs a `maxcount: 3` row filled to whatever element
 // count the header announced (measured: 200_000 elements from a 583 KB message,
 // accepted); on rs-no-std the elements past the heapless capacity were dropped
 // and the message was ALSO accepted -- the two profiles disagreeing on the same
@@ -1069,8 +1066,8 @@ version: 1
 messages:
   m:
     payload:
-      mat:  { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      fmat: { id: 1, type: array, items: { type: array, count: 2, items: { type: fp32, count: 4 } } }
+      mat:  { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      fmat: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 4, items: { type: fp32 } } }
 `
 	for _, cfg := range []map[string]any{{}, {"corelib": "rs-no-std"}} {
 		m := moduleFromYAML(t, src, cfg)
@@ -1111,9 +1108,9 @@ messages:
     payload:
       u:  { id: 0, type: u8 }
       i:  { id: 1, type: i32 }
-      ua: { id: 2, type: array, items: { type: u32, count: 4 } }
-      ia: { id: 3, type: array, items: { type: i32, count: 4 } }
-      fa: { id: 4, type: array, items: { type: fp32, count: 4 } }
+      ua: { id: 2, type: array, maxcount: 4, items: { type: u32 } }
+      ia: { id: 3, type: array, maxcount: 4, items: { type: i32 } }
+      fa: { id: 4, type: array, maxcount: 4, items: { type: fp32 } }
 `
 	for _, cfg := range []map[string]any{{}, {"corelib": "rs-no-std", "allow_dynamic": true}} {
 		m := moduleFromYAML(t, src, cfg)
@@ -1203,7 +1200,7 @@ messages:
 //
 // The defect this pins: with one collapsed fp arm, an fp64 header arriving at a
 // declared fp32[N] id disarmed the discard counter, cleared the declared
-// container and applied that field's schema `count` as a bound — so a header that
+// container and applied that field's schema `maxcount` as a bound — so a header that
 // §7.3 says is a SKIPPED field could both wipe the field's value and reject the
 // whole message as INVALID on a bound that was never its bound. The count word is
 // read before the fixlen_word, so the bound has to sit INSIDE the kind-matched
@@ -1215,9 +1212,9 @@ version: 1
 messages:
   m:
     payload:
-      f32s: { id: 1, type: array, items: { type: fp32, count: 4 } }
-      f64s: { id: 2, type: array, items: { type: fp64, count: 6 } }
-      ints: { id: 3, type: array, items: { type: u32, count: 8 } }
+      f32s: { id: 1, type: array, maxcount: 4, items: { type: fp32 } }
+      f64s: { id: 2, type: array, maxcount: 6, items: { type: fp64 } }
+      ints: { id: 3, type: array, maxcount: 8, items: { type: u32 } }
 `
 	// The dynamic profile appends a reserve_exact of the just-checked count to the
 	// clear (generator#505); the heapless one appends nothing. Spelled per profile
@@ -1248,7 +1245,7 @@ messages:
 			// Fill counter: same keying, so a contradicting header arms nothing.
 			"sofab::ArrayKind::Fp32 => match (self.cur, id) {\n                (_Loc::Root, 1) => count,\n                _ => 0,\n            },",
 			"sofab::ArrayKind::Fp64 => match (self.cur, id) {\n                (_Loc::Root, 2) => count,\n                _ => 0,\n            },",
-			// Target match: keyed by (kind, loc, id), with the schema `count` bound
+			// Target match: keyed by (kind, loc, id), with the schema `maxcount` bound
 			// and the clear both INSIDE the kind-matched arm.
 			"match (kind, self.cur, id) {",
 			"(sofab::ArrayKind::Fp32, _Loc::Root, 1) => { if count > 4 { self.inv = true; self.afill = 0; return; }; self.m.f32s.clear()"+tc.size("f32s")+" },",
@@ -1295,7 +1292,7 @@ messages:
 	only32 := moduleFromYAML(t, `
 version: 1
 messages:
-  m: { payload: { f: { id: 1, type: array, items: { type: fp32, count: 4 } } } }
+  m: { payload: { f: { id: 1, type: array, maxcount: 4, items: { type: fp32 } } } }
 `, map[string]any{"corelib": "rs-no-std"})
 	if !strings.Contains(only32, "sofab::ArrayKind::Fp32 => match (self.cur, id) {") {
 		t.Errorf("fp32-only message.rs must name the Fp32 arm:\n%s", only32)
@@ -1314,7 +1311,7 @@ messages:
 	noFP := moduleFromYAML(t, `
 version: 1
 messages:
-  m: { payload: { a: { id: 1, type: array, items: { type: u16, count: 4 } } } }
+  m: { payload: { a: { id: 1, type: array, maxcount: 4, items: { type: u16 } } } }
 `, map[string]any{"corelib": "rs-no-std"})
 	for _, bad := range []string{"sofab::ArrayKind::Fp32", "sofab::ArrayKind::Fp64"} {
 		if strings.Contains(noFP, bad) {
@@ -1404,7 +1401,7 @@ version: 1
 messages:
   m:
     payload:
-      f:    { id: 2, type: array, items: { type: fp64, count: 4 } }
+      f:    { id: 2, type: array, maxcount: 4, items: { type: fp64 } }
       keep: { id: 4, type: u32 }
 `, map[string]any{"corelib": "rs-no-std"})
 	if !strings.Contains(arr, "sofab::ArrayKind::Fp64 => match (self.cur, id) {\n                (_Loc::Root, 2) => 0,\n                _ => count,\n            },") {
@@ -1432,7 +1429,7 @@ messages:
     payload:
       a: { id: 0, type: u32 }
       s: { id: 1, type: string, maxlen: 16 }
-      arr: { id: 2, type: array, items: { type: u32, count: 4 } }
+      arr: { id: 2, type: array, maxcount: 4, items: { type: u32 } }
 `
 	for _, cfg := range []map[string]any{
 		{},                      // no_std, heapless
@@ -1481,7 +1478,7 @@ messages:
 // one that equals its element default is omitted and leaves an id GAP -- a
 // string/blob leaf is not written, a struct/union/nested element is not framed --
 // while the LAST element is always written, as its value or as an empty frame.
-// `count: N` changes nothing: it is a capacity, so it can never restore an elided
+// `maxcount: N` changes nothing: it is a capacity, so it can never restore an elided
 // tail. Sequence-form elements previously had a carve-out and were framed
 // unconditionally, and a count:N array elided its whole trailing run instead.
 func TestRustWrapperElementSparsityIsPositional(t *testing.T) {
@@ -1490,9 +1487,9 @@ version: 1
 messages:
   vec:
     payload:
-      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
       dstrs:   { id: 3, type: array, items: { type: string, maxlen: 8 } }
       dblobs:  { id: 4, type: array, items: { type: blob, maxlen: 8 } }
 `
@@ -1578,8 +1575,8 @@ version: 1
 messages:
   m:
     payload:
-      mat:  { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      free: { id: 1, type: array, items: { type: array, count: 2, items: { type: u32 } } }
+      mat:  { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      free: { id: 1, type: array, maxcount: 2, items: { type: array, items: { type: u32 } } }
 `
 	for _, tc := range []struct {
 		cfg            map[string]any
@@ -1605,7 +1602,7 @@ messages:
 		if tc.unbnd == "" {
 			// checkBounded refuses an unbounded field on this profile at all, so the
 			// count-less row is not a shape it can be asked about.
-			yaml = strings.Replace(yaml, "      free: { id: 1, type: array, items: { type: array, count: 2, items: { type: u32 } } }\n", "", 1)
+			yaml = strings.Replace(yaml, "      free: { id: 1, type: array, maxcount: 2, items: { type: array, items: { type: u32 } } }\n", "", 1)
 		}
 		m := moduleFromYAML(t, yaml, tc.cfg)
 		if !strings.Contains(m, tc.bounded) {
@@ -1630,7 +1627,7 @@ version: 1
 messages:
   m:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u32 }, y: { id: 1, type: u32 } } } }
+      objs: { id: 0, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u32 }, y: { id: 1, type: u32 } } } }
 `, map[string]any{"corelib": "rs"})
 	if !strings.Contains(o, "self._ix0 = id as usize; _Loc::Root_objs_e },") {
 		t.Errorf("a struct element must be placed and descended into, nothing more:\n%s", o)
@@ -1676,8 +1673,8 @@ version: 1
 messages:
   m:
     payload:
-      matstr: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
-      deep:   { id: 1, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: u32, count: 3 } } } }
+      matstr: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
+      deep:   { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } } }
 `
 	for _, cfg := range []map[string]any{
 		{"corelib": "rs"},
@@ -1724,10 +1721,10 @@ version: 1
 messages:
   vec:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: u32 } } } }
-      strs: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      mat:  { id: 2, type: array, items: { type: array, count: 4, items: { type: u32, count: 3 } } }
-      rows: { id: 3, type: array, items: { type: array, count: 4, items: { type: string, count: 3, maxlen: 8 } } }
+      objs: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      strs: { id: 1, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      mat:  { id: 2, type: array, maxcount: 4, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      rows: { id: 3, type: array, maxcount: 4, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
 `
 	for _, cfg := range []map[string]any{
 		{"corelib": "rs"}, // std
@@ -1782,7 +1779,7 @@ messages:
 				t.Errorf("(%v) %s must be part of the persistent state:\n%s", cfg, ix, got)
 			}
 		}
-		// No fill-to-N when a scope closes: `count` is a capacity, and the elements
+		// No fill-to-N when a scope closes: `maxcount` is a capacity, and the elements
 		// the wire carried are the whole value.
 		if strings.Contains(got, "while self.m.objs.len() < 4") || strings.Contains(got, "while self.m.strs.len() < 3") {
 			t.Errorf("(%v) a count:N wrapper array must not be filled to N:\n%s", cfg, got)
@@ -1831,7 +1828,7 @@ messages:
         type: struct
         fields:
           t: { id: 2, type: string, maxlen: 8 }
-      sa: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+      sa: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 `
 	for _, cfg := range []map[string]any{{}, {"corelib": "rs-no-std"}} {
 		m := moduleFromYAML(t, src, cfg)
@@ -1889,7 +1886,7 @@ messages:
   m:
     payload:
       b:  { id: 0, type: blob, maxlen: 16 }
-      ba: { id: 1, type: array, items: { type: blob, count: 4, maxlen: 8 } }
+      ba: { id: 1, type: array, maxcount: 4, items: { type: blob, maxlen: 8 } }
       n:
         id: 2
         type: struct
@@ -1975,7 +1972,7 @@ messages:
       f_i16:  { id: 5, type: i16 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `
 
 // MESSAGE_SPEC §7.1 + documentation#32 (issue #266, Crucible F-0033 / G-0026):
@@ -2029,12 +2026,12 @@ version: 1
 messages:
   r:
     payload:
-      es: { id: 0, type: array, items: { type: enum, count: 4, enum: { RED: 0, GREEN: 1, BLUE: 2, Z: 10 } } }
-      bs: { id: 1, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, C: { pos: 2 } } } }
-      u1: { id: 3, type: array, items: { type: u8, count: 4 } }
-      nes: { id: 6, type: array, items: { type: array, count: 4, items: { type: enum, count: 4, enum: { RED: 0, GREEN: 1, BLUE: 2, Z: 10 } } } }
-      nbs: { id: 7, type: array, items: { type: array, count: 4, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, C: { pos: 2 } } } } }
-      w64: { id: 8, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, Z: { pos: 63 } } } }
+      es: { id: 0, type: array, maxcount: 4, items: { type: enum, enum: { RED: 0, GREEN: 1, BLUE: 2, Z: 10 } } }
+      bs: { id: 1, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, C: { pos: 2 } } } }
+      u1: { id: 3, type: array, maxcount: 4, items: { type: u8 } }
+      nes: { id: 6, type: array, maxcount: 4, items: { type: array, maxcount: 4, items: { type: enum, enum: { RED: 0, GREEN: 1, BLUE: 2, Z: 10 } } } }
+      nbs: { id: 7, type: array, maxcount: 4, items: { type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, C: { pos: 2 } } } } }
+      w64: { id: 8, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, Z: { pos: 63 } } } }
 `
 
 // MESSAGE_SPEC §1 (doc `382159e`, PR #95) bounds an ARRAY element of either kind
@@ -2112,7 +2109,7 @@ func TestRustEnumBitfieldWidthElisions(t *testing.T) {
 	}
 	src := "version: 1\nmessages:\n  r:\n    payload:\n" +
 		"      f: { id: 0, type: bitfield, bits: { " + strings.Join(bits, ", ") + " } }\n" +
-		"      fa: { id: 1, type: array, items: { type: bitfield, count: 2, bits: { " + strings.Join(bits, ", ") + " } } }\n" +
+		"      fa: { id: 1, type: array, maxcount: 2, items: { type: bitfield, bits: { " + strings.Join(bits, ", ") + " } } }\n" +
 		"      e: { id: 2, type: enum, enum: { R: 0, G: 1, B: 2 } }\n"
 	got := moduleFromYAML(t, src, map[string]any{"corelib": "rs"})
 	for _, want := range []string{
@@ -2149,9 +2146,9 @@ version: 1
 messages:
   r:
     payload:
-      b8:  { id: 3, type: array, items: { type: bitfield, count: 2, bits: { A: { pos: 7 } } } }
-      b16: { id: 4, type: array, items: { type: bitfield, count: 2, bits: { A: { pos: 8 } } } }
-      b32: { id: 5, type: array, items: { type: bitfield, count: 2, bits: { A: { pos: 16 } } } }
+      b8:  { id: 3, type: array, maxcount: 2, items: { type: bitfield, bits: { A: { pos: 7 } } } }
+      b16: { id: 4, type: array, maxcount: 2, items: { type: bitfield, bits: { A: { pos: 8 } } } }
+      b32: { id: 5, type: array, maxcount: 2, items: { type: bitfield, bits: { A: { pos: 16 } } } }
 `
 	got := moduleFromYAML(t, src, map[string]any{"corelib": "rs"})
 	for _, want := range []string{
@@ -2186,8 +2183,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -2197,9 +2194,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -2210,8 +2207,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -2290,13 +2287,13 @@ func TestRustWidthAdmitsUndeclaredValues(t *testing.T) {
 // generator#270 (Crucible F-0045) and generator#271 (F-0046) are one slip seen
 // from two sides: array_begin keyed its arms on the kind FAMILY
 // (`sofab::ArrayKind::Unsigned | sofab::ArrayKind::Signed` in a single arm) and applied the
-// schema `count` through a wildcard-kind arm. Both let a header whose wire kind
+// schema `maxcount` through a wildcard-kind arm. Both let a header whose wire kind
 // §7.3 says to skip reach machinery that belongs to a field it is not.
 //
 //	#270: an ARRAY_UNSIGNED header at a declared `i8[]` was skipped but left the
 //	      fill counter armed, so the NEXT bare scalar was absorbed into the array.
 //	#271: an ARRAY_FIXLEN header at a declared `i8[]` was measured against that
-//	      field's `count`, rejecting the message on a bound that was never its.
+//	      field's `maxcount`, rejecting the message on a bound that was never its.
 //
 // Every arm is now keyed to exactly one wire kind, so the §7.3 check is decided
 // by the match itself — before the counter is armed and before any bound.
@@ -2310,8 +2307,8 @@ messages:
         id: 100
         type: struct
         fields:
-          u8s: { id: 0, type: array, items: { type: u8, count: 5 } }
-          i8s: { id: 1, type: array, items: { type: i8, count: 5 } }
+          u8s: { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+          i8s: { id: 1, type: array, maxcount: 5, items: { type: i8 } }
 `
 	// The clear is followed by a reserve_exact of the just-checked count on the
 	// dynamic profile and by nothing on the heapless one (generator#505); spelled
@@ -2337,7 +2334,7 @@ messages:
 			// kind-mismatched header leaves it at 0 and the next bare scalar is not
 			// absorbed (#270).
 			"            sofab::ArrayKind::Unsigned => match (self.cur, id) {\n                (_Loc::Root_arrays, 0) => count,\n                _ => 0,\n            },",
-			// The schema `count` bound names the declared kind, so a fixlen header
+			// The schema `maxcount` bound names the declared kind, so a fixlen header
 			// at an integer id matches no arm and is never measured (#271).
 			"(sofab::ArrayKind::Unsigned, _Loc::Root_arrays, 0) => { if count > 5 { self.inv = true; self.afill = 0; return; }; self.m.arrays.u8s.clear()" + tc.size("u8s") + " },",
 			"(sofab::ArrayKind::Signed, _Loc::Root_arrays, 1) => { if count > 5 { self.inv = true; self.afill = 0; return; }; self.m.arrays.i8s.clear()" + tc.size("i8s") + " },",
@@ -2370,8 +2367,8 @@ version: 1
 messages:
   probe:
     payload:
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
-      blob_array:   { id: 201, type: array, items: { type: blob,   count: 5, maxlen: 64 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
+      blob_array:   { id: 201, type: array, maxcount: 5, items: { type: blob,   maxlen: 64 } }
       scalar_str:   { id: 202, type: string, maxlen: 64 }
 `
 	got := moduleFromYAML(t, src, map[string]any{"corelib": "rs-no-std"})
@@ -2420,7 +2417,7 @@ messages:
     payload:
       a:            { id: 3, type: i16 }
       known:        { id: 10, type: struct, fields: { k: { id: 0, type: u32 } } }
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
 `
 	for _, cfg := range []map[string]any{{"corelib": "rs"}, {"corelib": "rs-no-std"}} {
 		got := moduleFromYAML(t, src, cfg)
@@ -2905,7 +2902,7 @@ messages:
     payload:
       s:  { id: 0, type: string, maxlen: 8 }
       b:  { id: 1, type: blob, maxlen: 4 }
-      sa: { id: 2, type: array, items: { type: string, count: 3, maxlen: 6 } }
+      sa: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 6 } }
 `, map[string]any{})
 
 	if !strings.Contains(m, "fn fixlen_begin(&mut self, id: sofab::Id, subtype: sofab::FixlenType, total: usize)") {
@@ -2960,7 +2957,7 @@ messages:
       dblbs: { id: 1, type: array, items: { type: blob } }
       dobjs: { id: 2, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
       dmat:  { id: 3, type: array, items: { type: array, items: { type: u32 } } }
-      bstrs: { id: 4, type: array, items: { type: string, count: 4 } }
+      bstrs: { id: 4, type: array, maxcount: 4, items: { type: string } }
 `
 	doc, err := parser.Parse([]byte(src), "m.yaml")
 	if err != nil {
@@ -3171,11 +3168,11 @@ messages:
 // check just approved, not grown into -- and never beyond a ceiling
 // (generator#505).
 //
-// The defect: array_begin read the count, compared it against the schema `count`
+// The defect: array_begin read the count, compared it against the schema `maxcount`
 // and then discarded it. `Vec::clear()` only resets the length, so a field that
 // starts life as `Vec::new()` (capacity 0) grew under the pushes that followed --
-// measured, a `count: 8` u16 array took two allocations and a copy, and a
-// `count: 4` u32 array took one allocation of capacity 4 whatever the wire count
+// measured, a `maxcount: 8` u16 array took two allocations and a copy, and a
+// `maxcount: 4` u32 array took one allocation of capacity 4 whatever the wire count
 // was. (Vec floors its first allocation at 4, or 8 for a byte-sized element, so
 // the doubling only bites past that floor -- the issue's "1, 2, 4" is not what
 // Vec does.) The two sibling backends never grew at all: go writes
@@ -3192,7 +3189,7 @@ messages:
 // The SECOND boundary is the ceiling, and it is what the first cut of #505 got
 // wrong: `count > N` only proves the wire stayed inside the SCHEMA's N, and the
 // schema language caps N at 2147483647. Measured against corelib-rs 7599f9a on
-// `arr: array<u64>, count: 2000000`, a FOUR-byte truncated prefix -- the array
+// `arr: array<u64>, maxcount: 2000000`, a FOUR-byte truncated prefix -- the array
 // header and its count word, nothing else -- allocated 16,000,000 bytes and then
 // returned Incomplete; the same input costs 0 without the pre-size and 524,288
 // with the clamp. So the reserve is capped at the resolved max_dyn_array_count,
@@ -3203,22 +3200,22 @@ version: 1
 messages:
   m:
     payload:
-      nums: { id: 0, type: array, items: { type: u32, count: 4 } }
-      fps:  { id: 1, type: array, items: { type: fp32, count: 3 } }
+      nums: { id: 0, type: array, maxcount: 4, items: { type: u32 } }
+      fps:  { id: 1, type: array, maxcount: 3, items: { type: fp32 } }
       s:
         id: 2
         type: struct
         fields:
-          vals: { id: 0, type: array, items: { type: u32, count: 5 } }
-      mat:  { id: 3, type: array, items: { type: array, count: 2, items: { type: u32, count: 6 } } }
+          vals: { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      mat:  { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 6, items: { type: u32 } } }
       rows:
         id: 4
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
-            vs: { id: 0, type: array, items: { type: u64, count: 7 } }
+            vs: { id: 0, type: array, maxcount: 7, items: { type: u64 } }
 `
 	// Every profile whose bounded array lands in a container that HAS a
 	// reserve_exact: std (Vec), and the no_std profile asked for alloc storage
@@ -3276,17 +3273,17 @@ version: 1
 messages:
   m:
     payload:
-      bounded: { id: 0, type: array, items: { type: u32, count: 4 } }
+      bounded: { id: 0, type: array, maxcount: 4, items: { type: u32 } }
       free:    { id: 1, type: array, items: { type: u32 } }
-      matfree: { id: 2, type: array, items: { type: array, count: 2, items: { type: u32 } } }
-      huge:    { id: 3, type: array, items: { type: u64, count: 2000000 } }
+      matfree: { id: 2, type: array, maxcount: 2, items: { type: array, items: { type: u32 } } }
+      huge:    { id: 3, type: array, maxcount: 2000000, items: { type: u64 } }
       wrapped:
         id: 4
         type: array
         items:
           type: struct
           fields:
-            vs: { id: 0, type: array, items: { type: u64, count: 7 } }
+            vs: { id: 0, type: array, maxcount: 7, items: { type: u64 } }
 `
 	d := moduleFromYAML(t, unbounded, map[string]any{})
 	if !strings.Contains(d, "(sofab::ArrayKind::Unsigned, _Loc::Root, 1) => { if count > MAX_DYN_ARRAY_COUNT { self.lim = true; self.afill = 0; return; }; self.m.free.clear() },") {
@@ -3295,7 +3292,7 @@ messages:
 	if strings.Contains(d, "self.m.free.reserve") {
 		t.Errorf("an unbounded array must never be pre-sized from an untrusted count:\n%s", d)
 	}
-	// The count-less ROW: the outer array is bounded (count: 2) and the INNER one
+	// The count-less ROW: the outer array is bounded (maxcount: 2) and the INNER one
 	// is not, so the row is opened and CLEARED but must not be SIZED -- a three-byte
 	// row header reserving MAX_DYN_ARRAY_COUNT elements is the same eager allocation
 	// one level down. Pinned to the closing brace, because the whole assertion is
@@ -3338,7 +3335,7 @@ version: 1
 messages:
   m:
     payload:
-      big: { id: 0, type: array, items: { type: u64, count: 500 } }
+      big: { id: 0, type: array, maxcount: 500, items: { type: u64 } }
 `, map[string]any{"max_dyn_array_count": 100})
 	if strings.Contains(c, "MAX_DYN_ARRAY_COUNT") {
 		t.Errorf("a fully bounded schema emits no receiver cap to clamp with:\n%s", c)
@@ -3384,12 +3381,12 @@ version: 1
 messages:
   m:
     payload:
-      bigs:   { id: 0, type: array, items: { type: u64, count: 4 } }
-      fx:     { id: 2, type: array, items: { type: fp64, count: 4 } }
-      narrow: { id: 3, type: array, items: { type: u32, count: 8 } }
-      signed: { id: 4, type: array, items: { type: i16, count: 8 } }
+      bigs:   { id: 0, type: array, maxcount: 4, items: { type: u64 } }
+      fx:     { id: 2, type: array, maxcount: 4, items: { type: fp64 } }
+      narrow: { id: 3, type: array, maxcount: 8, items: { type: u32 } }
+      signed: { id: 4, type: array, maxcount: 8, items: { type: i16 } }
       scalar: { id: 5, type: u8 }
-      mat:    { id: 6, type: array, items: { type: array, count: 2, items: { type: u32, count: 4 } } }
+      mat:    { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `
 	// Both std profiles whose destination is a growable Vec<T>: `corelib: rs` and
 	// the no_std crate asked for alloc storage. The heapless profiles were never
@@ -3447,12 +3444,12 @@ version: 1
 messages:
   m:
     payload:
-      bigs:   { id: 0, type: array, items: { type: u64, count: 4 } }
+      bigs:   { id: 0, type: array, maxcount: 4, items: { type: u64 } }
       free:   { id: 1, type: array, items: { type: u32 } }
-      narrow: { id: 3, type: array, items: { type: u32, count: 8 } }
-      strs:   { id: 4, type: array, items: { type: string, maxlen: 8, count: 3 } }
-      objs:   { id: 5, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u32 } } } }
-      mat:    { id: 6, type: array, items: { type: array, count: 2, items: { type: u32, count: 4 } } }
+      narrow: { id: 3, type: array, maxcount: 8, items: { type: u32 } }
+      strs:   { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      objs:   { id: 5, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
+      mat:    { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `, map[string]any{"corelib": "rs", "max_dyn_array_count": 64})
 	if !strings.Contains(d, "(sofab::ArrayKind::Unsigned, _Loc::Root, 1) => { if count > MAX_DYN_ARRAY_COUNT { self.lim = true; self.afill = 0; return; }; self.m.free.clear() },") {
 		t.Errorf("the over-cap count header must disarm the fill too:\n%s", d)
@@ -3520,13 +3517,13 @@ func TestRustStdDecodeStackIsFixed(t *testing.T) {
 		want          int
 	}{
 		{"scalars only", `      a: { id: 0, type: u32 }`, 1},
-		{"native row adds nothing", `      mat: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }`, 2},
-		{"string array", `      s: { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }`, 2},
+		{"native row adds nothing", `      mat: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }`, 2},
+		{"string array", `      s: { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }`, 2},
 		{"struct in struct", `      a: { id: 0, type: struct, fields: { b: { id: 0, type: struct, fields: { v: { id: 0, type: u32 } } } } }`, 3},
-		{"struct element", `      o: { id: 0, type: array, items: { type: struct, count: 2, fields: { v: { id: 0, type: u32 } } } }`, 3},
-		{"union arm in struct element", `      o: { id: 0, type: array, items: { type: struct, count: 2, fields: { u: { id: 0, type: union, default_id: 0, oneof: { x: { id: 0, type: u32 }, y: { id: 1, type: struct, fields: { v: { id: 0, type: u32 } } } } } } } }`, 5},
-		{"wrapper rows of strings", `      r: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }`, 3},
-		{"wrapper rows of wrapper rows of blobs", `      r: { id: 0, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: blob, count: 2, maxlen: 8 } } } }`, 4},
+		{"struct element", `      o: { id: 0, type: array, maxcount: 2, items: { type: struct, fields: { v: { id: 0, type: u32 } } } }`, 3},
+		{"union arm in struct element", `      o: { id: 0, type: array, maxcount: 2, items: { type: struct, fields: { u: { id: 0, type: union, default_id: 0, oneof: { x: { id: 0, type: u32 }, y: { id: 1, type: struct, fields: { v: { id: 0, type: u32 } } } } } } } }`, 5},
+		{"wrapper rows of strings", `      r: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }`, 3},
+		{"wrapper rows of wrapper rows of blobs", `      r: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 8 } } } }`, 4},
 	} {
 		src := "version: 1\nmessages:\n  probe:\n    payload:\n" + tc.payload + "\n"
 		for _, cfg := range []map[string]any{{"corelib": "rs"}, {"corelib": "rs", "allow_dynamic": false}, {"corelib": "rs-no-std", "no_std": false}} {
@@ -3558,7 +3555,7 @@ func TestRustStdDecodeStackIsFixed(t *testing.T) {
 
 // TestRustWrapperStringArrayNoPresize: a string/blob wrapper array on growable
 // storage grows (sofab::seq, Vec::resize_with) to what the message carries. It is NOT reserved to its
-// schema `count` up front: `count` is a capacity (MESSAGE_SPEC §5.1), so doing
+// schema `maxcount` up front: `maxcount` is a capacity (MESSAGE_SPEC §5.1), so doing
 // that would allocate the declared worst case on every decode -- up to
 // max_dyn_array_count elements for one element on the wire -- which is what
 // allow_dynamic: true exists to avoid.
@@ -3568,9 +3565,9 @@ version: 1
 messages:
   m:
     payload:
-      bs:  { id: 0, type: array, items: { type: string, count: 5, maxlen: 16 } }
-      bb:  { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }
-      big: { id: 2, type: array, items: { type: string, count: 100000, maxlen: 4 } }
+      bs:  { id: 0, type: array, maxcount: 5, items: { type: string, maxlen: 16 } }
+      bb:  { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }
+      big: { id: 2, type: array, maxcount: 100000, items: { type: string, maxlen: 4 } }
 `
 	m := moduleFromYAML(t, src, map[string]any{"corelib": "rs"})
 	for _, want := range []string{
@@ -3805,7 +3802,7 @@ version: 1
 messages:
   m:
     payload:
-      a: { id: 0, type: array, items: { type: u8, count: 2 }, default: [] }
+      a: { id: 0, type: array, maxcount: 2, items: { type: u8 }, default: [] }
 `
 	for _, cfg := range []map[string]any{{}, {"corelib": "rs-no-std"}} {
 		m := moduleFromYAML(t, src, cfg)
@@ -3882,15 +3879,15 @@ messages:
     payload:
       s: { id: 0, type: string, maxlen: 4 }
       b: { id: 1, type: blob, maxlen: 5 }
-      au: { id: 2, type: array, items: { type: u32, count: 3 } }
-      as: { id: 3, type: array, items: { type: string, count: 6, maxlen: 7 } }
+      au: { id: 2, type: array, maxcount: 3, items: { type: u32 } }
+      as: { id: 3, type: array, maxcount: 6, items: { type: string, maxlen: 7 } }
       n:
         id: 4
         type: struct
         fields:
-          arr: { id: 0, type: array, items: { type: u16, count: 2 } }
-      mat: { id: 5, type: array, items: { type: array, count: 8, items: { type: u8, count: 9 } } }
-      ab: { id: 6, type: array, items: { type: blob, count: 10, maxlen: 11 } }
+          arr: { id: 0, type: array, maxcount: 2, items: { type: u16 } }
+      mat: { id: 5, type: array, maxcount: 8, items: { type: array, maxcount: 9, items: { type: u8 } } }
+      ab: { id: 6, type: array, maxcount: 10, items: { type: blob, maxlen: 11 } }
       un:
         id: 7
         type: union
@@ -3898,7 +3895,7 @@ messages:
         oneof:
           us: { id: 0, type: string, maxlen: 12 }
           ub: { id: 1, type: blob, maxlen: 13 }
-          ua: { id: 2, type: array, items: { type: i8, count: 14 } }
+          ua: { id: 2, type: array, maxcount: 14, items: { type: i8 } }
 `
 
 const encodeUnboundSrc = `

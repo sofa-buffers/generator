@@ -50,12 +50,11 @@ log_vectors corelib-c-cpp "$CORELIB"
 # The shared example intentionally leaves `somemap` unbounded (a dynamic map for
 # heap targets). The heapless C target requires a bound on every array, so derive
 # a C-appropriate example that gives it an explicit capacity — exactly what a
-# C-target schema author does. `count` never reaches the wire, so the round-trip
+# C-target schema author does. `maxcount` never reaches the wire, so the round-trip
 # and shared vectors are unchanged.
 EXAMPLE="$WORK/example_c.yaml"
 awk '
-  /^      somemap:/ { inmap=1 }
-  inmap && /^          type: struct$/ { print; print "          count: 8"; inmap=0; next }
+  /^      somemap:/ { print; print "        maxcount: 8"; next }
   { print }
 ' "$ROOT/examples/messages/example.yaml" > "$EXAMPLE"
 
@@ -133,11 +132,11 @@ messages:
   boolchk:
     payload:
       flag:   { id: 0, type: boolean }
-      flags:  { id: 1, type: array, items: { type: boolean, count: 5 } }
-      rows:   { id: 2, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }
-      nested: { id: 3, type: struct, fields: { inner: { id: 0, type: array, items: { type: boolean, count: 3 } } } }
-      choice: { id: 4, type: union, oneof: { bits: { id: 0, type: array, items: { type: boolean, count: 3 } }, other: { id: 1, type: u8 } } }
-      cube:   { id: 5, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: boolean, count: 2 } } } }
+      flags:  { id: 1, type: array, maxcount: 5, items: { type: boolean } }
+      rows:   { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: boolean } } }
+      nested: { id: 3, type: struct, fields: { inner: { id: 0, type: array, maxcount: 3, items: { type: boolean } } } }
+      choice: { id: 4, type: union, oneof: { bits: { id: 0, type: array, maxcount: 3, items: { type: boolean } }, other: { id: 1, type: u8 } } }
+      cube:   { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: boolean } } } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --lang c --in "$WORK/bool/boolchk.yaml" --out "$WORK/bool" )
 gcc -std=c99 -Wall -Wextra -Werror -I"$INC" -I"$WORK/bool" \
@@ -167,9 +166,9 @@ messages:
       sa:
         id: 3
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             ab: { id: 0, type: blob, maxlen: 8, default: "SGk=" }
 YAML
@@ -195,8 +194,8 @@ messages:
       n: { id: 0, type: u32 }
       s: { id: 1, type: string, maxlen: 8 }
       b: { id: 2, type: blob, maxlen: 4 }
-      a: { id: 3, type: array, items: { type: u16, count: 3 } }
-      sa: { id: 4, type: array, items: { type: string, count: 2, maxlen: 4 } }
+      a: { id: 3, type: array, maxcount: 3, items: { type: u16 } }
+      sa: { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
       nested: { id: 5, type: struct, fields: { x: { id: 0, type: u8 }, y: { id: 1, type: blob, maxlen: 4 } } }
 YAML
 cat > "$WORK/initeq/withdef.yaml" <<'YAML'
@@ -378,7 +377,7 @@ python3 "$ROOT/tests/conformance/lib/check_nondefault.py" "$BASE" "$FULL" \
 echo "==> round-trip fixture OK (no field sits on its schema default)"
 
 # Over-index wrapper array (generator#149 / F-0013): somestringarray (id 18)
-# declares count: 5, lowering to a fixed-count sequence holder (element slots
+# declares maxcount: 5, lowering to a fixed-count sequence holder (element slots
 # 0..4). A well-formed string element at wire index 5 (>= N) is INVALID per
 # MESSAGE_SPEC S5.1/S7 -- the descriptor is emitted as SOFAB_OBJECT_DESCR_SEQ, so
 # object.c rejects the unmatched element id via sofab_istream_invalidate
@@ -642,7 +641,7 @@ echo "==> M3c: sized blob-array elements round-trip every length (issue #130)"
 cat > "$WORK/barr.yaml" <<'YAML'
 version: 1
 messages:
-  Barr: { payload: { a: { id: 0, type: array, items: { type: blob, count: 3, maxlen: 4 } } } }
+  Barr: { payload: { a: { id: 0, type: array, maxcount: 3, items: { type: blob, maxlen: 4 } } } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/proj.yaml" --lang c --in "$WORK/barr.yaml" --out "$WORK/barrproj" >/dev/null )
 make -C "$WORK/barrproj" SOFAB_C_CORELIB="$CORELIB" >/dev/null
@@ -654,7 +653,7 @@ for want in '[[1],[2,3],[4,5,6,7]]' '[[0],[0,0,0,0],[255]]' '[[9],[],[7,7]]'; do
 done
 echo "==> sized blob-array round-trips OK"
 
-# Over-count scalar array (generator#100): someuintarray declares count: 4
+# Over-count scalar array (generator#100): someuintarray declares maxcount: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
 # INVALID per MESSAGE_SPEC 3+7 (the C reference already rejects: the object
 # descriptor binds capacity N and the istream returns SOFAB_RET_E_INVALID_MSG);
@@ -840,7 +839,7 @@ done
 echo "==> all guards fired as expected"
 
 # The C object model has no dynamic containers, so an unbounded string/blob/array
-# (no maxlen/count) is a hard generation error naming the field — not a silently
+# (no maxlen/maxcount) is a hard generation error naming the field — not a silently
 # invented char[1]/T[0] that then rejects every real message at runtime (#104).
 # There is no allow_dynamic escape for C.
 echo "==> negative: unbounded fields are rejected at generate time (generator#104)"
@@ -1175,7 +1174,7 @@ python3 "$ROOT/tests/conformance/lib/check_union.py" "C" \
     -- "$WORK/union/harness/harness"
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.
@@ -1289,7 +1288,7 @@ python3 "$ROOT/tests/conformance/lib/check_terminal_refusal.py" "c" --bounded \
     -- "$WORK/terminal/harness/harness"
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-# string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 echo "==> an over-bound value is refused at encode (generator#656)"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --self-test
@@ -1349,7 +1348,7 @@ echo "==> names.yaml builds and round-trips (default prefix and sofab_)"
 # PREFIX image -- only those members in .rodata instead of a copy of the whole
 # struct. One whose do not keeps the WHOLE-object image, which carries no extent
 # (0 reads as "all of it"); that fallback is what keeps a defaulted
-# `string<maxlen: 300>` or `array<u32, count: 64>` compiling at all, since no
+# `string<maxlen: 300>` or `array<u32, maxcount: 64>` compiling at all, since no
 # extent value says how far a prefix that long reaches. Both forms have to build
 # under the strict warning set AND seed what the schema declares, so each is
 # round-tripped from the empty message: every field at its default encodes to

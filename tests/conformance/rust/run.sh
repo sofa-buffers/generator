@@ -130,7 +130,7 @@ messages:
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
-  vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
+  vecsa: { payload: { a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } } } }
 YAML
 # The decode-side message (generator#444). Printed by the driver that asserts
 # against it, so the ids it declares and the ids that driver expects to read
@@ -172,14 +172,13 @@ run_variant() {
     # example.yaml leaves `somemap` deliberately count-less to show the dynamic
     # form. The no_std profile requires a bound in both storage modes, so this leg
     # gives it a capacity — the same thing tests/conformance/{c,cpp}/run.sh do.
-    # `count` never reaches the wire, so the round-trip and the shared vectors are
+    # `maxcount` never reaches the wire, so the round-trip and the shared vectors are
     # unchanged.
     EXAMPLE="$ROOT/examples/messages/example.yaml"
     case "$kind" in no-std-*)
         EXAMPLE="$WORK/example-$label.yaml"
         awk '
-          /^      somemap:/ { inmap=1 }
-          inmap && /^          type: struct$/ { print; print "          count: 8"; inmap=0; next }
+          /^      somemap:/ { print; print "        maxcount: 8"; next }
           { print }
         ' "$ROOT/examples/messages/example.yaml" > "$EXAMPLE" ;;
     esac
@@ -280,7 +279,7 @@ run_variant() {
     # further down, against the crate built for the no_std lib checks.
     # Each check file is written against ONE definition -- streaming_check.rs
     # against the example (Myfirstmessage), streaming_check_nostd.rs against
-    # conf.yaml (Vecs/Vecsa, whose maxlen/count give the heapless types their
+    # conf.yaml (Vecs/Vecsa, whose maxlen/maxcount give the heapless types their
     # capacities). So the schema travels with the check, not with the leg.
     case "$kind" in
         no-std-static) STREAM_CHECK="" ;;
@@ -368,7 +367,7 @@ run_variant() {
         ;;
     esac
 
-    # Over-count scalar array (generator#100): someuintarray declares count: 4
+    # Over-count scalar array (generator#100): someuintarray declares maxcount: 4
     # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
     # INVALID per MESSAGE_SPEC 3+7 (try_decode rejects, harness exits non-zero);
     # exactly 4 still decode.
@@ -410,8 +409,8 @@ run_variant() {
 
     # Fixlen-array element subtype decides BEFORE the schema count bound
     # (CORELIB_PLAN S4.8, generator#259 / Crucible F-0042). somefloatarray declares
-    # fp32 with count: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
-    # array carries a fixlen_word after its count: 20 = 4-byte elements (fp32),
+    # fp32 with maxcount: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
+    # array carries a fixlen_word after its maxcount: 20 = 4-byte elements (fp32),
     # 41 = 8-byte elements (fp64).
     #
     #   fp64 header, count 5 at the fp32-declared id: the subtype contradicts the
@@ -479,7 +478,7 @@ run_variant() {
     echo "==> [$label] over-count/truncation ordering OK"
 
     # Over-index wrapper array (generator#142, #149): the sequence-form analogue of
-    # the over-count scalar reject above. somestringarray (id 18) declares count: 5;
+    # the over-count scalar reject above. somestringarray (id 18) declares maxcount: 5;
     # a well-formed string element at wire index 5 (>= N) is INVALID per MESSAGE_SPEC
     # S5.1/S7 -- the generated visitor sets self.inv (surfaced as Error::InvalidMsg)
     # before the Vec grows (which also bounds an over-index amplification DoS). Both
@@ -502,7 +501,7 @@ run_variant() {
     # INNER count of 4. The row id is bounded by the outer count (the wrapper case
     # above, one level down); the row's own ELEMENT COUNT is bounded by the inner
     # count, exactly like the top-level over-count reject at the start of this
-    # function. Checking only the id left the inner `count: 4` as no decode bound at
+    # function. Checking only the id left the inner `maxcount: 4` as no decode bound at
     # all: corelib-rs filled the row to whatever count the wire announced, and the
     # no_std profile silently dropped the elements past its heapless capacity and
     # accepted the message anyway -- the cross-profile divergence S7.1 forbids.
@@ -596,7 +595,7 @@ run_variant() {
         --cwd "$WORK/union-$label" -- cargo run -q --
 
     # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-    # the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+    # the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
     # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
     # depth 3). The corelib collectors order the two tests themselves; the driver
     # keeps every backend's row path to the same order. It prints its own schema.
@@ -705,7 +704,7 @@ run_variant() {
     esac
 
     # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-    # string or blob past `maxlen`, an array past `count`, a scalar past its width.
+    # string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
     # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
     ENCBND_OPTS=""
     case "$kind" in no-std-*) ENCBND_OPTS="--bounded-only" ;; esac
@@ -1130,7 +1129,7 @@ version: 1
 messages:
   ew:
     payload:
-      u1: { id: 2, type: array, items: { type: u8, count: 4 } }
+      u1: { id: 2, type: array, maxcount: 4, items: { type: u8 } }
 YAML
     rust_build "$WORK/elemwidth.yaml" "$WORK/elemwidth-$label"
     printf '\023\001\350\007' > "$WORK/ew_u8_1000.bin"
@@ -1159,9 +1158,9 @@ messages:
         id: 100
         type: struct
         fields:
-          u8s: { id: 0, type: array, items: { type: u8, count: 5 } }
-          i8s: { id: 1, type: array, items: { type: i8, count: 5 } }
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
+          u8s: { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+          i8s: { id: 1, type: array, maxcount: 5, items: { type: i8 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
 YAML
     rust_build "$WORK/skip.yaml" "$WORK/skip-$label"
     skip_decode() { (cd "$WORK/skip-$label" && cargo run -q -- decode probe) }
@@ -1196,7 +1195,7 @@ YAML
     echo "$OUT" | tr -d ' ' | grep -q '"u8s":\[\]' \
         || { echo "FAIL: [$label] a skipped array must not absorb the NEXT scalar (#270); got: $OUT"; exit 1; }
     # #271: ARRAY_FIXLEN at the same declared i8[] carries count 127, above that
-    # field's `count: 5`. The bound belongs to a field this header is not, so the
+    # field's `maxcount: 5`. The bound belongs to a field this header is not, so the
     # array is skipped and the message is merely truncated -- INCOMPLETE, not INVALID.
     ERR=$( (printf '\246\006\015\177\040' | skip_decode 2>&1 >/dev/null) || true )
     echo "$ERR" | grep -q 'InvalidMsg' \
@@ -1454,7 +1453,7 @@ messages:
       s:  { id: 1, type: string }
       b:  { id: 2, type: blob }
       bs: { id: 3, type: string, maxlen: 32 }
-      ba: { id: 4, type: array, items: { type: u64, count: 6 } }
+      ba: { id: 4, type: array, maxcount: 6, items: { type: u64 } }
 YAML
 cat > "$WORK/wrap.yaml" <<'YAML'
 version: 1
@@ -1645,7 +1644,7 @@ echo "==> [$LEG] skipped-blob allocation OK"
 #
 # Deliberately built with the DEFAULT config (no max_dyn_array_count key), so the
 # ceiling under test is the shipped default and not a test-only value.
-# rs only: on rs-static the declared count is INLINE storage, so `count: 2000000`
+# rs only: on rs-static the declared count is INLINE storage, so `maxcount: 2000000`
 # is a 16 MB [u64; 2000000] in the message struct and the harness overflows the
 # stack before it decodes anything. There is no heap reservation to measure, and
 # the clamp under test exists only on the growable-Vec arm.
@@ -1656,7 +1655,7 @@ version: 1
 messages:
   big:
     payload:
-      arr: { id: 0, type: array, items: { type: u64, count: 2000000 } }
+      arr: { id: 0, type: array, maxcount: 2000000, items: { type: u64 } }
 YAML
 rm -rf "$WORK/bigalloc"
 ( cd "$ROOT" && go run ./cmd/sofabgen --format=off --config "$WORK/cfg-nolim.yaml" --lang rust --in "$WORK/bigarr.yaml" --out "$WORK/bigalloc" )
@@ -1696,9 +1695,9 @@ version: 1
 messages:
   bnd:
     payload:
-      arr:  { id: 0, type: array, items: { type: u64, count: 4 } }
-      fx:   { id: 1, type: array, items: { type: fp64, count: 4 } }
-      wide: { id: 2, type: array, items: { type: u32, count: 100000 } }
+      arr:  { id: 0, type: array, maxcount: 4, items: { type: u64 } }
+      fx:   { id: 1, type: array, maxcount: 4, items: { type: fp64 } }
+      wide: { id: 2, type: array, maxcount: 100000, items: { type: u32 } }
 YAML
 # rs and rs-no-std/allow_dynamic only: the harness compares the decoded array with
 # a std Vec and measures heap bytes, and on rs-static a bounded array is a
@@ -1808,10 +1807,10 @@ messages:
     payload:
       s1:    { id: 0, type: struct, fields: { s2: { id: 0, type: struct, fields: { s3: { id: 0, type: struct, fields: { v: { id: 0, type: u32 } } } } } } }
       tail:  { id: 1, type: u32 }
-      objs:  { id: 2, type: array, items: { type: struct, count: 3, fields: { inner: { id: 0, type: struct, fields: { w: { id: 0, type: u32 } } } } } }
-      rows:  { id: 3, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
-      names: { id: 4, type: array, items: { type: string, count: 5, maxlen: 8 } }
-      tags:  { id: 5, type: array, items: { type: string, count: 1000, maxlen: 8 } }
+      objs:  { id: 2, type: array, maxcount: 3, items: { type: struct, fields: { inner: { id: 0, type: struct, fields: { w: { id: 0, type: u32 } } } } } }
+      rows:  { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
+      names: { id: 4, type: array, maxcount: 5, items: { type: string, maxlen: 8 } }
+      tags:  { id: 5, type: array, maxcount: 1000, items: { type: string, maxlen: 8 } }
 YAML
 for dleg in dyn:true static:false; do
     dname=${dleg%%:*}

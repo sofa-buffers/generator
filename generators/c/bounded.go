@@ -32,7 +32,7 @@ func checkBounded(s *ir.Schema) error {
 		// Every array level needs a count — including a native scalar array, whose
 		// missing count otherwise became a zero-length member T[0].
 		if count <= 0 {
-			return unboundedErr(owner, path, "count")
+			return unboundedErr(owner, path, "maxcount")
 		}
 		switch elem {
 		case ir.KindString, ir.KindBlob:
@@ -80,5 +80,5 @@ func checkBounded(s *ir.Schema) error {
 }
 
 func unboundedErr(owner, path, missing string) error {
-	return fmt.Errorf("c: field %q of %q has no %s; the fixed-storage C target requires a bound on every string/blob (maxlen) and array (count) — the C object model has no dynamic-container fallback", path, owner, missing)
+	return fmt.Errorf("c: field %q of %q has no %s; the fixed-storage C target requires a bound on every string/blob (maxlen) and array (maxcount) — the C object model has no dynamic-container fallback", path, owner, missing)
 }

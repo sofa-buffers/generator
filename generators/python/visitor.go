@@ -411,7 +411,7 @@ func (g *gen) objSeqArm(sc *pyScope, scopes []*pyScope) []string {
 // allocates by its highest id.
 //
 // Both bounds ride the call as arguments and the corelib picks the one that
-// applies (CORELIB_PLAN §6.2.1, never both): the schema `count` -- a CAPACITY,
+// applies (CORELIB_PLAN §6.2.1, never both): the schema `maxcount` -- a CAPACITY,
 // so an id at it is a SofaDecodeError (INVALID, §7.1) -- or, where the schema
 // leaves the array open (UNBOUNDED), the receiver cap, whose breach is a
 // SofaLimitError. The cap is passed on every call because the helper takes it
@@ -917,7 +917,7 @@ func (g *gen) objFieldArm(sc *pyScope) []string {
 //     skip -- the same ordering corelib-go's and corelib-dart's collectors take
 //     for the wrapper arrays they own.
 //  2. the §5.1 index bound and the slot: a corelib reserve_* call (reserveCall)
-//     judges the index against the schema `count:` as INVALID, or against the
+//     judges the index against the schema `maxcount:` as INVALID, or against the
 //     receiver cap as a policy rejection where the schema declares none, and
 //     only then grows the list to it. A wrapper array announces no count, so the
 //     INDEX is the length and the index is what bounds the allocation. The slot
@@ -1058,7 +1058,7 @@ func declineOnMismatch(kind, elem ir.Kind, loc string) []string {
 // for on_field.
 //
 // Only a field carrying a count or a length on the wire reaches it: a string or
-// blob with a `maxlen`, and a NATIVE array with a `count` (integer and float
+// blob with a `maxlen`, and a NATIVE array with a `maxcount` (integer and float
 // alike). A wrapper array's length is its highest element index, with no count
 // header anywhere on the wire, so §5.1 bounds it in on_sequence_begin/on_field
 // instead.

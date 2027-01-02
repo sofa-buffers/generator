@@ -187,7 +187,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 100000 } }
+      barr: { id: 2, type: array, maxcount: 100000, items: { type: i32 } }
 `
 	s := schema(t, src)
 	mod := string(genPy(t, s, map[string]any{
@@ -262,9 +262,9 @@ version: 1
 messages:
   M:
     payload:
-      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }
-      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }
-      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }
+      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }
+      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }
+      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
       ds: { id: 3, type: array, items: { type: string } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
@@ -398,11 +398,11 @@ version: 1
 messages:
   M:
     payload:
-      ua:  { id: 0, type: array, items: { type: u8,  count: 4 } }
-      sa:  { id: 1, type: array, items: { type: i16, count: 4 } }
-      wa:  { id: 2, type: array, items: { type: u64, count: 4 } }
+      ua:  { id: 0, type: array, maxcount: 4, items: { type: u8 } }
+      sa:  { id: 1, type: array, maxcount: 4, items: { type: i16 } }
+      wa:  { id: 2, type: array, maxcount: 4, items: { type: u64 } }
       da:  { id: 3, type: array, items: { type: u32 } }
-      fa:  { id: 4, type: array, items: { type: fp32, count: 4 } }
+      fa:  { id: 4, type: array, maxcount: 4, items: { type: fp32 } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 
@@ -465,7 +465,7 @@ version: 1
 messages:
   M:
     payload:
-      ua: { id: 0, type: array, items: { type: u8, count: 4 } }
+      ua: { id: 0, type: array, maxcount: 4, items: { type: u8 } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	const want = `    def on_unsigned_array(self, fid: int, value: list[int]) -> None:
@@ -539,7 +539,7 @@ messages:
 	}
 }
 
-// TestPythonArrayCountIsCapacityNotLength: `count: N` is a CAPACITY, not a
+// TestPythonArrayCountIsCapacityNotLength: `maxcount: N` is a CAPACITY, not a
 // length (MESSAGE_SPEC §3). It never reaches the wire, the wire count M IS the
 // array's length, and nothing that carries that length may be elided. So the whole
 // trim-on-encode / fill-on-decode pair is gone -- from both array forms -- and a
@@ -554,14 +554,14 @@ $defs:
 messages:
   T:
     payload:
-      fixedU32:  { id: 0, type: array, items: { type: u32, count: 5 } }
-      fixedF32:  { id: 1, type: array, items: { type: fp32, count: 2 } }
-      fixedBool: { id: 2, type: array, items: { type: boolean, count: 4 } }
-      fixedEnum: { id: 3, type: array, items: { type: enum, enum: { $ref: "#/$defs/enum/Mode" }, count: 2 } }
-      shortDflt: { id: 4, type: array, items: { type: u32, count: 5 }, default: [1, 2] }
+      fixedU32:  { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      fixedF32:  { id: 1, type: array, maxcount: 2, items: { type: fp32 } }
+      fixedBool: { id: 2, type: array, maxcount: 4, items: { type: boolean } }
+      fixedEnum: { id: 3, type: array, maxcount: 2, items: { type: enum, enum: { $ref: "#/$defs/enum/Mode" } } }
+      shortDflt: { id: 4, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2] }
       dynU32:    { id: 5, type: array, items: { type: u32 } }
-      fixedStrs: { id: 6, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fixedObjs: { id: 7, type: array, items: { type: struct, count: 3, fields: { k: { id: 0, type: u32 } } } }
+      fixedStrs: { id: 6, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fixedObjs: { id: 7, type: array, maxcount: 3, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 
@@ -594,7 +594,7 @@ messages:
 		"if not (self.shortDflt == [1, 2]):",
 		"if not (len(self.fixedStrs) == 0):",
 		"if not (len(self.fixedObjs) == 0):",
-		// The bound itself is untouched -- that is all `count` still does. A
+		// The bound itself is untouched -- that is all `maxcount` still does. A
 		// native array DECLARES it at the header, on its table entry where the
 		// table carries the array; a wrapper array has no count word on the wire,
 		// so its index is bounded in on_field instead, by the corelib helper the
@@ -639,8 +639,8 @@ messages:
   T:
     payload:
       dynU32: { id: 0, type: array, items: { type: u32 } }
-      fixed:  { id: 1, type: array, items: { type: fp64, count: 3 } }
-      fstrs:  { id: 2, type: array, items: { type: string, count: 3, maxlen: 4 } }
+      fixed:  { id: 1, type: array, maxcount: 3, items: { type: fp64 } }
+      fstrs:  { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, bad := range []string{"_trim_tail", "_pad_to", "_trim_empty", "_trim_objs", "import math"} {
@@ -834,10 +834,10 @@ messages:
       f: { id: 5, type: string, maxlen: 8 }
       g: { id: 6, type: blob, maxlen: 8 }
       h: { id: 7, type: struct, fields: { x: { id: 0, type: u8 } } }
-      i: { id: 8, type: array, items: { type: u32, count: 2 } }
-      j: { id: 9, type: array, items: { type: i32, count: 2 } }
-      k: { id: 10, type: array, items: { type: fp32, count: 2 } }
-      l: { id: 11, type: array, items: { type: string, count: 2, maxlen: 4 } }
+      i: { id: 8, type: array, maxcount: 2, items: { type: u32 } }
+      j: { id: 9, type: array, maxcount: 2, items: { type: i32 } }
+      k: { id: 10, type: array, maxcount: 2, items: { type: fp32 } }
+      l: { id: 11, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
 `)
 	mod := string(genPy(t, s, map[string]any{})["message.py"])
 	// No SofaLimitError and no UNBOUNDED: every field in this schema is bounded,
@@ -930,9 +930,9 @@ messages:
       rows:
         id: 0
         type: array
+        maxcount: 4
         items:
           type: struct
-          count: 4
           fields:
             k: { id: 0, type: u32 }
             f: { id: 1, type: fp32 }
@@ -1027,7 +1027,7 @@ func TestPythonFixlenSubtypeImportMatchesUse(t *testing.T) {
       rows: { id: 0, type: array, items: { type: array, items: { type: string, maxlen: 4 } } }
       n:    { id: 1, type: u32 }`, true},
 		{"counted nested fp32 rows", `
-      grid: { id: 0, type: array, items: { type: array, items: { type: fp32, count: 3 } } }
+      grid: { id: 0, type: array, items: { type: array, maxcount: 3, items: { type: fp32 } } }
       n:    { id: 1, type: u32 }`, true},
 		{"doubly nested bounded blob rows", `
       cube: { id: 0, type: array, items: { type: array, items: { type: array, items: { type: blob, maxlen: 4 } } } }
@@ -1101,7 +1101,7 @@ func importLine(t *testing.T, mod string) string {
 // as an empty frame. Only the last index carries the array's length (§5.1); an
 // interior gap is restored from the element default and is therefore free.
 //
-// This holds with or without a declared `count`: a capacity can never restore an
+// This holds with or without a declared `maxcount`: a capacity can never restore an
 // elided tail.
 func TestPythonElementSparsityIsPositional(t *testing.T) {
 	const src = `
@@ -1111,10 +1111,10 @@ messages:
     payload:
       dynstr:   { id: 0, type: array, items: { type: string, maxlen: 8 } }
       dynblob:  { id: 1, type: array, items: { type: blob, maxlen: 8 } }
-      fixedstr: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fixedobj: { id: 3, type: array, items: { type: struct, count: 3, fields: { k: { id: 0, type: u32 } } } }
-      mat:      { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      rows:     { id: 5, type: array, items: { type: array, count: 2, items: { type: string, maxlen: 4 } } }
+      fixedstr: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fixedobj: { id: 3, type: array, maxcount: 3, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      mat:      { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      rows:     { id: 5, type: array, maxcount: 2, items: { type: array, items: { type: string, maxlen: 4 } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 
@@ -1176,7 +1176,7 @@ messages:
 // shifts every later row down by one.
 //
 // The decoded length is highest present id + 1, exact because the last element is
-// never elided. Nothing is filled in beyond it: a schema `count` is a capacity, so
+// never elided. Nothing is filled in beyond it: a schema `maxcount` is a capacity, so
 // it bounds the id but never adds an element the wire did not carry.
 func TestPythonWrapperElementsArePlacedByID(t *testing.T) {
 	const src = `
@@ -1184,10 +1184,10 @@ version: 1
 messages:
   vec:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: u32 } } } }
-      strs: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      mat:  { id: 2, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      rows: { id: 3, type: array, items: { type: array, count: 2, items: { type: string, maxlen: 4 } } }
+      objs: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      strs: { id: 1, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      mat:  { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      rows: { id: 3, type: array, maxcount: 2, items: { type: array, items: { type: string, maxlen: 4 } } }
       dyn:  { id: 4, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
@@ -1273,9 +1273,9 @@ version: 1
 messages:
   vec:
     payload:
-      matstr: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
-      deep:   { id: 1, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: u32, count: 3 } } } }
-      objs:   { id: 2, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
+      matstr: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
+      deep:   { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } } }
+      objs:   { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 
@@ -1319,7 +1319,7 @@ messages:
 //	array_unsigned_trailing_defaults       [1,2,0,0]     030401020000
 //	array_of_string_arrays                 [["a"],[]]    0606020a61070e0707
 //
-// Every probe declares a `count` deliberately: a capacity must change none of it
+// Every probe declares a `maxcount` deliberately: a capacity must change none of it
 // (§3). Round-tripping is exact -- ["a",""], ["a"] and [] are three distinct values
 // with three distinct encodings, and nothing is added or dropped on the way back.
 func TestPythonWireArraySparsity(t *testing.T) {
@@ -1336,7 +1336,7 @@ func TestPythonWireArraySparsity(t *testing.T) {
 		def   string
 		cases []struct{ in, wantHex, wantJSON string }
 	}{
-		{"count:N string elements", "{ type: string, count: 4, maxlen: 8 }", []struct{ in, wantHex, wantJSON string }{
+		{"bounded string elements", "maxcount: 4, items: { type: string, maxlen: 8 }", []struct{ in, wantHex, wantJSON string }{
 			// interior gap at index 1, last element carries a value
 			{`["a","","c"]`, "06020a61120a6307", `["a", "", "c"]`},
 			// the trailing default IS the last element: written, so length 2 survives
@@ -1350,12 +1350,12 @@ func TestPythonWireArraySparsity(t *testing.T) {
 			// omitted (§2), decoding to the empty array -- length 0, not 4
 			{`[]`, "", `[]`},
 		}},
-		{"count-less string elements", "{ type: string, maxlen: 8 }", []struct{ in, wantHex, wantJSON string }{
+		{"unbounded string elements", "items: { type: string, maxlen: 8 }", []struct{ in, wantHex, wantJSON string }{
 			{`["a",""]`, "06020a610a0207", `["a", ""]`},
 			{`["",""]`, "060a0207", `["", ""]`},
 			{`[]`, "", `[]`},
 		}},
-		{"count:N struct elements", "{ type: struct, count: 4, fields: { k: { id: 0, type: u32 } } }", []struct{ in, wantHex, wantJSON string }{
+		{"bounded struct elements", "maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } }", []struct{ in, wantHex, wantJSON string }{
 			// the interior all-default element is NOT framed: id 1 is a gap, and the
 			// array still decodes at length 3 from id 2
 			{`[{"k":1},{"k":0},{"k":3}]`, "06060001071600030707", `[{"k": 1}, {"k": 0}, {"k": 3}]`},
@@ -1363,11 +1363,11 @@ func TestPythonWireArraySparsity(t *testing.T) {
 			{`[{"k":0},{"k":0}]`, "060e0707", `[{"k": 0}, {"k": 0}]`},
 			// a single all-default element is the last one: an empty frame at id 0
 			{`[{"k":0}]`, "06060707", `[{"k": 0}]`},
-			// only element 0 set, in a count:4 array -- no trailing fill to 4
+			// only element 0 set, in a maxcount:4 array -- no trailing fill to 4
 			{`[{"k":1}]`, "060600010707", `[{"k": 1}]`},
 			{`[]`, "", `[]`},
 		}},
-		{"count:N u32 elements", "{ type: u32, count: 4 }", []struct{ in, wantHex, wantJSON string }{
+		{"bounded u32 elements", "maxcount: 4, items: { type: u32 }", []struct{ in, wantHex, wantJSON string }{
 			// the wire count IS the length: the trailing zeros are part of the value
 			{`[1,2,0,0]`, "030401020000", `[1, 2, 0, 0]`},
 			{`[1,2]`, "03020102", `[1, 2]`},
@@ -1377,7 +1377,7 @@ func TestPythonWireArraySparsity(t *testing.T) {
 			// only the EMPTY array is the field's default, and only it is omitted
 			{`[]`, "", `[]`},
 		}},
-		{"wrapper rows", "{ type: array, count: 3, items: { type: string, maxlen: 8 } }", []struct{ in, wantHex, wantJSON string }{
+		{"wrapper rows", "maxcount: 3, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } }", []struct{ in, wantHex, wantJSON string }{
 			// the empty row is LAST, so it keeps its frame: length 2 survives
 			{`[["a"],[]]`, "0606020a61070e0707", `[["a"], []]`},
 			// now the empty row is INTERIOR -- not framed, an id gap, and the decoder
@@ -1385,7 +1385,7 @@ func TestPythonWireArraySparsity(t *testing.T) {
 			{`[[],["a"]]`, "060e020a610707", `[[], ["a"]]`},
 			{`[["a","b"],[],["c"]]`, "0606020a610a0a620716020a630707", `[["a", "b"], [], ["c"]]`},
 		}},
-		{"native rows", "{ type: array, count: 3, items: { type: u32, count: 3 } }", []struct{ in, wantHex, wantJSON string }{
+		{"native rows", "maxcount: 3, items: { type: array, maxcount: 3, items: { type: u32 } }", []struct{ in, wantHex, wantJSON string }{
 			// a native row has no frame: the LAST empty row is written as an empty
 			// count-prefixed array at id 1 (0b 00)
 			{`[[1],[]]`, "060301010b0007", `[[1], []]`},
@@ -1395,7 +1395,7 @@ func TestPythonWireArraySparsity(t *testing.T) {
 		}},
 	} {
 		dir := pyProject(t, "version: 1\nmessages:\n  vec:\n    payload:\n"+
-			"      arr: { id: 0, type: array, items: "+probe.def+" }\n")
+			"      arr: { id: 0, type: array, "+probe.def+" }\n")
 		for _, c := range probe.cases {
 			in := `{"arr":` + c.in + `}`
 			wire := pyHarness(t, corelib, dir, "encode", []byte(in))
@@ -1463,7 +1463,7 @@ func pyHarnessTry(t *testing.T, corelib, dir, mode string, in []byte) (string, b
 }
 
 // TestPythonNestedNativeRowCountBound: a nested NATIVE row (array<array<u32>>,
-// array<array<fp32>>) declares its own `count`, and a wire element count M above
+// array<array<fp32>>) declares its own `maxcount`, and a wire element count M above
 // that capacity N is INVALID (MESSAGE_SPEC §3+§7.1) exactly as for a top-level
 // native array — the capacity bounds M, and the message is rejected whole, never
 // truncated and never kept.
@@ -1486,9 +1486,9 @@ version: 1
 messages:
   M:
     payload:
-      numrows: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      fprows:  { id: 1, type: array, items: { type: array, count: 2, items: { type: fp32, count: 2 } } }
-      dynrows: { id: 2, type: array, items: { type: array, count: 2, items: { type: u32 } } }
+      numrows: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      fprows:  { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: fp32 } } }
+      dynrows: { id: 2, type: array, maxcount: 2, items: { type: array, items: { type: u32 } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, want := range []string{
@@ -1528,7 +1528,7 @@ version: 1
 messages:
   M:
     payload:
-      rows: { id: 0, type: array, items: { type: array, items: { type: u32, count: 3 } } }
+      rows: { id: 0, type: array, items: { type: array, maxcount: 3, items: { type: u32 } } }
 `), map[string]any{})["message.py"])
 	if !strings.Contains(rows, "from sofab import Decoder as _Decoder, Encoder as _Encoder, Field as _Field, SofaDecodeError as _SofaDecodeError, SofaIncompleteError as _SofaIncompleteError, Status as _Status, UNBOUNDED as _UNBOUNDED, Visitor as _Visitor, WireType as _WireType, reserve_elem\n") {
 		t.Errorf("a nested-row-only §7.3 tag test still needs WireType imported:\n%s", rows)
@@ -1544,7 +1544,7 @@ messages:
 	}
 	pyEngine(t, corelib)
 	dir := pyProject(t, "version: 1\nmessages:\n  vec:\n    payload:\n"+
-		"      arr: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }\n")
+		"      arr: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }\n")
 	for _, c := range []struct {
 		what   string
 		hex    string
@@ -1592,7 +1592,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `
 	got := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	// The width is DECLARED on the entry and checked by the decoder at the value,
@@ -1639,7 +1639,7 @@ version: 1
 messages:
   B:
     payload:
-      a: { id: 0, type: array, items: { type: u32, count: 4 } }
+      a: { id: 0, type: array, maxcount: 4, items: { type: u32 } }
 `
 	got := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, want := range []string{
@@ -1724,7 +1724,7 @@ version: 1
 messages:
   B:
     payload:
-      a: { id: 0, type: array, items: { type: u32, count: 4 } }
+      a: { id: 0, type: array, maxcount: 4, items: { type: u32 } }
 `
 	if _, err := (&Backend{}).Generate(schema(t, src), map[string]any{"max_message_size": 8}); err == nil {
 		t.Error("a worst case above the configured max_message_size must fail generation")
@@ -1756,8 +1756,8 @@ messages:
     payload:
       s:   { id: 1, type: string, maxlen: 8 }
       b:   { id: 2, type: blob, maxlen: 8 }
-      arr: { id: 3, type: array, items: { type: u32, count: 4 } }
-      sa:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 6 } }
+      arr: { id: 3, type: array, maxcount: 4, items: { type: u32 } }
+      sa:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 6 } }
       dyn: { id: 5, type: string }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{
@@ -1832,7 +1832,7 @@ messages:
       dstrs: { id: 0, type: array, items: { type: string } }
       dblbs: { id: 1, type: array, items: { type: blob } }
       dobjs: { id: 2, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
-      bstrs: { id: 4, type: array, items: { type: string, count: 4 } }
+      bstrs: { id: 4, type: array, maxcount: 4, items: { type: string } }
 `
 	m := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 
@@ -1886,7 +1886,7 @@ func pyProjectCfg(t *testing.T, src string, cfg map[string]any) string {
 // applied to a field the schema already bounds", and §6.3: LimitExceeded is
 // "never raised for a field the schema bounds"). Generated code used to bound a
 // native integer array in on_array_begin, which left that id in the ELSE of
-// on_field's chain — where the array cap sat. A count:8 array under a configured
+// on_field's chain — where the array cap sat. A maxcount:8 array under a configured
 // max_dyn_array_count of 4 was therefore rejected at a wire count of 6, a message
 // the schema plainly admits.
 //
@@ -1911,7 +1911,7 @@ messages:
   vec:
     payload:
       s:   { id: 0, type: string, maxlen: 32 }
-      arr: { id: 1, type: array, items: { type: u32, count: 8 } }
+      arr: { id: 1, type: array, maxcount: 8, items: { type: u32 } }
       ds:  { id: 2, type: string }
       dyn: { id: 3, type: array, items: { type: u32 } }
 `, map[string]any{"max_dyn_array_count": 4, "max_dyn_string_len": 8})
@@ -2002,8 +2002,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -2013,9 +2013,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -2026,8 +2026,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // TestPythonBitfieldIsIntFlagAndEnumIsIntEnum pins the two named kinds to the two
@@ -2205,7 +2205,7 @@ func TestPythonEnumBitfieldWidthElisions(t *testing.T) {
 	}
 	mod := string(genPy(t, schema(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
 		"      f: { id: 0, type: bitfield, bits: { "+strings.Join(bits, ", ")+" } }\n"+
-		"      fa: { id: 1, type: array, items: { type: bitfield, count: 2, bits: { "+strings.Join(bits, ", ")+" } } }\n"+
+		"      fa: { id: 1, type: array, maxcount: 2, items: { type: bitfield, bits: { "+strings.Join(bits, ", ")+" } } }\n"+
 		"      e: { id: 2, type: enum, enum: { R: 0, G: 1, B: 2 }, default: 0 }\n"),
 		map[string]any{})["message.py"])
 	if !strings.Contains(mod, "    .unsigned(0, at=0, count_at=1)\n") {
@@ -2233,7 +2233,7 @@ func TestPythonEnumBitfieldWidthElisions(t *testing.T) {
 func TestPythonBitfieldSpanningBit63IsUnguarded(t *testing.T) {
 	mod := string(genPy(t, schema(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
 		"      g:  { id: 0, type: bitfield, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } }\n"+
-		"      ga: { id: 1, type: array, items: { type: bitfield, count: 2, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } } }\n"),
+		"      ga: { id: 1, type: array, maxcount: 2, items: { type: bitfield, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } } }\n"),
 		map[string]any{})["message.py"])
 	// Two bindable fields is under pyBindMin, so this class emits no destination
 	// table at all and the stores stay in the typed hook -- which is the surface

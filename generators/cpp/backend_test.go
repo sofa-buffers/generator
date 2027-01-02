@@ -155,13 +155,13 @@ func fixedHeader(t *testing.T, src, msgFile string, extra map[string]any) (strin
 // fixed std::array<T, 0>, which cannot hold any element and silently drops the
 // whole array on decode (#112). A bounded native array is length-carrying too --
 // a std::vector on the heap profile, sofab::InlineVector<T, N> on the heap-free
-// one -- because `count` is a capacity and the wire count is the length (§3).
+// one -- because `maxcount` is a capacity and the wire count is the length (§3).
 func TestCppHeapUnboundedArray(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      arr:    { id: 0, type: array, items: { type: u32 } }\n" + // unbounded native
 		"      en:     { id: 1, type: array, items: { type: enum, enum: { a: 0, b: 1 } } }\n" + // unbounded enum
 		"      bl:     { id: 2, type: array, items: { type: boolean } }\n" + // unbounded bool
-		"      fixed:  { id: 3, type: array, items: { type: u32, count: 4 } }\n" + // bounded native
+		"      fixed:  { id: 3, type: array, maxcount: 4, items: { type: u32 } }\n" + // bounded native
 		"      matrix: { id: 4, type: array, items: { type: array, items: { type: u32 } } }\n" // matrix, unbounded rows
 	h, err := genHeader(t, src, "m.hpp", map[string]any{})
 	if err != nil {
@@ -213,9 +213,9 @@ func TestCppHeapUnboundedArray(t *testing.T) {
 
 func TestCppOverIndexWrapperArray(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" + // bounded string wrapper
-		"      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }\n" + // bounded blob wrapper
-		"      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" + // bounded struct wrapper
+		"      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" + // bounded string wrapper
+		"      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }\n" + // bounded blob wrapper
+		"      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" + // bounded struct wrapper
 		"      ds: { id: 3, type: array, items: { type: string } }\n" + // dynamic string wrapper
 		"      dp: { id: 4, type: array, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" // dynamic struct wrapper
 	h, err := genHeader(t, src, "m.hpp", map[string]any{})
@@ -230,7 +230,7 @@ func TestCppOverIndexWrapperArray(t *testing.T) {
 		"{ sofab::StringSeq _r0{bs, 4, 16, -1, -1}; sofab::read(_is, _r0); }", // bounded string -> cap 4, elem maxlen 16, never refilled
 		"{ sofab::BlobSeq _r0{bb, 3, 16, -1, -1}; sofab::read(_is, _r0); }",   // bounded blob -> cap 3, elem maxlen 16, never refilled
 		"_r0.cap = 2;", // bounded struct -> placer cap 2
-		// Schema-unbounded: no `count` and no element `maxlen`, so both schema
+		// Schema-unbounded: no `maxcount` and no element `maxlen`, so both schema
 		// arguments stay -1 and the two §6.2.1 receiver caps behind them are what
 		// bounds the element index and the element length instead.
 		"{ sofab::StringSeq _r0{ds, -1, -1, SOFAB_MAX_DYN_ARRAY_COUNT, SOFAB_MAX_DYN_STRING_LEN}; sofab::read(_is, _r0); }",
@@ -259,14 +259,14 @@ func TestCppOverIndexWrapperArray(t *testing.T) {
 // large allocation out of a nine-byte message. Unstated, that decode returned
 // Complete. The conformance harness runs it; this pins what is emitted.
 //
-// The exclusivity is asserted alongside it, per axis: a `count:` takes the index
+// The exclusivity is asserted alongside it, per axis: a `maxcount:` takes the index
 // cap out (the schema bound governs, INVALID), an element `maxlen:` takes the
 // length cap out, and each is independent of the other.
 func TestCppWrapperArrayReceiverCaps(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      a: { id: 0, type: array, items: { type: string } }\n" + // unbounded on both axes
 		"      b: { id: 1, type: array, items: { type: blob } }\n" + // ditto, blob length cap
-		"      c: { id: 2, type: array, items: { type: string, count: 4 } }\n" + // count: index cap out
+		"      c: { id: 2, type: array, maxcount: 4, items: { type: string } }\n" + // count: index cap out
 		"      d: { id: 3, type: array, items: { type: string, maxlen: 8 } }\n" + // maxlen: length cap out
 		"      e: { id: 4, type: array, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" + // object elements: index only
 		"      f: { id: 5, type: array, items: { type: array, items: { type: string } } }\n" // corelib row collector
@@ -283,7 +283,7 @@ func TestCppWrapperArrayReceiverCaps(t *testing.T) {
 		"_r0.cap = -1; _r0.dynCap = SOFAB_MAX_DYN_ARRAY_COUNT;",
 		// A row that is itself a wrapper sequence is collected by sofab::RowSeq,
 		// which takes the same cap the same way StringSeq does: as a constructor
-		// argument beside the schema `count`.
+		// argument beside the schema `maxcount`.
 		"sofab::RowSeq _r0{f, -1, SOFAB_MAX_DYN_ARRAY_COUNT, _R0{}}; sofab::read(_is, _r0);",
 	} {
 		if !strings.Contains(h, want) {
@@ -299,8 +299,8 @@ func TestCppWrapperArrayReceiverCaps(t *testing.T) {
 // wrong category.
 func TestCppWrapperArrayCapsAreExclusive(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      s: { id: 0, type: array, items: { type: string, count: 4, maxlen: 8 } }\n" +
-		"      p: { id: 1, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n"
+		"      s: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }\n" +
+		"      p: { id: 1, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n"
 	h, err := genHeader(t, src, "m.hpp", map[string]any{})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -320,7 +320,7 @@ func TestCppMaxlenReject(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      s:  { id: 0, type: string, maxlen: 8 }\n" + // bounded scalar string
 		"      b:  { id: 1, type: blob,   maxlen: 8 }\n" + // bounded scalar blob
-		"      sa: { id: 2, type: array, items: { type: string, count: 3, maxlen: 5 } }\n" + // bounded wrapper string
+		"      sa: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 5 } }\n" + // bounded wrapper string
 		"      ds: { id: 3, type: string }\n" // unbounded string
 	h, err := genHeader(t, src, "m.hpp", map[string]any{})
 	if err != nil {
@@ -354,10 +354,10 @@ func TestCppFixedContainers(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      bl: { id: 0, type: blob, maxlen: 16 }\n" +
 		"      s: { id: 1, type: string, maxlen: 8 }\n" +
-		"      nums: { id: 2, type: array, items: { type: u32, count: 4 } }\n" +
-		"      blobs: { id: 3, type: array, items: { type: blob, count: 3, maxlen: 8 } }\n" +
-		"      strs: { id: 4, type: array, items: { type: string, count: 5, maxlen: 16 } }\n" +
-		"      pts: { id: 5, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n"
+		"      nums: { id: 2, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      blobs: { id: 3, type: array, maxcount: 3, items: { type: blob, maxlen: 8 } }\n" +
+		"      strs: { id: 4, type: array, maxcount: 5, items: { type: string, maxlen: 16 } }\n" +
+		"      pts: { id: 5, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n"
 	h, err := fixedHeader(t, src, "m.hpp", nil)
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -420,14 +420,14 @@ func TestCppFixedUnbounded(t *testing.T) {
 		cfg := map[string]any{"allow_dynamic": dyn}
 		if _, err := fixedHeader(t, src, "m.hpp", cfg); err == nil {
 			t.Fatalf("allow_dynamic=%v: expected unbounded-field error", dyn)
-		} else if !strings.Contains(err.Error(), "has no count") {
+		} else if !strings.Contains(err.Error(), "has no maxcount") {
 			t.Errorf("allow_dynamic=%v: unexpected error: %v", dyn, err)
 		}
 	}
 	// Bounded, it generates in both modes — inline by default, heap under
 	// allow_dynamic.
 	bounded := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      m: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: i32 } } } }\n"
+		"      m: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: i32 } } } }\n"
 	h, err := fixedHeader(t, bounded, "m.hpp", nil)
 	if err != nil {
 		t.Fatalf("bounded should generate: %v", err)
@@ -492,7 +492,7 @@ func TestCppFixedUnboundedNativeArray(t *testing.T) {
 		"      a: { id: 0, type: array, items: { type: u32 } }\n"
 	if _, err := fixedHeader(t, src, "m.hpp", nil); err == nil {
 		t.Fatal("expected unbounded native-array error under fixed profile")
-	} else if !strings.Contains(err.Error(), "has no count") || !strings.Contains(err.Error(), `"a"`) {
+	} else if !strings.Contains(err.Error(), "has no maxcount") || !strings.Contains(err.Error(), `"a"`) {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -513,15 +513,15 @@ func TestCppFixedUnboundedString(t *testing.T) {
 }
 
 // TestCppDynamicStorage: with every bound in place, allow_dynamic swaps the
-// storage and nothing else. The maxlen/count that were the inline container's
+// storage and nothing else. The maxlen/maxcount that were the inline container's
 // capacity become explicit rejects on the decode path, so the same schema keeps
 // the same wire contract on a target that has a heap.
 func TestCppDynamicStorage(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      s: { id: 0, type: string, maxlen: 12 }\n" +
 		"      b: { id: 1, type: blob, maxlen: 8 }\n" +
-		"      a: { id: 2, type: array, items: { type: u32, count: 4 } }\n" +
-		"      t: { id: 3, type: array, items: { type: string, count: 2, maxlen: 5 } }\n"
+		"      a: { id: 2, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      t: { id: 3, type: array, maxcount: 2, items: { type: string, maxlen: 5 } }\n"
 
 	fix, err := fixedHeader(t, src, "m.hpp", nil)
 	if err != nil {
@@ -632,8 +632,8 @@ func TestCppSparse(t *testing.T) {
 		"      a: { id: 0, type: u32, default: 7 }\n" +
 		"      s: { id: 1, type: string, maxlen: 8 }\n" +
 		"      bl: { id: 2, type: blob, maxlen: 8 }\n" +
-		"      nums: { id: 3, type: array, items: { type: i32, count: 3 }, default: [1, 2, 3] }\n" +
-		"      strs: { id: 4, type: array, items: { type: string, count: 2, maxlen: 4 } }\n" +
+		"      nums: { id: 3, type: array, maxcount: 3, items: { type: i32 }, default: [1, 2, 3] }\n" +
+		"      strs: { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }\n" +
 		"      st: { id: 5, type: struct, fields: { x: { id: 0, type: i32 } } }\n"
 	h := headerFromYAML(t, src, "m.hpp")
 	for _, want := range []string{
@@ -674,7 +674,7 @@ messages:
       s:    { id: 0, type: string }
       bs:   { id: 1, type: string, maxlen: 8000 }
       arr:  { id: 2, type: array, items: { type: u64 } }
-      barr: { id: 3, type: array, items: { type: i32, count: 3 } }
+      barr: { id: 3, type: array, maxcount: 3, items: { type: i32 } }
 `
 	cfg := map[string]any{
 		"max_dyn_array_count": 65536,
@@ -755,7 +755,7 @@ func TestCppBufferedFieldCapIsBytes(t *testing.T) {
 	// bytes on the wire (1 + 5*(1 id + 2 length word + 16) + 1). The cap must
 	// cover it. Deriving from the count gave 50 (count 5 * 10) and rejected it.
 	bounded := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      sa: { id: 0, type: array, items: { type: string, count: 5, maxlen: 16 } }\n" +
+		"      sa: { id: 0, type: array, maxcount: 5, items: { type: string, maxlen: 16 } }\n" +
 		"      s:  { id: 1, type: string }\n"
 	h, err := genHeader(t, bounded, "m.hpp", map[string]any{"max_dyn_string_len": 16})
 	if err != nil {
@@ -868,17 +868,17 @@ func TestCppMetadataDocs(t *testing.T) {
 	}
 }
 
-// trimSrc is a def covering every native element family behind a `count: N`
+// trimSrc is a def covering every native element family behind a `maxcount: N`
 // (trimmed) plus a nested matrix row and, on the heap profile, a count-less
 // array (both untrimmed).
 const trimSrc = "version: 1\nmessages:\n  M:\n    payload:\n" +
-	"      u32s: { id: 0, type: array, items: { type: u32, count: 5 } }\n" +
-	"      f32s: { id: 1, type: array, items: { type: fp32, count: 3 } }\n" +
-	"      ens: { id: 2, type: array, items: { type: enum, count: 3, enum: { a: 0, b: 1 } } }\n" +
-	"      bls: { id: 3, type: array, items: { type: boolean, count: 4 } }\n" +
-	"      matrix: { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }\n"
+	"      u32s: { id: 0, type: array, maxcount: 5, items: { type: u32 } }\n" +
+	"      f32s: { id: 1, type: array, maxcount: 3, items: { type: fp32 } }\n" +
+	"      ens: { id: 2, type: array, maxcount: 3, items: { type: enum, enum: { a: 0, b: 1 } } }\n" +
+	"      bls: { id: 3, type: array, maxcount: 4, items: { type: boolean } }\n" +
+	"      matrix: { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }\n"
 
-// TestCppNativeArrayWritesEveryElement: `count: N` is a CAPACITY, not a length
+// TestCppNativeArrayWritesEveryElement: `maxcount: N` is a CAPACITY, not a length
 // (MESSAGE_SPEC §3 as tightened by documentation#29): the wire count M IS the
 // array's length, so nothing that carries it may be elided. The
 // trailing-default-run trim this backend used to apply (sofab::trimTail) was
@@ -930,7 +930,7 @@ func TestCppNativeArrayWritesEveryElement(t *testing.T) {
 			if !strings.Contains(h, "(void)_os.write(static_cast<sofab::id>(_i0), _e0);") {
 				t.Errorf("[%s] a matrix row must still be written whole:\n%s", corelib, h)
 			}
-			// The member carries a LENGTH: a `count: 5` array with no default is
+			// The member carries a LENGTH: a `maxcount: 5` array with no default is
 			// EMPTY, not five zeros, so the profiles cannot disagree about what
 			// [1, 2] means on this field.
 			wantMember := "std::vector<std::uint32_t> u32s = {};"
@@ -958,7 +958,7 @@ func TestCppNativeArrayWritesEveryElement(t *testing.T) {
 	}
 }
 
-// TestCppDynamicArrayNotTrimmed: neither a count-less nor a `count: N` array is
+// TestCppDynamicArrayNotTrimmed: neither a count-less nor a `maxcount: N` array is
 // narrowed on encode -- since documentation#29 the two are the same rule, so the
 // counted one lost its carve-out too.
 func TestCppDynamicArrayNotTrimmed(t *testing.T) {
@@ -967,7 +967,7 @@ func TestCppDynamicArrayNotTrimmed(t *testing.T) {
 		"      dynf: { id: 1, type: array, items: { type: fp32 } }\n" +
 		"      dynen: { id: 2, type: array, items: { type: enum, enum: { a: 0, b: 1 } } }\n" +
 		"      dynbl: { id: 3, type: array, items: { type: boolean } }\n" +
-		"      fixed: { id: 4, type: array, items: { type: u32, count: 4 } }\n"
+		"      fixed: { id: 4, type: array, maxcount: 4, items: { type: u32 } }\n"
 	h, err := genHeader(t, src, "m.hpp", map[string]any{"namespace": "sofabuffers", "corelib": "cpp"})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -988,11 +988,11 @@ func TestCppDynamicArrayNotTrimmed(t *testing.T) {
 	}
 }
 
-// TestCppFixedCountResetsSchemaDefaultTail: a `count: N` array decodes to exactly
-// the M elements the wire carried — `count` is a capacity, so nothing is filled in
+// TestCppFixedCountResetsSchemaDefaultTail: a `maxcount: N` array decodes to exactly
+// the M elements the wire carried — `maxcount` is a capacity, so nothing is filled in
 // at [M, N) (MESSAGE_SPEC §3). The member starts at the field's *declaration*
 // default, so without a reset a non-zero SCHEMA default would leak past what the
-// read delivered: `default: [1,2,3]` on `count: 5` decoding a 2-element wire [1,2]
+// read delivered: `default: [1,2,3]` on `maxcount: 5` decoding a 2-element wire [1,2]
 // would yield the three-element [1,2,3] instead of the two-element [1,2] — a
 // different value, not merely a different tail.
 //
@@ -1000,11 +1000,11 @@ func TestCppDynamicArrayNotTrimmed(t *testing.T) {
 // stays byte-identical.
 func TestCppFixedCountResetsSchemaDefaultTail(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: { id: 0, type: array, items: { type: u32, count: 5 } }\n" + // no default
-		"      b: { id: 1, type: array, items: { type: u32, count: 3 }, default: [0, 0, 0] }\n" + // all-zero default
-		"      c: { id: 2, type: array, items: { type: u32, count: 5 }, default: [1, 2, 3] }\n" + // non-zero default
-		"      d: { id: 3, type: array, items: { type: fp32, count: 3 }, default: [1.5, 0.0] }\n" + // non-zero fp default
-		"      e: { id: 4, type: array, items: { type: boolean, count: 3 }, default: [true, false] }\n" // non-zero bool default
+		"      a: { id: 0, type: array, maxcount: 5, items: { type: u32 } }\n" + // no default
+		"      b: { id: 1, type: array, maxcount: 3, items: { type: u32 }, default: [0, 0, 0] }\n" + // all-zero default
+		"      c: { id: 2, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2, 3] }\n" + // non-zero default
+		"      d: { id: 3, type: array, maxcount: 3, items: { type: fp32 }, default: [1.5, 0.0] }\n" + // non-zero fp default
+		"      e: { id: 4, type: array, maxcount: 3, items: { type: boolean }, default: [true, false] }\n" // non-zero bool default
 	for _, corelib := range []string{"cpp", "c-cpp"} {
 		t.Run(corelib, func(t *testing.T) {
 			h, err := genHeader(t, src, "m.hpp", map[string]any{"namespace": "sofabuffers", "corelib": corelib})
@@ -1023,7 +1023,7 @@ func TestCppFixedCountResetsSchemaDefaultTail(t *testing.T) {
 			// A non-zero schema default must be reset on decode so the M elements the
 			// wire carried are the whole value, rather than landing on top of the
 			// declaration default and leaving its longer tail behind (MESSAGE_SPEC
-			// S3) -- `count` is a capacity, so nothing is filled in at [M, N) and
+			// S3) -- `maxcount` is a capacity, so nothing is filled in at [M, N) and
 			// there is no encoder trim any more. Both corelibs now do it inside
 			// readArray — behind the tag match and the bound, which is the order
 			// that makes a §7.3-skipped or rejected occurrence leave the target
@@ -1109,10 +1109,10 @@ messages:
       f: { id: 5, type: string, maxlen: 8 }
       g: { id: 6, type: blob, maxlen: 8 }
       h: { id: 7, type: struct, fields: { x: { id: 0, type: u8 } } }
-      i: { id: 8, type: array, items: { type: u32, count: 2 } }
-      j: { id: 9, type: array, items: { type: i32, count: 2 } }
-      k: { id: 10, type: array, items: { type: fp64, count: 2 } }
-      l: { id: 11, type: array, items: { type: string, count: 2, maxlen: 4 } }
+      i: { id: 8, type: array, maxcount: 2, items: { type: u32 } }
+      j: { id: 9, type: array, maxcount: 2, items: { type: i32 } }
+      k: { id: 10, type: array, maxcount: 2, items: { type: fp64 } }
+      l: { id: 11, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
 `, "m.hpp")
 	// Every kind states its expectation through the call it makes, and the corelib
 	// compares the tag: readString/readBlob name the fixlen subtype, readArray the
@@ -1192,10 +1192,10 @@ version: 1
 messages:
   M:
     payload:
-      strs:   { id: 0, type: array, items: { type: string, count: 3, maxlen: 4 } }
-      blobs:  { id: 1, type: array, items: { type: blob, count: 3, maxlen: 4 } }
-      msgs:   { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u8 } } } }
-      native: { id: 3, type: array, items: { type: u32, count: 3 } }
+      strs:   { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
+      blobs:  { id: 1, type: array, maxcount: 3, items: { type: blob, maxlen: 4 } }
+      msgs:   { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u8 } } } }
+      native: { id: 3, type: array, maxcount: 3, items: { type: u32 } }
 `, "m.hpp")
 	// The replace-whole reset moved out of the case arm entirely: it is prepare()
 	// on the corelib collectors (sofab::StringSeq / BlobSeq for the leaves,
@@ -1244,7 +1244,7 @@ func deserializeBody(t *testing.T, h string) string {
 }
 
 // TestCppNativeArrayIsNotPaddedToCount pins the construction value of a
-// `count: N` native array in BOTH storage modes, now that `count` is a CAPACITY
+// `maxcount: N` native array in BOTH storage modes, now that `maxcount` is a CAPACITY
 // rather than a length (MESSAGE_SPEC §3 / documentation#29).
 //
 // The growable storage (allow_dynamic) carries its own length, so it expresses
@@ -1253,16 +1253,16 @@ func deserializeBody(t *testing.T, h string) string {
 // [10, 20] a two-element value distinct from [10, 20, 0, 0].
 //
 // The heap-free storage says the same thing: sofab::InlineVector<T, N> is inline
-// slots plus a logical length, so [10, 20] on a `count: 4` field is a two-element
+// slots plus a logical length, so [10, 20] on a `maxcount: 4` field is a two-element
 // value there too. No native array member is a bare std::array<T,N> any more --
 // that container has no logical length, so it could only ever hold N elements and
 // the same schema would have had two different wire images.
 func TestCppNativeArrayIsNotPaddedToCount(t *testing.T) {
 	src := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      zeros:   { id: 0, type: array, items: { type: u32, count: 4 } }\n" +
-		"      partial: { id: 1, type: array, items: { type: u32, count: 4 }, default: [10, 20] }\n" +
-		"      floats:  { id: 2, type: array, items: { type: fp32, count: 3 } }\n" +
-		"      flags:   { id: 3, type: array, items: { type: boolean, count: 2 } }\n"
+		"      zeros:   { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      partial: { id: 1, type: array, maxcount: 4, items: { type: u32 }, default: [10, 20] }\n" +
+		"      floats:  { id: 2, type: array, maxcount: 3, items: { type: fp32 } }\n" +
+		"      flags:   { id: 3, type: array, maxcount: 2, items: { type: boolean } }\n"
 
 	dyn, err := genHeader(t, src, "m.hpp", map[string]any{"corelib": "c-cpp", "allow_dynamic": true})
 	if err != nil {
@@ -1294,7 +1294,7 @@ func TestCppNativeArrayIsNotPaddedToCount(t *testing.T) {
 
 	// The heap-free storage mode expresses the SAME values, in sofab::InlineVector
 	// -- inline slots plus a logical length. That is the whole point: without a
-	// length it could only ever hold N elements, so [10, 20] on a count: 4 field
+	// length it could only ever hold N elements, so [10, 20] on a maxcount: 4 field
 	// would be a different value (and a different wire image) here than under
 	// allow_dynamic, for one and the same schema.
 	fixed, err := genHeader(t, src, "m.hpp", map[string]any{"corelib": "c-cpp"})
@@ -1384,9 +1384,9 @@ func TestCppDeprecatedSuppressionSpansTheClass(t *testing.T) {
 // therefore has to happen at the START of the decode, which is what reset() is.
 func TestCppResetPutsEveryFieldBackInPlace(t *testing.T) {
 	src := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      items:  { id: 0, type: array, items: { type: struct, count: 4, fields: { x: { id: 0, type: i32 } } } }\n" +
-		"      names:  { id: 1, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
-		"      nums:   { id: 2, type: array, items: { type: u16, count: 3 }, default: [7, 8, 9] }\n" +
+		"      items:  { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      names:  { id: 1, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
+		"      nums:   { id: 2, type: array, maxcount: 3, items: { type: u16 }, default: [7, 8, 9] }\n" +
 		"      nested: { id: 3, type: struct, fields: { a: { id: 0, type: i32, default: -4 }, s: { id: 1, type: string, maxlen: 8, default: \"hi\" } } }\n" +
 		"      tag:    { id: 4, type: i32, default: 3 }\n"
 	h, err := genHeader(t, src, "m.hpp", map[string]any{})
@@ -1396,8 +1396,8 @@ func TestCppResetPutsEveryFieldBackInPlace(t *testing.T) {
 	for _, want := range []string{
 		"    void reset() noexcept {",
 		// Every member goes back to the value its DECLARATION carries, so the
-		// reset and the wire-absent value cannot drift apart. A `count: N` array
-		// is EMPTY at rest -- `count` is a capacity, not a length (MESSAGE_SPEC
+		// reset and the wire-absent value cannot drift apart. A `maxcount: N` array
+		// is EMPTY at rest -- `maxcount` is a capacity, not a length (MESSAGE_SPEC
 		// §3) -- and a declared default shorter than the count stands as written.
 		"        items.clear();",
 		"        names.clear();",
@@ -1499,7 +1499,7 @@ func TestCppTryDecodeCarriesTheDerivedReassemblyCap(t *testing.T) {
 	// inert -- on pure corelib-cpp every cap has a finite default (§9.5,
 	// generator#385), so a cap is always derived.
 	bounded := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      a: { id: 0, type: array, items: { type: u32, count: 4 } }\n"
+		"      a: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n"
 	plain, err := genHeader(t, bounded, "m.hpp", map[string]any{"corelib": "c-cpp"})
 	if err != nil {
 		t.Fatalf("generate plain: %v", err)
@@ -1521,7 +1521,7 @@ func TestCppTryDecodeCarriesTheDerivedReassemblyCap(t *testing.T) {
 // caller's object), so the copy is gone and the callback plumbing stays out.
 func TestCppFixedProfileDecodesIntoTheDestination(t *testing.T) {
 	src := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      names: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
+		"      names: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
 		"      tag:   { id: 1, type: i32, default: 3 }\n"
 	h, err := genHeader(t, src, "m.hpp", map[string]any{"corelib": "c-cpp"})
 	if err != nil {
@@ -1578,7 +1578,7 @@ func TestCppFixedProfileDecodesIntoTheDestination(t *testing.T) {
 // includes.
 func TestCppDecodeMovesTheResultOut(t *testing.T) {
 	src := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      names: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
+		"      names: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
 		"      tag:   { id: 1, type: i32, default: 3 }\n"
 	for _, tc := range []struct {
 		name string
@@ -1609,11 +1609,11 @@ func TestCppDecodeMovesTheResultOut(t *testing.T) {
 // is itself a wrapper sequence (string / blob / struct elements), at depth 2 and
 // depth 3, alongside a native-row control that must keep its existing lowering.
 const nestedWrapperRowsSrc = "version: 1\nmessages:\n  M:\n    payload:\n" +
-	"      strrows:    { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }\n" +
-	"      blobrows:   { id: 1, type: array, items: { type: array, count: 2, items: { type: blob,   count: 3, maxlen: 8 } } }\n" +
-	"      structrows: { id: 2, type: array, items: { type: array, count: 2, items: { type: struct, count: 3, fields: { a: { id: 0, type: u32 } } } } }\n" +
-	"      deep:       { id: 3, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } } }\n" +
-	"      urows:      { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }\n"
+	"      strrows:    { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }\n" +
+	"      blobrows:   { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: blob,   maxlen: 8 } } }\n" +
+	"      structrows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: struct, fields: { a: { id: 0, type: u32 } } } } }\n" +
+	"      deep:       { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } } }\n" +
+	"      urows:      { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }\n"
 
 // TestCppNestedWrapperRowsHeap: a row of strings/blobs/structs is a wrapper
 // SEQUENCE — neither a span of scalars nor an IStreamMessage — so handing the
@@ -1647,8 +1647,8 @@ func TestCppNestedWrapperRowsHeap(t *testing.T) {
 		"sofab::RowSeq _r1{_e0, 2, -1, _R1{}}; sofab::read(_is, _r1);",
 		"{ sofab::StringSeq _r2{_e1, 3, 8, -1, -1}; sofab::read(_is, _r2); }",
 		// native rows keep the corelib collector -- and carry BOTH axes of the
-		// matrix: `cap` is the OUTER array's `count: 2` (the row id, §5.1) and
-		// `rowCap` is the ROW's own `count: 3`. The row used to state nothing at
+		// matrix: `cap` is the OUTER array's `maxcount: 2` (the row id, §5.1) and
+		// `rowCap` is the ROW's own `maxcount: 3`. The row used to state nothing at
 		// all, so with the outer array bounded the collector had no number for
 		// the row and refused every one of them InvalidArgument -- this shape
 		// could not decode its own encoder's output (corelib-cpp#124).
@@ -1678,7 +1678,7 @@ func TestCppNestedWrapperRowsHeap(t *testing.T) {
 // numbers is emitted -- and the bug was visible in only one of them.
 //
 // A matrix has two axes. The OUTER array's length is the element id (MESSAGE_SPEC
-// §5.1, no count header), bounded by `cap` (schema `count:` -> InvalidMessage) or
+// §5.1, no count header), bounded by `cap` (schema `maxcount:` -> InvalidMessage) or
 // `dynCap` (receiver cap -> LimitExceeded). The ROW is a native array announcing
 // a real count header, bounded by `rowCap` / `rowDynCap` on exactly the same
 // terms. ARCHITECTURE §9.5 makes the receiver cap govern only what the schema
@@ -1686,33 +1686,33 @@ func TestCppNestedWrapperRowsHeap(t *testing.T) {
 //
 // The row pair did not exist: the row borrowed the OUTER array's `dynCap`
 // (corelib-cpp#124). That is why only the outer-bounded rows broke -- with a
-// `count:` on the outer array §9.5 states no `dynCap` at all, leaving the row
+// `maxcount:` on the outer array §9.5 states no `dynCap` at all, leaving the row
 // with no number, and corelib-cpp refuses a read with no bound rather than
 // letting the wire count size the row. With the outer array unbounded the row
 // silently borrowed a number that was neither its bound nor its category.
 func TestCppNativeRowBothAxes(t *testing.T) {
 	const tmpl = "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      m: { id: 0, type: array, items: { type: array%s, items: { type: u32%s } } }\n"
+		"      m: { id: 0, type: array%s, items: { type: array%s, items: { type: u32 } } }\n"
 	for _, tc := range []struct {
 		name       string
-		outer, row string // the `count:` clause on each axis, or ""
+		outer, row string // the `maxcount:` clause on each axis, or ""
 		want       string
 	}{
 		{
 			// The corpus's own nested_rows.yaml `numrows`, and the shape that
 			// could not round-trip: schema on both axes, no receiver cap on either.
-			name: "both bounded", outer: ", count: 2", row: ", count: 3",
+			name: "both bounded", outer: ", maxcount: 2", row: ", maxcount: 3",
 			want: "_r0.cap = 2; _r0.rowCap = 3;",
 		},
 		{
 			// Outer bounded, row not: the row is the only axis a cap governs.
-			name: "row unbounded", outer: ", count: 2", row: "",
+			name: "row unbounded", outer: ", maxcount: 2", row: "",
 			want: "_r0.cap = 2; _r0.rowDynCap = SOFAB_MAX_DYN_ARRAY_COUNT;",
 		},
 		{
-			// Outer unbounded, row bounded: the row's `count:` is a §7.1 statement
+			// Outer unbounded, row bounded: the row's `maxcount:` is a §7.1 statement
 			// and must NOT be replaced by the index cap the outer axis carries.
-			name: "outer unbounded", outer: "", row: ", count: 3",
+			name: "outer unbounded", outer: "", row: ", maxcount: 3",
 			want: "_r0.cap = -1; _r0.dynCap = SOFAB_MAX_DYN_ARRAY_COUNT; _r0.rowCap = 3;",
 		},
 		{
@@ -1801,12 +1801,12 @@ func TestCppNestedWrapperRowsFixed(t *testing.T) {
 	}
 }
 
-// wrapperSeqSrc: a `count: N` struct array next to a dynamic one and a
-// `count: N` string array, so one header shows every narrowing decision.
+// wrapperSeqSrc: a `maxcount: N` struct array next to a dynamic one and a
+// `maxcount: N` string array, so one header shows every narrowing decision.
 const wrapperSeqSrc = "version: 1\nmessages:\n  vec:\n    payload:\n" +
-	"      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }\n" +
+	"      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }\n" +
 	"      dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }\n" +
-	"      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }\n"
+	"      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }\n"
 
 // TestCppWrapperElementsArePlacedByID: a wrapper array's element id IS the array
 // index (MESSAGE_SPEC §5.1), so an element is PLACED at dest[id] after
@@ -1848,8 +1848,8 @@ func TestCppWrapperElementsArePlacedByID(t *testing.T) {
 		t.Run(tc.corelib, func(t *testing.T) {
 			src := wrapperSeqSrc
 			if strings.HasPrefix(tc.corelib, "c-cpp") {
-				// The embedded profile requires a count on every array.
-				src = strings.Replace(src, "items: { type: struct, fields:", "items: { type: struct, count: 2, fields:", 1)
+				// The embedded profile requires a maxcount on every array.
+				src = strings.Replace(src, "type: array, items: { type: struct, fields:", "type: array, maxcount: 2, items: { type: struct, fields:", 1)
 			}
 			h, err := genHeader(t, src, "vec.hpp", tc.cfg)
 			if err != nil {
@@ -1867,9 +1867,9 @@ func TestCppWrapperElementsArePlacedByID(t *testing.T) {
 					t.Errorf("[%s] %q is the corelib's now and must not be emitted:\n%s", tc.corelib, notWant, h)
 				}
 			}
-			// `count: N` is a CAPACITY: it bounds the element id and nothing else.
+			// `maxcount: N` is a CAPACITY: it bounds the element id and nothing else.
 			// The refill to N that used to follow every wrapper read turned ["a"]
-			// into ["a", "", ""] on a count: 3 field -- a different value, since
+			// into ["a", "", ""] on a maxcount: 3 field -- a different value, since
 			// the length is highest present id + 1 (§3/§5.1).
 			if strings.Contains(h, "fillTo") {
 				t.Errorf("[%s] a decoded wrapper array must never be refilled to its count:\n%s", tc.corelib, h)
@@ -1885,7 +1885,7 @@ func TestCppWrapperElementsArePlacedByID(t *testing.T) {
 // struct element not framed either -- while the LAST element is always written,
 // as its value or as an empty frame.
 //
-// The superseded reading trimmed the trailing default run of a `count: N` array
+// The superseded reading trimmed the trailing default run of a `maxcount: N` array
 // and framed every interior sequence element unconditionally. Both are gone, and
 // a declared count changes nothing: the counted and count-less arrays below emit
 // the identical loop.
@@ -1933,10 +1933,10 @@ func TestCppWrapperArrayInteriorIsSparseLastElementKept(t *testing.T) {
 	}
 }
 
-// TestCppCountIsACapacityNotALength pins the length a `count: N` array has at
+// TestCppCountIsACapacityNotALength pins the length a `maxcount: N` array has at
 // rest, in all three storage kinds.
 //
-// documentation#29 settles it on the schema's side: `count` is a CAPACITY. It
+// documentation#29 settles it on the schema's side: `maxcount` is a CAPACITY. It
 // never reaches the wire, it bounds the array, it lets fixed-storage targets
 // pre-size -- and it never adds an element. A fresh count: N wrapper array is
 // therefore EMPTY, not N element defaults, in every storage kind that can say so:
@@ -1950,10 +1950,10 @@ func TestCppWrapperArrayInteriorIsSparseLastElementKept(t *testing.T) {
 // one and the same schema. It is gone from every array member.
 func TestCppCountIsACapacityNotALength(t *testing.T) {
 	src := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      strs:  { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }\n" +
-		"      blobs: { id: 1, type: array, items: { type: blob, count: 2, maxlen: 4 } }\n" +
-		"      pts:   { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" +
-		"      nums:  { id: 3, type: array, items: { type: u32, count: 3 } }\n"
+		"      strs:  { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }\n" +
+		"      blobs: { id: 1, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }\n" +
+		"      pts:   { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      nums:  { id: 3, type: array, maxcount: 3, items: { type: u32 } }\n"
 	for _, tc := range []struct {
 		name string
 		cfg  map[string]any
@@ -2021,23 +2021,23 @@ func TestCppCountIsACapacityNotALength(t *testing.T) {
 }
 
 // The last element of a wrapper array is always written, whatever its value, and
-// a declared `count: N` makes no difference (MESSAGE_SPEC §2, documentation#29).
+// a declared `maxcount: N` makes no difference (MESSAGE_SPEC §2, documentation#29).
 // Such an array recovers its length as highest-present-id + 1 (§5.1), so the
 // element at the highest index is the only one whose PRESENCE carries the
 // length: dropping a trailing default leaf encodes ["a", ""] exactly like ["a"]
 // and decodes one element short, and ["", ""] as nothing at all. The counted
 // array used to be exempt -- it elided its whole trailing run and the decoder
-// refilled to N -- which `count` being a capacity makes non-conformant.
+// refilled to N -- which `maxcount` being a capacity makes non-conformant.
 //
 // Only the heap profile (corelib: cpp) can carry a count-less field at all: the
-// embedded profile requires a `count` on every array in BOTH storage modes --
+// embedded profile requires a `maxcount` on every array in BOTH storage modes --
 // asserted at the end -- which is exactly why the counted array has to obey the
 // same rule for the two profiles to agree on the bytes.
 func TestCppWrapperArrayAlwaysWritesLastElement(t *testing.T) {
 	src := "version: 1\nmessages:\n  vec:\n    payload:\n" +
 		"      dynstr:   { id: 0, type: array, items: { type: string, maxlen: 8 } }\n" +
 		"      dynblob:  { id: 1, type: array, items: { type: blob, maxlen: 8 } }\n" +
-		"      fixedstr: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }\n"
+		"      fixedstr: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }\n"
 	h, err := genHeader(t, src, "vec.hpp", map[string]any{})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -2112,8 +2112,8 @@ func TestCppWrapperArrayAlwaysWritesLastElement(t *testing.T) {
 //     schema-bound check and the reset, in that order.
 func TestCppEnumBoolArrayNeverCastsTheContainer(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      cols: { id: 0, type: array, items: { type: enum, count: 3, enum: { RED: 0, GREEN: 1 } } }\n" +
-		"      flags: { id: 1, type: array, items: { type: boolean, count: 4 } }\n"
+		"      cols: { id: 0, type: array, maxcount: 3, items: { type: enum, enum: { RED: 0, GREEN: 1 } } }\n" +
+		"      flags: { id: 1, type: array, maxcount: 4, items: { type: boolean } }\n"
 
 	for _, tc := range []struct {
 		name string
@@ -2202,7 +2202,7 @@ func TestCppEnumBoolArrayNeverCastsTheContainer(t *testing.T) {
 // flat boolean arm -- the enum row's path -- on both legs.
 func TestCppBoolRowReadsThroughTheBoolView(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      rows: { id: 0, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }\n"
+		"      rows: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: boolean } } }\n"
 	for _, dyn := range []bool{false, true} {
 		h, err := genHeader(t, src, "m.hpp", map[string]any{"corelib": "c-cpp", "allow_dynamic": dyn})
 		if err != nil {
@@ -2236,9 +2236,9 @@ func TestCppBoolRowReadsThroughTheBoolView(t *testing.T) {
 }
 
 // TestCppNativeCountArrayCarriesALength pins the container decision for a
-// `count: N` array of NATIVE scalars across all three profiles.
+// `maxcount: N` array of NATIVE scalars across all three profiles.
 //
-// Since `count` became a CAPACITY and the wire count became the array's LENGTH
+// Since `maxcount` became a CAPACITY and the wire count became the array's LENGTH
 // (MESSAGE_SPEC §3, documentation#29), an array member that cannot be shorter
 // than N cannot represent what the wire can say. std::array<T, N> is exactly
 // such a member, and it was what two of the three profiles used -- so the same
@@ -2252,9 +2252,9 @@ func TestCppBoolRowReadsThroughTheBoolView(t *testing.T) {
 // heap-free c-cpp storage mode. std::array is gone from array members entirely.
 func TestCppNativeCountArrayCarriesALength(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      nums: { id: 0, type: array, items: { type: u32, count: 4 } }\n" +
-		"      part: { id: 1, type: array, items: { type: i32, count: 4 }, default: [10, 20] }\n" +
-		"      rows: { id: 2, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }\n"
+		"      nums: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      part: { id: 1, type: array, maxcount: 4, items: { type: i32 }, default: [10, 20] }\n" +
+		"      rows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }\n"
 
 	for _, tc := range []struct {
 		name string
@@ -2325,7 +2325,7 @@ func TestCppNativeCountArrayCarriesALength(t *testing.T) {
 
 	// An enum array is written straight from its member, on BOTH profiles: no
 	// converted temporary, no allocation on the heap-free one, and nothing that
-	// could put the schema `count` on the wire in place of the value's length.
+	// could put the schema `maxcount` on the wire in place of the value's length.
 	//
 	// Until corelib-cpp#138 / corelib-c-cpp#166 the container had to be converted
 	// first, because both corelibs dispatched write() on std::is_integral_v and a
@@ -2334,7 +2334,7 @@ func TestCppNativeCountArrayCarriesALength(t *testing.T) {
 	// asserts its absence, since a reintroduced one would be invisible on the wire
 	// and only show up as an allocation.
 	enumSrc := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      cols: { id: 0, type: array, items: { type: enum, count: 3, enum: { A: 0, B: 1 } } }\n"
+		"      cols: { id: 0, type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1 } } }\n"
 	for _, corelib := range []string{"c-cpp", "cpp"} {
 		cfg := map[string]any{}
 		if corelib == "c-cpp" {
@@ -2432,10 +2432,10 @@ version: 1
 messages:
   W:
     payload:
-      u8s:  { id: 0, type: array, items: { type: u8,   count: 5 } }
-      i8s:  { id: 1, type: array, items: { type: i8,   count: 5 } }
-      u64s: { id: 2, type: array, items: { type: u64,  count: 5 } }
-      f32s: { id: 3, type: array, items: { type: fp32, count: 5 } }
+      u8s:  { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+      i8s:  { id: 1, type: array, maxcount: 5, items: { type: i8 } }
+      u64s: { id: 2, type: array, maxcount: 5, items: { type: u64 } }
+      f32s: { id: 3, type: array, maxcount: 5, items: { type: fp32 } }
 `
 	got := headerFromYAML(t, src, "w.hpp")
 	for _, want := range []string{
@@ -2471,7 +2471,7 @@ version: 1
 messages:
   W:
     payload:
-      u8s: { id: 0, type: array, items: { type: u8, count: 5 } }
+      u8s: { id: 0, type: array, maxcount: 5, items: { type: u8 } }
 `
 	got, err := fixedHeader(t, src, "w.hpp", map[string]any{"corelib": "c-cpp", "allow_dynamic": true})
 	if err != nil {
@@ -2491,9 +2491,9 @@ func TestCppStaticStorageOnPureCorelib(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      s: { id: 0, type: string, maxlen: 12 }\n" +
 		"      b: { id: 1, type: blob, maxlen: 8 }\n" +
-		"      a: { id: 2, type: array, items: { type: u32, count: 4 } }\n" +
-		"      t: { id: 3, type: array, items: { type: string, count: 2, maxlen: 5 } }\n" +
-		"      fl: { id: 4, type: array, items: { type: boolean, count: 3 } }\n"
+		"      a: { id: 2, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      t: { id: 3, type: array, maxcount: 2, items: { type: string, maxlen: 5 } }\n" +
+		"      fl: { id: 4, type: array, maxcount: 3, items: { type: boolean } }\n"
 
 	// The default on corelib: cpp is unchanged -- dynamic containers.
 	def, err := genHeader(t, src, "m.hpp", nil)
@@ -2545,9 +2545,9 @@ func TestCppStaticStorageFallsBackPerField(t *testing.T) {
 		"      us: { id: 1, type: string }\n" +
 		"      bb: { id: 2, type: blob, maxlen: 4 }\n" +
 		"      ub: { id: 3, type: blob }\n" +
-		"      ba: { id: 4, type: array, items: { type: u32, count: 3 } }\n" +
+		"      ba: { id: 4, type: array, maxcount: 3, items: { type: u32 } }\n" +
 		"      ua: { id: 5, type: array, items: { type: u32 } }\n" +
-		"      bt: { id: 6, type: array, items: { type: string, count: 2, maxlen: 4 } }\n" +
+		"      bt: { id: 6, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }\n" +
 		"      ut: { id: 7, type: array, items: { type: string } }\n"
 
 	h, err := genHeader(t, src, "m.hpp", map[string]any{"allow_dynamic": false})
@@ -2647,19 +2647,19 @@ func TestCppObjectArraysCollectInTheCorelib(t *testing.T) {
 		want  bool
 	}{
 		{"string elements go to sofab::StringSeq",
-			"a: { id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }", false},
+			"a: { id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }", false},
 		{"blob elements go to sofab::BlobSeq",
-			"a: { id: 0, type: array, items: { type: blob, count: 2, maxlen: 4 } }", false},
+			"a: { id: 0, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }", false},
 		{"native scalars need no collector at all",
-			"a: { id: 0, type: array, items: { type: u32, count: 3 } }", false},
+			"a: { id: 0, type: array, maxcount: 3, items: { type: u32 } }", false},
 		{"struct elements are placed by sofab::MessageSeq",
-			"a: { id: 0, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }", true},
+			"a: { id: 0, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }", true},
 		{"a matrix row is placed by sofab::MessageSeq",
-			"a: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }", true},
+			"a: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }", true},
 		{"a row of strings goes to sofab::RowSeq",
-			"a: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }", false},
+			"a: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }", false},
 		{"but a row of structs reaches sofab::MessageSeq one level down",
-			"a: { id: 0, type: array, items: { type: array, count: 2, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } } }", true},
+			"a: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } } }", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := headerFromYAML(t, "version: 1\nmessages:\n  M:\n    payload:\n      "+tc.field+"\n", "m.hpp")
@@ -2683,7 +2683,7 @@ func TestCppObjectArraysCollectInTheCorelib(t *testing.T) {
 
 // TestCppCCppGrowableRowCarriesItsBound: on the c-cpp wrapper under
 // allow_dynamic, a matrix row lowers to std::vector<T>, which publishes no
-// capacity of its own. The row's schema `count` is then the ONLY ceiling it has,
+// capacity of its own. The row's schema `maxcount` is then the ONLY ceiling it has,
 // and the collector is the only place to state it: without it corelib-c-cpp's
 // MessageSeq would size the row straight from the wire count -- a number the
 // SENDER chose (CORELIB_PLAN §6.6) -- and since corelib-c-cpp#159 it refuses
@@ -2696,8 +2696,8 @@ func TestCppObjectArraysCollectInTheCorelib(t *testing.T) {
 func TestCppCCppGrowableRowCarriesItsBound(t *testing.T) {
 	// c-cpp requires a bound on every array level in both storage modes.
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      matrix: { id: 0, type: array, items: { type: array, count: 4, items: { type: u32, count: 3 } } }\n" +
-		"      objs:   { id: 1, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }\n"
+		"      matrix: { id: 0, type: array, maxcount: 4, items: { type: array, maxcount: 3, items: { type: u32 } } }\n" +
+		"      objs:   { id: 1, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }\n"
 
 	dyn, err := genHeader(t, src, "m.hpp", map[string]any{"corelib": "c-cpp", "allow_dynamic": true})
 	if err != nil {
@@ -2875,7 +2875,7 @@ func TestCppBitfieldArrayDefaultAtBit63IsUnsignedConstant(t *testing.T) {
 		"messages:\n" +
 		"  bf3:\n" +
 		"    payload:\n" +
-		"      masks: { id: 0, type: array, items: { type: bitfield, count: 2, bits: { low: { pos: 0 }, high: { pos: 63 } } }, default: [1, 9223372036854775808] }\n"
+		"      masks: { id: 0, type: array, maxcount: 2, items: { type: bitfield, bits: { low: { pos: 0 }, high: { pos: 63 } } }, default: [1, 9223372036854775808] }\n"
 	h := headerFromYAML(t, src, "bf3.hpp")
 
 	// One enumerator plus the four container initializers the default appears in.
@@ -2913,8 +2913,8 @@ messages:
     payload:
       cen:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       cbf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      cena: { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      cbfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      cena: { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      cbfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       cst:
         id: 4
         type: struct
@@ -2924,9 +2924,9 @@ messages:
       csa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             sa_en: { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sa_bf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -2937,8 +2937,8 @@ messages:
         oneof:
           un_en: { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           un_bf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      cmat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      cmbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      cmat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      cmbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -3126,9 +3126,9 @@ func TestCppEnumBitfieldWidthElisions(t *testing.T) {
 	src := "version: 1\nmessages:\n  W:\n    payload:\n" +
 		"      e: { id: 0, type: enum, enum: { A: -1, B: 0, C: 1 } }\n" +
 		"      f: { id: 1, type: bitfield, bits: { " + all + " } }\n" +
-		"      fa: { id: 2, type: array, items: { type: bitfield, count: 2, bits: { " + all + " } } }\n" +
+		"      fa: { id: 2, type: array, maxcount: 2, items: { type: bitfield, bits: { " + all + " } } }\n" +
 		"      t: { id: 3, type: bitfield, bits: { low: { pos: 0 }, top: { pos: 63 } } }\n" +
-		"      ta: { id: 4, type: array, items: { type: bitfield, count: 2, bits: { low: { pos: 0 }, top: { pos: 63 } } } }\n" +
+		"      ta: { id: 4, type: array, maxcount: 2, items: { type: bitfield, bits: { low: { pos: 0 }, top: { pos: 63 } } } }\n" +
 		"      w: { id: 5, type: bitfield, bits: { low: { pos: 0 }, hi: { pos: 20 } } }\n"
 	h := headerFromYAML(t, src, "w.hpp")
 	for _, want := range []string{
@@ -3166,7 +3166,7 @@ func TestCppEnumBitfieldWidthElisions(t *testing.T) {
 // the emitter entirely.
 func TestCppMatrixOfPlainIntegersKeepsTheUngatedRead(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      m: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }\n"
+		"      m: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }\n"
 	h := headerFromYAML(t, src, "m.hpp")
 	if !strings.Contains(h, "sofab::read(_is, _r0); }") {
 		t.Errorf("a plain integer matrix must keep its ungated read:\n%s", h)
@@ -3297,7 +3297,7 @@ messages:
   m:
     payload:
       dyn_strs:   { id: 0, type: array, items: { type: string, maxlen: 8 } }
-      fixed_strs: { id: 1, type: array, items: { type: string, maxlen: 8, count: 4 } }
+      fixed_strs: { id: 1, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
       free_strs:  { id: 2, type: array, items: { type: string } }
 `
 	for _, dynamic := range []bool{false, true} {
@@ -3346,9 +3346,9 @@ messages:
 // placement the generator used to emit itself.
 func TestCppRowReaderNamesTheRowWire(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      srows: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }\n" +
-		"      erows: { id: 1, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1 } } } }\n" +
-		"      brows: { id: 2, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }\n"
+		"      srows: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }\n" +
+		"      erows: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1 } } } }\n" +
+		"      brows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: boolean } } }\n"
 	pure := []string{
 		"static constexpr sofab::detail::Wire wire() noexcept { return sofab::detail::Wire::SequenceStart; }",
 		"static constexpr sofab::detail::Wire wire() noexcept { return sofab::detail::Wire::ArraySigned; }",
@@ -3433,7 +3433,7 @@ func TestCppNoWritableStatics(t *testing.T) {
 // TestCppSeqStateOnlyWhereUsed: a type without a wrapper array carries no state.
 func TestCppSeqStateOnlyWhereUsed(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: { id: 0, type: array, items: { type: u32, count: 3 } }\n" +
+		"      a: { id: 0, type: array, maxcount: 3, items: { type: u32 } }\n" +
 		"      s: { id: 1, type: string, maxlen: 8 }\n"
 	h, err := fixedHeader(t, src, "m.hpp", nil)
 	if err != nil {

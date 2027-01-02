@@ -47,7 +47,7 @@ pub struct Scalars {
     pub f32: f32,
     pub f64: f64,
     pub flag: bool,
-    /// Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
     pub flags: Vec<bool>,
 }
 
@@ -74,7 +74,7 @@ impl Scalars {
     /// Worst-case encoded size of this message, derived from the schema.
     pub const MAX_SIZE: usize = 55;
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     pub fn serialize<_F: sofab::Flush>(&self, os: &mut sofab::OStream<'_, _F>) -> Result<(), sofab::Error> {
@@ -170,7 +170,7 @@ mod _Scalars__Decode {
             overflow = v.err;
             invalid = v.inv;
         }
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }

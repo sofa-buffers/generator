@@ -14,11 +14,11 @@ import (
 const encodeBoundsSrc = "version: 1\nmessages:\n  M:\n    payload:\n" +
 	"      s:    { id: 0, type: string, maxlen: 4 }\n" +
 	"      b:    { id: 1, type: blob, maxlen: 6 }\n" +
-	"      au:   { id: 2, type: array, items: { type: u32, count: 3 } }\n" +
-	"      as:   { id: 3, type: array, items: { type: string, count: 5, maxlen: 7 } }\n" +
-	"      ab:   { id: 4, type: array, items: { type: blob, count: 2, maxlen: 9 } }\n" +
-	"      rows: { id: 5, type: array, items: { type: array, count: 2, items: { type: u16, count: 11 } } }\n" +
-	"      sts:  { id: 6, type: array, items: { type: struct, count: 4, fields: { t: { id: 0, type: string, maxlen: 12 } } } }\n" +
+	"      au:   { id: 2, type: array, maxcount: 3, items: { type: u32 } }\n" +
+	"      as:   { id: 3, type: array, maxcount: 5, items: { type: string, maxlen: 7 } }\n" +
+	"      ab:   { id: 4, type: array, maxcount: 2, items: { type: blob, maxlen: 9 } }\n" +
+	"      rows: { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 11, items: { type: u16 } } }\n" +
+	"      sts:  { id: 6, type: array, maxcount: 4, items: { type: struct, fields: { t: { id: 0, type: string, maxlen: 12 } } } }\n" +
 	"      un:   { id: 7, type: union, oneof: { i: { id: 0, type: i32 }, us: { id: 1, type: string, maxlen: 13 } } }\n" +
 	"      u8:   { id: 8, type: u8 }\n" +
 	"      i16:  { id: 9, type: i16 }\n" +
@@ -112,7 +112,7 @@ func TestCppStaticStorageClampsInsteadOfRefusing(t *testing.T) {
 		}
 	}
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      t: { id: 0, type: array, items: { type: string, count: 3 } }\n"
+		"      t: { id: 0, type: array, maxcount: 3, items: { type: string } }\n"
 	h, err := genHeader(t, src, "m.hpp", map[string]any{"namespace": "sofabuffers", "allow_dynamic": false})
 	if err != nil {
 		t.Fatalf("generate: %v", err)

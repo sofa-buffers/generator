@@ -34,13 +34,13 @@ messages:
           num:   { id: 0, type: u16, default: 5 }
           s:     { id: 1, type: string, maxlen: 8 }
           pt:    { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 } } }
-          arr:   { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:   { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           box:   { id: 5, type: struct, fields: { z: { id: 0, type: u8 } } }
           which: { id: 6, type: boolean }
           error: { id: 7, type: blob, maxlen: 4 }
           inner: { id: 8, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: i8, default: -2 } } }
-      v: { id: 1, type: array, items: { type: union, count: 4, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
+      v: { id: 1, type: array, maxcount: 4, items: { type: union, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
       pf: { id: 2, type: union, default_id: 1, oneof: { $ref: "#/$defs/union/Pick" } }
       po: { id: 3, type: union, oneof: { $ref: "#/$defs/union/Pick" } }
       one: { id: 4, type: union, oneof: { only: { id: 0, type: u8 } } }

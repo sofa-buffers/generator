@@ -2,6 +2,7 @@ package model_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // Field.Decimals without a kind check.
 func TestArrayFieldCarriesUnitAndDecimals(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      v: {id: 0, type: array, unit: mV, decimals: 2, items: {type: array, items: {type: fp32, count: 4}}}\n" +
+		"      v: {id: 0, type: array, unit: mV, decimals: 2, items: {type: array, maxcount: 4, items: {type: fp32}}}\n" +
 		"      s: {id: 1, type: fp64, unit: m, decimals: 7}\n"
 	doc, err := parser.Parse([]byte(src), "t.yaml")
 	if err != nil {
@@ -53,8 +54,8 @@ func TestArrayFieldCarriesUnitAndDecimals(t *testing.T) {
 func TestUnionDefaultIDReachesEveryTypeRef(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      f: {id: 0, type: union, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}\n" +
-		"      e: {id: 1, type: array, items: {type: union, count: 2, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}\n" +
-		"      g: {id: 2, type: array, items: {type: array, count: 2, items: {type: union, count: 2, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}}\n" +
+		"      e: {id: 1, type: array, maxcount: 2, items: {type: union, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}\n" +
+		"      g: {id: 2, type: array, maxcount: 2, items: {type: array, maxcount: 2, items: {type: union, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}}\n" +
 		"      o: {id: 3, type: union, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}\n"
 	doc, err := parser.Parse([]byte(src), "t.yaml")
 	if err != nil {
@@ -119,7 +120,7 @@ func TestSchemaPathsKeepTypesApart(t *testing.T) {
 		{
 			name: "array element next to a field named like the old suffix",
 			src: "version: 1\nmessages:\n  m:\n    payload:\n" +
-				"      a: {id: 0, type: array, items: {type: struct, count: 2, fields: {y: {id: 0, type: u8}}}}\n" +
+				"      a: {id: 0, type: array, maxcount: 2, items: {type: struct, fields: {y: {id: 0, type: u8}}}}\n" +
 				"      a_elem: {id: 1, type: struct, fields: {z: {id: 0, type: u16}}}\n",
 			refs: map[string]want{"m.a[]": {"m.a", "y"}, "m.a_elem": {"m.a_elem", "z"}},
 		},
@@ -209,68 +210,35 @@ func build(t *testing.T, src string) *ir.Schema {
 	return s
 }
 
-// A `$ref` may stand for a whole payload (the struct's fields become the
-// message's) and for a single field (a copy of that field definition, id
-// included, under the referencing key's name).
-func TestScopeAndFieldRefsExpandInPlace(t *testing.T) {
+// A `$ref` may stand for a whole payload: the struct's fields become the
+// message's.
+func TestPayloadRefExpandsInPlace(t *testing.T) {
 	s := build(t, `version: 1
 $defs:
+  type:
+    Temp: { type: fp32, unit: degC }
   struct:
     Motor:
-      temperature: { id: 0, type: fp32, unit: degC }
+      temperature: { id: 0, type: { $ref: '#/$defs/type/Temp' } }
       rpm:         { id: 1, type: u32, unit: rpm }
-      enabled:     { id: 2, type: boolean }
       pos:         { id: 3, type: struct, fields: { a: { id: 0, type: u8 } } }
-    Alias:
-      power: { $ref: '#/$defs/struct/Motor/enabled' }
 messages:
   GetMotor:
     payload:
       $ref: '#/$defs/struct/Motor'
-  SetMotorEnabled:
-    payload:
-      on:  { $ref: '#/$defs/struct/Motor/enabled' }
-  Other:
-    payload:
-      speed: { $ref: '#/$defs/struct/Motor/rpm' }
-      via:   { $ref: '#/$defs/struct/Alias/power' }
 `)
 	type fl struct {
-		name string
-		id   uint64
-		kind ir.Kind
+		name, unit string
+		id         int64
+		kind       ir.Kind
 	}
-	got := func(m *ir.Message) (out []fl) {
-		for _, f := range m.Fields {
-			out = append(out, fl{f.Name, uint64(f.ID), f.Kind})
-		}
-		return
+	var got []fl
+	for _, f := range s.Messages[0].Fields {
+		got = append(got, fl{f.Name, f.Unit, int64(f.ID), f.Kind})
 	}
-	var get, set *ir.Message
-	for _, m := range s.Messages {
-		switch m.Name {
-		case "GetMotor":
-			get = m
-		case "SetMotorEnabled":
-			set = m
-		}
-	}
-	if g := got(get); len(g) != 4 || g[0] != (fl{"temperature", 0, ir.KindFP32}) || g[3].kind != ir.KindStruct {
-		t.Fatalf("GetMotor fields = %+v", g)
-	}
-	if get.Fields[0].Unit != "degC" {
-		t.Errorf("unit lost: %q", get.Fields[0].Unit)
-	}
-	if g := got(set); len(g) != 1 || g[0] != (fl{"on", 2, ir.KindBool}) {
-		t.Fatalf("SetMotorEnabled fields = %+v", g)
-	}
-	// A ref to a field that is itself a ref follows the chain.
-	for _, m := range s.Messages {
-		if m.Name == "Other" {
-			if g := got(m); len(g) != 2 || g[0] != (fl{"speed", 1, ir.KindU32}) || g[1] != (fl{"via", 2, ir.KindBool}) {
-				t.Fatalf("Other fields = %+v", g)
-			}
-		}
+	want := []fl{{"temperature", "degC", 0, ir.KindFP32}, {"rpm", "rpm", 1, ir.KindU32}, {"pos", "", 3, ir.KindStruct}}
+	if !slices.Equal(got, want) {
+		t.Errorf("fields = %+v, want %+v", got, want)
 	}
 }
 
@@ -331,7 +299,7 @@ messages:
 			`#/messages/probe/payload/s/fields: $ref "#/$defs/union/Shape" names a $defs/union, but the field is declared "struct"`,
 		},
 		"array element to the wrong category": {
-			"      a: { id: 1, type: array, items: { type: union, count: 2, oneof: { $ref: '#/$defs/struct/Vec2' } } }\n",
+			"      a: { id: 1, type: array, maxcount: 2, items: { type: union, oneof: { $ref: '#/$defs/struct/Vec2' } } }\n",
 			`#/messages/probe/payload/a/items/oneof: $ref "#/$defs/struct/Vec2" names a $defs/struct, but the field is declared "union"`,
 		},
 	} {
@@ -395,11 +363,8 @@ func TestEnumBitfieldRefMismatchIsRefusedEarlier(t *testing.T) {
 	}
 }
 
-// What the check must NOT refuse: the same-category forms the generator has
-// always supported -- a payload or a composite member pointing at its own
-// category, and a $ref to a single FIELD of a $defs entry, which is a field
-// definition and carries no category of its own (that path never reaches the
-// check, and this pins it).
+// What the check must NOT refuse: a payload or a composite member pointing at its
+// own category.
 func TestRefOfTheRightCategoryStillBuilds(t *testing.T) {
 	s := build(t, `version: 1
 $defs:
@@ -421,10 +386,6 @@ messages:
       un: { id: 1, type: union, default_id: 0, oneof: { $ref: '#/$defs/union/Shape' } }
       en: { id: 2, type: enum, enum: { $ref: '#/$defs/enum/Mode' } }
       bf: { id: 3, type: bitfield, bits: { $ref: '#/$defs/bitfield/Flags' } }
-  copies:
-    payload:
-      one: { $ref: '#/$defs/struct/Motor/rpm' }
-      opt: { $ref: '#/$defs/union/Shape/s' }
 `)
 	kinds := map[string]ir.Kind{}
 	for _, m := range s.Messages {
@@ -437,9 +398,6 @@ messages:
 		"members.en": ir.KindEnum, "members.bf": ir.KindBitfield,
 		// A payload $ref expands the struct's own members in place.
 		"whole.rpm": ir.KindU32, "whole.on": ir.KindBool,
-		// A field $ref copies the field, so these take the referenced field's
-		// own type and carry no category of their own.
-		"copies.one": ir.KindU32, "copies.opt": ir.KindU16,
 	} {
 		if kinds[name] != want {
 			t.Errorf("%s: kind = %v, want %v", name, kinds[name], want)
@@ -513,26 +471,6 @@ messages:
 		if !ok || hi != 65535 {
 			t.Errorf("%s width max = (%d, %v), want u16 (pos 9 does not fit u8)", key, hi, ok)
 		}
-	}
-}
-
-// A circular field ref is an error, not a hang.
-func TestCircularFieldRefIsRefused(t *testing.T) {
-	doc, err := parser.Parse([]byte(`version: 1
-$defs:
-  struct:
-    A:
-      x: { $ref: '#/$defs/struct/A/x' }
-messages:
-  M:
-    payload:
-      y: { $ref: '#/$defs/struct/A/x' }
-`), "t.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := doc.Resolve(); err == nil || !strings.Contains(err.Error(), "circular") {
-		t.Fatalf("want circular $ref error, got %v", err)
 	}
 }
 

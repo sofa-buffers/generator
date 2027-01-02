@@ -89,7 +89,7 @@ messages:
     payload:
       b:     { id: 0, type: blob, maxlen: 4 }
       b_len: { id: 1, type: u8 }
-      a:     { id: 2, type: array, items: { type: u8, count: 2 } }
+      a:     { id: 2, type: array, maxcount: 2, items: { type: u8 } }
       a_len: { id: 3, type: u8 }
       MESSAGE_M_MAX_SIZE: { id: 4, type: u8 }
       MESSAGE_M_H:        { id: 5, type: u8 }

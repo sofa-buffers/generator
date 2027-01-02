@@ -1,0 +1,6 @@
+# The size of an array is its `maxcount`; a `count` in `items` is refused.
+version: 1
+messages:
+  probe:
+    payload:
+      a: { id: 0, type: array, items: { type: u8, count: 3 } }

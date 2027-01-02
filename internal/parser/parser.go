@@ -127,9 +127,14 @@ func normalize(v any) any {
 // against the document's own $defs (JSON-pointer "#/..." form). This is the
 // tree the validator checks: a dangling $ref therefore fails fast (README §1).
 // The original Document is left untouched so generation still sees the shared
-// $ref graph. A $ref where the model does not follow one is refused (checkRefs).
+// $ref graph, with one exception: a named type (`type: {$ref: "#/$defs/type/X"}`)
+// is inserted into the document itself, so nothing after this step knows about
+// them. A $ref where none is allowed is refused (checkRefs).
 func (d *Document) Resolve() (any, error) {
 	if errs := checkRefs(d.Root); errs != nil {
+		return nil, d.LocateErrors(errs)
+	}
+	if errs := insertNamedTypes(d.Root); errs != nil {
 		return nil, d.LocateErrors(errs)
 	}
 	r := &resolver{root: d.Root}

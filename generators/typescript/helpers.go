@@ -339,7 +339,7 @@ func (g *gen) tsDefault(f *ir.Field) string {
 		// whose declared default is not materialized, so they start empty -- which is
 		// what makes their dropping closer correct (§2).
 		//
-		// A declared `count: N` adds nothing on either side. `count` is a CAPACITY,
+		// A declared `maxcount: N` adds nothing on either side. `maxcount` is a CAPACITY,
 		// not a length (MESSAGE_SPEC §3): a fresh count:N array is the EMPTY array,
 		// not N element defaults, and a `default` shorter than N stands for itself
 		// rather than being padded out to N. That is also what the field's omit test
@@ -349,7 +349,7 @@ func (g *gen) tsDefault(f *ir.Field) string {
 			if lit, ok := g.nativeArrayDefault(f); ok {
 				if carrier != "" {
 					// The declared default, materialised in the member's own
-					// container. `count` is a CAPACITY, so the literal stands as
+					// container. `maxcount` is a CAPACITY, so the literal stands as
 					// written and is never padded out to N (§3).
 					return fmt.Sprintf("new %s(%s)", carrier, lit)
 				}
@@ -371,7 +371,7 @@ func (g *gen) tsDefault(f *ir.Field) string {
 // (Long.fromValue under the Long-backed modes), enum elements are cast to the
 // enum type, booleans/floats/integers are their JSON-native form.
 //
-// Not padded to a declared `count: N`: that is a capacity, not a length
+// Not padded to a declared `maxcount: N`: that is a capacity, not a length
 // (MESSAGE_SPEC §3), so the default stands exactly as written — and so does the
 // value it is compared against, which is what keeps a length-N all-zero array
 // distinct from the empty one. A counted array with no schema default therefore

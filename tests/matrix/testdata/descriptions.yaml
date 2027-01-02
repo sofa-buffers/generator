@@ -53,4 +53,5 @@ messages:
         type: array
         description: "Zellspannungen je Modul"
         unit: "µV"
-        items: { type: u16, count: 4 }
+        maxcount: 4
+        items: { type: u16 }

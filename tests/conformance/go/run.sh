@@ -179,7 +179,7 @@ grep -q 'output buffer full' "$WORK/into_short.err" || {
 [ ! -s "$WORK/into_short.bin" ] || { echo "FAIL: a refused EncodeInto must emit no bytes"; exit 1; }
 echo "==> caller-owned-buffer encode OK ($N bytes; $((N - 1)) refused)"
 
-# Over-count scalar array (generator#100): someuintarray declares count: 4
+# Over-count scalar array (generator#100): someuintarray declares maxcount: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
 # INVALID per MESSAGE_SPEC 3+7 (decode exits non-zero); exactly 4 still decode.
 echo "==> over-count scalar array must reject (generator#100)"
@@ -193,8 +193,8 @@ echo "==> over-count reject OK"
 
 # Fixlen-array element subtype decides BEFORE the schema count bound
 # (CORELIB_PLAN S4.8, generator#259 / Crucible F-0042). somefloatarray declares
-# fp32 with count: 3 at id 17 -> array-fixlen header 0x8d 0x01 (17<<3 | 5).
-# A fixlen array carries a fixlen_word after its count: 0x20 = 4-byte elements
+# fp32 with maxcount: 3 at id 17 -> array-fixlen header 0x8d 0x01 (17<<3 | 5).
+# A fixlen array carries a fixlen_word after its maxcount: 0x20 = 4-byte elements
 # (fp32), 0x41 = 8-byte elements (fp64).
 #
 #   fp64 header, count 5 at the fp32-declared id: the subtype contradicts the
@@ -319,7 +319,7 @@ ERR=$( (cd "$WORK/proj" && GOFLAGS=-mod=mod go run ./harness decode myfirstmessa
 echo "$ERR" | grep -q 'incomplete message' || { echo "FAIL: in-bound(4==4)+truncated must be INCOMPLETE; got: $ERR"; exit 1; }
 echo "==> over-count/truncation ordering OK"
 
-# Over-index wrapper array (generator#142): somestringarray declares count: 5
+# Over-index wrapper array (generator#142): somestringarray declares maxcount: 5
 # (id 18). A string element carrying a wire index >= 5 is a schema-bound
 # violation -- MESSAGE_SPEC S5.1/S7 make it INVALID for every target, never
 # grown-into (this also bounds an over-index heap-amplification DoS). Wire:
@@ -618,12 +618,12 @@ messages:
   dyn:
     payload:
       a: { id: 0, type: array, items: { type: u64 } }
-      b: { id: 1, type: array, items: { type: i32, count: 100000 } }
+      b: { id: 1, type: array, maxcount: 100000, items: { type: i32 } }
       w: { id: 2, type: array, items: { type: string } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-limits.yaml" --lang go --in "$WORK/excl.yaml" --out "$WORK/excl" )
 sed -i "s#\${SOFAB_GO_CORELIB}#$CORELIB#" "$WORK/excl/go.mod"
-# b (id 1, signed array, count 6) is bounded by its own `count: 100000` and the
+# b (id 1, signed array, count 6) is bounded by its own `maxcount: 100000` and the
 # cap of 4 must not touch it. Under the raise this decoded only because the cap
 # had been lifted to 100000 for EVERY field, `a` included.
 printf '\014\006\002\002\002\002\002\002' > "$WORK/bounded6.bin"
@@ -711,7 +711,7 @@ for surface in decode streamdecode; do
 done
 echo "==> header enforcement point OK"
 
-# A native matrix ROW's own element count. The outer `count:` bounds the row ID;
+# A native matrix ROW's own element count. The outer `maxcount:` bounds the row ID;
 # the row's count header was bounded by nothing generated code passed on -- it
 # rode on the decoder-wide cap, and with that gone the row bound has to travel to
 # the collector as its own sofab.Bounds, with the array cap behind it.
@@ -721,7 +721,7 @@ version: 1
 messages:
   mat:
     payload:
-      m: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 2 } } }
+      m: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: u32 } } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg.yaml" --lang go --in "$WORK/mat.yaml" --out "$WORK/mat" )
 sed -i "s#\${SOFAB_GO_CORELIB}#$CORELIB#" "$WORK/mat/go.mod"
@@ -748,7 +748,7 @@ echo "==> matrix row count OK"
 # The verdict alone would not prove it, so the probe reads runtime.MemStats
 # around each decode and asserts the allocation NEVER HAPPENED: a cap that
 # rejects after the container was grown has prevented nothing. It also pins the
-# two things the cap must NOT do -- reach a schema-bounded array (its own `count:`
+# two things the cap must NOT do -- reach a schema-bounded array (its own `maxcount:`
 # governs, ErrInvalidMsg) and reject anything under the cap.
 echo "==> a wrapper array's element index is capped, and nothing is allocated (generator#402)"
 cat > "$WORK/dyn402.yaml" <<'YAML'
@@ -759,7 +759,7 @@ messages:
       w: { id: 0, type: array, items: { type: string } }
       p: { id: 1, type: array, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
       n: { id: 2, type: array, items: { type: array, items: { type: string } } }
-      b: { id: 3, type: array, items: { type: string, count: 4 } }
+      b: { id: 3, type: array, maxcount: 4, items: { type: string } }
 YAML
 cat > "$WORK/cfg-402.yaml" <<'YAML'
 generic: { emit: project, max_dyn_array_count: 64, max_dyn_string_len: 32, max_dyn_blob_len: 32 }
@@ -864,7 +864,7 @@ func main() {
 	n = hdr(n, 0, 7)
 	run("array<array<string>> over-index", n, "LimitExceeded")
 
-	// The schema bounds this one, so the cap must not touch it: `count: 4`
+	// The schema bounds this one, so the cap must not touch it: `maxcount: 4`
 	// governs and an over-index element is INVALID (MESSAGE_SPEC S7.1).
 	var b []byte
 	b = hdr(b, 3, 6)
@@ -1044,7 +1044,7 @@ python3 "$ROOT/tests/conformance/lib/check_chunk_invariance.py" "Go" \
 done
 
 # The BOUNDED encode arm (CORELIB_PLAN §5.1). A schema whose every field carries
-# a count/maxlen has a worst case, so Encode allocates exactly MaxSize bytes and
+# a maxcount/maxlen has a worst case, so Encode allocates exactly MaxSize bytes and
 # hands them to the corelib, which never grows or reallocates them. example.yaml
 # is unbounded (it exercises the scratch+sink arm), so without this schema the
 # bounded arm is never executed at all.
@@ -1446,7 +1446,7 @@ python3 "$ROOT/tests/conformance/lib/check_union.py" "Go" --sizes 1 \
     -- "$WORK/union-harness"
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.
@@ -1549,7 +1549,7 @@ for surface in decode streamdecode; do
 done
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656):
-# a string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# a string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 # Go's JSON layer rejects a value past a `uint8`/`int16` field before the encoder
 # runs, so those cells are declared storage-blocked in the driver.

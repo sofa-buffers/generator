@@ -12,7 +12,7 @@ public class Names {
     public var names_kind: Int = 0
     public var word: Int = 4
     public var opts: ULong = 0uL
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var words: ByteArray = byteArrayOf((1).toByte(), (2).toByte())
 
     /** Write this object's fields into [os]. Streaming out: nothing is flushed -- see [encodeTo]. */
@@ -28,7 +28,7 @@ public class Names {
         if ((this.opts and 0xffUL.inv()) != 0UL) throw SofabException(SofabError.ARGUMENT, "opts: value outside declared bitfield width")
         if (this.opts != 0uL) os.writeUnsigned(4, this.opts)
         if (!this.words.contentEquals(_arrdef_words)) {
-            if (this.words.size > 2) throw SofabException(SofabError.ARGUMENT, "words: more than count 2 elements")
+            if (this.words.size > 2) throw SofabException(SofabError.ARGUMENT, "words: more than maxcount 2 elements")
             os.writeArraySigned(5, this.words)
         }
     }
@@ -61,7 +61,7 @@ public class Names {
      * and no flush can occur.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */
@@ -80,7 +80,7 @@ public class Names {
      * than the message.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */

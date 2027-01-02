@@ -306,9 +306,9 @@ messages:
 // heap-amplification DoS. The generated code writes no index compare itself.
 func TestKotlinOverIndexWrapperArray(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
-		"      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }\n" +
-		"      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
+		"      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }\n" +
+		"      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
 		"      ds: { id: 3, type: array, items: { type: string } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	for _, want := range []string{
@@ -368,7 +368,7 @@ func TestKotlinFixlenBeginLatchesBoundsAtTheLengthWord(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      s:  { id: 0, type: string, maxlen: 8 }\n" +
 		"      b:  { id: 1, type: blob,   maxlen: 4 }\n" +
-		"      es: { id: 2, type: array, items: { type: string, count: 3, maxlen: 6 } }\n"
+		"      es: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 6 } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	if !strings.Contains(m, "override fun fixlenBegin(id: Int, subtype: FixlenType, total: Int) {") {
 		t.Fatal("M.kt must implement fixlenBegin")
@@ -406,7 +406,7 @@ func TestKotlinArrayAtScalarIdSkipped(t *testing.T) {
 		"      u:  { id: 0, type: u8 }\n" +
 		"      i:  { id: 1, type: i8 }\n" +
 		"      f:  { id: 2, type: fp32 }\n" +
-		"      ua: { id: 3, type: array, items: { type: u8, count: 4 } }\n"
+		"      ua: { id: 3, type: array, maxcount: 4, items: { type: u8 } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	if !strings.Contains(m, "askip = count") {
 		t.Error("arrayBegin must arm the discard counter for every array header")
@@ -429,10 +429,10 @@ func TestKotlinArrayAtScalarIdSkipped(t *testing.T) {
 // not having that count measured against the schema bound.
 func TestKotlinMistypedArrayNotResized(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      ua: { id: 0, type: array, items: { type: u32, count: 4 } }\n" +
-		"      ia: { id: 1, type: array, items: { type: i32, count: 4 } }\n" +
-		"      f4: { id: 2, type: array, items: { type: fp32, count: 4 } }\n" +
-		"      f8: { id: 3, type: array, items: { type: fp64, count: 4 } }\n"
+		"      ua: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      ia: { id: 1, type: array, maxcount: 4, items: { type: i32 } }\n" +
+		"      f4: { id: 2, type: array, maxcount: 4, items: { type: fp32 } }\n" +
+		"      f8: { id: 3, type: array, maxcount: 4, items: { type: fp64 } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	for _, want := range []string{
 		"0 -> if (kind == ArrayKind.UNSIGNED) { if (count > 4)",
@@ -458,7 +458,7 @@ func TestKotlinDeclaredWidthIsAValidityBound(t *testing.T) {
 		"      a: { id: 0, type: u8 }\n" +
 		"      b: { id: 1, type: i16 }\n" +
 		"      c: { id: 2, type: u64 }\n" +
-		"      d: { id: 3, type: array, items: { type: u32, count: 2 } }\n" +
+		"      d: { id: 3, type: array, maxcount: 2, items: { type: u32 } }\n" +
 		"      e: { id: 4, type: struct, fields: { n: { id: 0, type: u16 } } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	for _, want := range []string{
@@ -484,16 +484,16 @@ func TestKotlinDeclaredWidthIsAValidityBound(t *testing.T) {
 	}
 }
 
-// TestKotlinCountIsCapacityNotLength: `count: N` is a capacity. It never reaches
+// TestKotlinCountIsCapacityNotLength: `maxcount: N` is a capacity. It never reaches
 // the wire, so a declared default shorter than N stays that length, a count:N
 // array with no default is EMPTY, and the wire count M is the array's length --
 // the M elements that arrived are the whole value, with nothing materialised at
 // [M, N).
 func TestKotlinCountIsCapacityNotLength(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: { id: 0, type: array, items: { type: u32, count: 5 }, default: [1, 2] }\n" +
-		"      b: { id: 1, type: array, items: { type: u32, count: 5 } }\n" +
-		"      c: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }\n"
+		"      a: { id: 0, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2] }\n" +
+		"      b: { id: 1, type: array, maxcount: 5, items: { type: u32 } }\n" +
+		"      c: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	if !strings.Contains(m, "public var a: UIntArray = uintArrayOf(1u, 2u)") {
 		t.Error("a declared default must stand exactly as written, never tail-padded to count")
@@ -525,9 +525,9 @@ func TestKotlinCountIsCapacityNotLength(t *testing.T) {
 // the LAST element is always written, whatever its value.
 func TestKotlinWrapperElementSparsity(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      s: { id: 0, type: array, items: { type: string, count: 4, maxlen: 8 } }\n" +
-		"      b: { id: 1, type: array, items: { type: blob,   count: 4, maxlen: 8 } }\n" +
-		"      p: { id: 2, type: array, items: { type: struct, count: 4, fields: { x: { id: 0, type: i32 } } } }\n"
+		"      s: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }\n" +
+		"      b: { id: 1, type: array, maxcount: 4, items: { type: blob,   maxlen: 8 } }\n" +
+		"      p: { id: 2, type: array, maxcount: 4, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	for _, want := range []string{
 		"if (_e0.isNotEmpty() || _i0 == _t0.size - 1) os.writeString(_i0, _e0, 8)",
@@ -581,8 +581,8 @@ func TestKotlinResetForReuse(t *testing.T) {
 		"      a: { id: 0, type: u32, default: 7 }\n" +
 		"      s: { id: 1, type: string, maxlen: 8, default: hi }\n" +
 		"      n: { id: 2, type: struct, fields: { x: { id: 0, type: i32 } } }\n" +
-		"      l: { id: 3, type: array, items: { type: string, count: 2, maxlen: 4 } }\n" +
-		"      p: { id: 4, type: array, items: { type: u32, count: 2 }, default: [1, 2] }\n"
+		"      l: { id: 3, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }\n" +
+		"      p: { id: 4, type: array, maxcount: 2, items: { type: u32 }, default: [1, 2] }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	for _, want := range []string{
 		"public fun reset() {",
@@ -612,7 +612,7 @@ func TestKotlinDecodeLimits(t *testing.T) {
 		"      da: { id: 0, type: array, items: { type: u32 } }\n" +
 		"      ds: { id: 1, type: string }\n" +
 		"      db: { id: 2, type: blob }\n" +
-		"      ba: { id: 3, type: array, items: { type: u32, count: 4 } }\n"
+		"      ba: { id: 3, type: array, maxcount: 4, items: { type: u32 } }\n"
 	cfg := map[string]any{"max_dyn_array_count": 8, "max_dyn_string_len": 16, "max_dyn_blob_len": 32}
 	m := genFromYAML(t, src, cfg)["src/main/kotlin/message/M.kt"]
 	for _, want := range []string{
@@ -771,7 +771,7 @@ func TestKotlinUnknownSequenceIsSkippedWhole(t *testing.T) {
 // all-default row) would otherwise shift every later row down by one.
 func TestKotlinNativeMatrixRowsArePlacedByID(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      m: { id: 0, type: array, items: { type: array, count: 3, items: { type: u32, count: 4 } } }\n"
+		"      m: { id: 0, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }\n"
 	out := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	if !strings.Contains(out, "public var m: MutableList<UIntArray> = mutableListOf()") {
 		t.Error("a matrix with native rows is a list of primitive arrays, not of boxed lists")
@@ -841,10 +841,10 @@ func TestKotlinBoundedAndUnboundedEncodeShapes(t *testing.T) {
 // offer is integer-only) and boolean arrays (a List).
 func TestKotlinBulkOfferOnlyForIntegerArrays(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bounded:   { id: 0, type: array, items: { type: u32, count: 4 } }\n" +
+		"      bounded:   { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n" +
 		"      unbounded: { id: 1, type: array, items: { type: u32 } }\n" +
-		"      floats:    { id: 2, type: array, items: { type: fp32, count: 4 } }\n" +
-		"      bools:     { id: 3, type: array, items: { type: boolean, count: 4 } }\n"
+		"      floats:    { id: 2, type: array, maxcount: 4, items: { type: fp32 } }\n" +
+		"      bools:     { id: 3, type: array, maxcount: 4, items: { type: boolean } }\n"
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 	if !strings.Contains(m, "override fun arrayBulk(id: Int, kind: ArrayKind, count: Int): Any? {") {
 		t.Fatal("a bulk-capable message must implement arrayBulk")
@@ -863,7 +863,7 @@ func TestKotlinBulkOfferOnlyForIntegerArrays(t *testing.T) {
 		t.Error("an unbounded array must be checked against the cap, then allocated at exactly the count")
 	}
 	// A message with no bulk-capable array emits neither hook.
-	plain := genFromYAML(t, "version: 1\nmessages:\n  P:\n    payload:\n      a: { id: 0, type: array, items: { type: boolean, count: 2 } }\n",
+	plain := genFromYAML(t, "version: 1\nmessages:\n  P:\n    payload:\n      a: { id: 0, type: array, maxcount: 2, items: { type: boolean } }\n",
 		map[string]any{})["src/main/kotlin/message/P.kt"]
 	if strings.Contains(plain, "arrayBulk") {
 		t.Error("a message with no bulk-capable array must not implement the offer")
@@ -1054,7 +1054,7 @@ func TestKotlinLicenseHeader(t *testing.T) {
 // budget as well as a fallback -- a schema whose worst case outgrows it is a
 // generate-time error, caught while generating rather than on the device.
 func TestKotlinMaxMessageSizeBudget(t *testing.T) {
-	src := "version: 1\nmessages:\n  M:\n    payload:\n      a: { id: 0, type: array, items: { type: u32, count: 8 } }\n"
+	src := "version: 1\nmessages:\n  M:\n    payload:\n      a: { id: 0, type: array, maxcount: 8, items: { type: u32 } }\n"
 	doc, err := parser.Parse([]byte(src), "dyn.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -1092,7 +1092,7 @@ func TestKotlinSupportIsTheCorelibs(t *testing.T) {
 		for _, payload := range []string{
 			"      a: { id: 0, type: u32 }\n",
 			"      a: { id: 0, type: array, items: { type: u32 } }\n",
-			"      a: { id: 0, type: array, items: { type: array, count: 2, items: { type: i32, count: 3 } } }\n",
+			"      a: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i32 } } }\n",
 			"      a: { id: 0, type: string, maxlen: 8 }\n",
 		} {
 			files := gen(t, payload)
@@ -1123,7 +1123,7 @@ func TestKotlinSupportIsTheCorelibs(t *testing.T) {
 	})
 
 	t.Run("a matrix row is reserved through Seq.reserveRow", func(t *testing.T) {
-		m := gen(t, "      a: { id: 0, type: array, items: { type: array, count: 2, items: { type: i32, count: 3 } } }\n")["src/main/kotlin/m/M.kt"]
+		m := gen(t, "      a: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i32 } } }\n")["src/main/kotlin/m/M.kt"]
 		if !strings.Contains(m, "Seq.reserveRowInts(m.a, id,") {
 			t.Error("a native row must be reserved through the corelib's per-element member")
 		}
@@ -1168,9 +1168,9 @@ messages:
   M:
     payload:
       dyn: { id: 0, type: array, items: { type: u32 } }
-      bnd: { id: 1, type: array, items: { type: u32, count: 8 } }
+      bnd: { id: 1, type: array, maxcount: 8, items: { type: u32 } }
       fps: { id: 2, type: array, items: { type: fp32 } }
-      mat: { id: 3, type: array, items: { type: array, count: 3, items: { type: u32, count: 4 } } }
+      mat: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 
@@ -1217,7 +1217,7 @@ messages:
       dblbs: { id: 1, type: array, items: { type: blob } }
       dobjs: { id: 2, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
       dmat:  { id: 3, type: array, items: { type: array, items: { type: u32 } } }
-      bstrs: { id: 4, type: array, items: { type: string, count: 4 } }
+      bstrs: { id: 4, type: array, maxcount: 4, items: { type: string } }
 `
 	m := genFromYAML(t, src, map[string]any{})["src/main/kotlin/message/M.kt"]
 
@@ -1331,7 +1331,7 @@ func TestKotlinFixlenBeginLatchesTheReceiverCapAtTheLengthWord(t *testing.T) {
 func TestKotlinCapGuardsSitBehindTheKindTest(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      da: { id: 0, type: array, items: { type: u32 } }\n" +
-		"      ba: { id: 1, type: array, items: { type: u32, count: 4 } }\n" +
+		"      ba: { id: 1, type: array, maxcount: 4, items: { type: u32 } }\n" +
 		"      mat: { id: 2, type: array, items: { type: array, items: { type: u32 } } }\n"
 	m := genFromYAML(t, src, map[string]any{"max_dyn_array_count": 8})["src/main/kotlin/message/M.kt"]
 
@@ -1431,8 +1431,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -1442,9 +1442,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -1455,8 +1455,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -1671,33 +1671,33 @@ func TestKotlinEnumBitfieldArrayElementWidth(t *testing.T) {
 		// enough to take the array up to it. An enum width is SIGNED whatever its
 		// constants are, so a purely non-negative set still lands on ByteArray and
 		// never on UByteArray.
-		{"enum_i8", `{ type: enum, count: 4, enum: { A: -128, B: 127 } }`, "ByteArray", ""},
-		{"enum_i8_nonneg", `{ type: enum, count: 4, enum: { A: 0, B: 127 } }`, "ByteArray", ""},
-		{"enum_i16", `{ type: enum, count: 4, enum: { A: 0, B: 128 } }`, "ShortArray", ""},
-		{"enum_i16_low", `{ type: enum, count: 4, enum: { A: -129, B: 0 } }`, "ShortArray", ""},
-		{"enum_i32", `{ type: enum, count: 4, enum: { A: 0, B: 32768 } }`, "IntArray", ""},
-		{"enum_i32_max", `{ type: enum, count: 4, enum: { A: 0, B: 2147483647 } }`, "IntArray", ""},
+		{"enum_i8", `{ type: enum, enum: { A: -128, B: 127 } }`, "ByteArray", ""},
+		{"enum_i8_nonneg", `{ type: enum, enum: { A: 0, B: 127 } }`, "ByteArray", ""},
+		{"enum_i16", `{ type: enum, enum: { A: 0, B: 128 } }`, "ShortArray", ""},
+		{"enum_i16_low", `{ type: enum, enum: { A: -129, B: 0 } }`, "ShortArray", ""},
+		{"enum_i32", `{ type: enum, enum: { A: 0, B: 32768 } }`, "IntArray", ""},
+		{"enum_i32_max", `{ type: enum, enum: { A: 0, B: 2147483647 } }`, "IntArray", ""},
 		// bitfield: the highest declared position decides, and the width is
 		// UNSIGNED, so each one is the unsigned peer of the enum row above it.
-		{"bf_u8", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "UByteArray", ".asByteArray()"},
-		{"bf_u16", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "UShortArray", ".asShortArray()"},
-		{"bf_u32", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "UIntArray", ".asIntArray()"},
+		{"bf_u8", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "UByteArray", ".asByteArray()"},
+		{"bf_u16", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "UShortArray", ".asShortArray()"},
+		{"bf_u32", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "UIntArray", ".asIntArray()"},
 		// u64 is the accumulator's own width: `ULongArray` states it, and there is
 		// no bound left for the offer to lose — the position array<u64> is in.
-		{"bf_u64", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "ULongArray", ".asLongArray()"},
-		{"bf_u64_top", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "ULongArray", ".asLongArray()"},
+		{"bf_u64", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "ULongArray", ".asLongArray()"},
+		{"bf_u64_top", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "ULongArray", ".asLongArray()"},
 		// The references the derivation has to match, narrow and wide.
-		{"i8_ref", `{ type: i8, count: 4 }`, "ByteArray", ""},
-		{"u8_ref", `{ type: u8, count: 4 }`, "UByteArray", ".asByteArray()"},
-		{"u64_ref", `{ type: u64, count: 4 }`, "ULongArray", ".asLongArray()"},
+		{"i8_ref", `{ type: i8 }`, "ByteArray", ""},
+		{"u8_ref", `{ type: u8 }`, "UByteArray", ".asByteArray()"},
+		{"u64_ref", `{ type: u64 }`, "ULongArray", ".asLongArray()"},
 		// A float array has no width to state; the corelib copies its payload into
 		// the destination.
-		{"fp32_ref", `{ type: fp32, count: 4 }`, "FloatArray", ""},
-		{"fp64_ref", `{ type: fp64, count: 4 }`, "DoubleArray", ""},
+		{"fp32_ref", `{ type: fp32 }`, "FloatArray", ""},
+		{"fp64_ref", `{ type: fp64 }`, "DoubleArray", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := genFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
-				"      a: { id: 0, type: array, items: "+tc.decl+" }\n",
+				"      a: { id: 0, type: array, maxcount: 4, items: "+tc.decl+" }\n",
 				map[string]any{})["src/main/kotlin/message/W.kt"]
 			if want := "public var a: " + tc.want + " = "; !strings.Contains(m, want) {
 				t.Errorf("the field is not backed by %s; missing %q:\n%s", tc.want, want, m)
@@ -1728,11 +1728,11 @@ func TestKotlinEnumBitfieldArrayElementWidth(t *testing.T) {
 // widened at every exit. There is simply no widening step here to get wrong.
 func TestKotlinNarrowEnumBitfieldArrayRoundTrip(t *testing.T) {
 	files := genFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
-		"      bf:   { id: 0, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }, default: [1, 128] }\n"+
-		"      bf16: { id: 1, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } } }\n"+
-		"      wide: { id: 2, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } } }\n"+
-		"      en:   { id: 3, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, Z: -128 } }, default: [1, -128] }\n"+
-		"      u8:   { id: 4, type: array, items: { type: u8, count: 4 } }\n",
+		"      bf:   { id: 0, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, H: { pos: 7 } } }, default: [1, 128] }\n"+
+		"      bf16: { id: 1, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, H: { pos: 8 } } } }\n"+
+		"      wide: { id: 2, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, H: { pos: 63 } } } }\n"+
+		"      en:   { id: 3, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, Z: -128 } }, default: [1, -128] }\n"+
+		"      u8:   { id: 4, type: array, maxcount: 4, items: { type: u8 } }\n",
 		map[string]any{"emit": "project"})
 	m := files["src/main/kotlin/message/W.kt"]
 	for _, want := range []string{
@@ -1856,7 +1856,7 @@ messages:
 func TestKotlinScopeStackFitsTheMessage(t *testing.T) {
 	for _, tc := range []struct{ name, field, stack string }{
 		{"flat", "{ id: 0, type: fp32 }", "stk = IntArray(1) "},
-		{"strings", "{ id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }", "stk = IntArray(16) "},
+		{"strings", "{ id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }", "stk = IntArray(16) "},
 		{"nested", "{ id: 0, type: struct, fields: { b: { id: 0, type: fp32 } } }", "stk = IntArray(16) "},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

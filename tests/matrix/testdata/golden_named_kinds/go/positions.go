@@ -15,42 +15,42 @@ type Positions struct {
 	//
 	// Deprecated: retained for backward compatibility only; do not use in new code.
 	BOld AllOn `json:"b_old"`
-	// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
 	EaDflt []Tiny `json:"ea_dflt"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
 	EaWide []Wide `json:"ea_wide"`
-	// Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
 	EaShort []Short `json:"ea_short"`
-	// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
 	EaIn []Positions_EaIn `json:"ea_in"`
-	// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
 	BaDflt []Bits64 `json:"ba_dflt"`
-	// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
 	Ba16 []Bits16 `json:"ba_16"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	BaNone []Nothing `json:"ba_none"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
 	BaIn []Positions_BaIn `json:"ba_in"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	ERows [][]Short `json:"e_rows"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	BRows [][]Bits64 `json:"b_rows"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	ECube   [][][]Positions_ECube `json:"e_cube"`
 	Holder  Holder                `json:"holder"`
 	InlineS Positions_InlineS     `json:"inline_s"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	Holders []Holder             `json:"holders"`
 	UTiny   Choice__DefaultTiny  `json:"u_tiny"`
 	UPick   Choice__DefaultPick  `json:"u_pick"`
 	UFlags  Choice__DefaultFlags `json:"u_flags"`
 	UInline Positions_UInline    `json:"u_inline"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	UList []Choice__DefaultShort `json:"u_list"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	BCube [][][]Positions_BCube `json:"b_cube"`
 	Outer Outer                 `json:"outer"`
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
 	UBlist []Choice__DefaultFlags `json:"u_blist"`
 	E      Wide                   `json:"e"`
 	EDflt  Wide                   `json:"e_dflt"`
@@ -726,7 +726,7 @@ func Positions__EncodeOptions() []sofab.Option {
 // Encode serializes the message into a buffer this call allocates and owns.
 //
 // The buffer is exactly Positions__MaxSize bytes -- the schema's worst case -- so a
-// conformant value always fits. A value filled past a declared count/maxlen
+// conformant value always fits. A value filled past a declared maxcount/maxlen
 // is refused with sofab.ErrArgument before any byte is returned.
 func (m *Positions) Encode() ([]byte, error) {
 	buf := make([]byte, Positions__MaxSize)

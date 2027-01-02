@@ -27,16 +27,16 @@ messages:
       e:   { id: 8, type: enum, enum: { A: 0, B: 1, C: 2 } }
       f:   { id: 9, type: bitfield, bits: { x: { pos: 0 }, y: { pos: 9 } } }
       fw:  { id: 10, type: bitfield, bits: { x: { pos: 31 } } }
-      au:  { id: 11, type: array, items: { type: u32, count: 3 } }
-      as:  { id: 12, type: array, items: { type: string, count: 6, maxlen: 7 } }
-      ab:  { id: 13, type: array, items: { type: blob, count: 2, maxlen: 8 } }
-      rows: { id: 14, type: array, items: { type: array, count: 2, items: { type: u16, count: 9 } } }
-      deep: { id: 16, type: array, items: { type: array, count: 2, items: { type: array, count: 3, items: { type: blob, count: 2, maxlen: 2 } } } }
+      au:  { id: 11, type: array, maxcount: 3, items: { type: u32 } }
+      as:  { id: 12, type: array, maxcount: 6, items: { type: string, maxlen: 7 } }
+      ab:  { id: 13, type: array, maxcount: 2, items: { type: blob, maxlen: 8 } }
+      rows: { id: 14, type: array, maxcount: 2, items: { type: array, maxcount: 9, items: { type: u16 } } }
+      deep: { id: 16, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 2 } } } }
       n:
         id: 15
         type: struct
         fields:
-          arr: { id: 0, type: array, items: { type: u16, count: 2 } }
+          arr: { id: 0, type: array, maxcount: 2, items: { type: u16 } }
   free:
     payload:
       s:   { id: 0, type: string }
@@ -134,7 +134,7 @@ messages:
   m:
     payload:
       s: { id: 0, type: string, maxlen: 4 }
-      au: { id: 1, type: array, items: { type: u32, count: 3 } }
+      au: { id: 1, type: array, maxcount: 3, items: { type: u32 } }
 `, map[string]any{})
 	b := genTSWith(t, `
 version: 1
@@ -142,7 +142,7 @@ messages:
   m:
     payload:
       s: { id: 0, type: string, maxlen: 40 }
-      au: { id: 1, type: array, items: { type: u8, count: 30 } }
+      au: { id: 1, type: array, maxcount: 30, items: { type: u8 } }
       i: { id: 2, type: i16 }
 `, map[string]any{})
 	guard := regexp.MustCompile(`(?m)^.*SofabErrorCode\.Argument.*$`)

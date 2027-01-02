@@ -10,7 +10,7 @@ import (
 // Encode-side schema bounds (ARCHITECTURE §9.6).
 //
 // A value the caller filled past its own declared bound -- a string or blob past
-// its `maxlen` in UTF-8 bytes, an array past its `count`, a scalar, enum or
+// its `maxlen` in UTF-8 bytes, an array past its `maxcount`, a scalar, enum or
 // bitfield outside its declared width -- is REFUSED by serialize with the
 // corelib's argument category (SofabException, SofabError.ARGUMENT), never
 // written. The decoder refuses each of these as INVALID_MSG (MESSAGE_SPEC §7.1);
@@ -161,7 +161,7 @@ func emitSerializeRefusalDoc(f *jfile, fields []*ir.Field, lead, who string) {
 	f.line("     *")
 	f.line("     * @throws SofabException with {@code ARGUMENT} when %s a value", who)
 	f.line("     *         past its schema bound (a string or blob over its maxlen in")
-	f.line("     *         UTF-8 bytes, an array over its count, an integer, enum or")
+	f.line("     *         UTF-8 bytes, an array over its maxcount, an integer, enum or")
 	f.line("     *         bitfield outside its declared width); the value is never")
 	f.line("     *         written, clamped or masked")
 	f.line("     * @throws IOException on buffer overflow or sink failure")

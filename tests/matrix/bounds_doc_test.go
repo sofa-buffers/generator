@@ -16,7 +16,7 @@ import (
 // It used to appear only in internal decode plumbing (the array collector, the
 // visitor's cap parameter) — places a caller writing `msg.fixed[0] = 100` has
 // no reason to read. Every usage example written against this API before the
-// note existed made the same mistake in the same direction: treating `count: 3`
+// note existed made the same mistake in the same direction: treating `maxcount: 3`
 // as three elements already there rather than as a capacity over an empty
 // container. In C, where the length is a separate member, that mistake encodes
 // an empty field with no crash and no warning.
@@ -37,9 +37,9 @@ func TestBoundsReachTheFieldDoc(t *testing.T) {
 	anchors := []string{
 		"Schema bound: maxlen 8",
 		"Schema bound: maxlen 16",
-		"Schema bound: count 3",
-		"Schema bound: count 4",
-		"Schema bound: count 2",
+		"Schema bound: maxcount 3",
+		"Schema bound: maxcount 4",
+		"Schema bound: maxcount 2",
 	}
 
 	for _, lang := range generator.Registered() {

@@ -13,6 +13,19 @@
       "type": "object",
       "description": "Defines reusable field schemas that can be referenced by messages or other definitions.",
       "properties": {
+        "type": {
+          "type": "object",
+          "description": "Named types for numbers, boolean, string, blob and array, used as type: { $ref: ... }.",
+          "patternProperties": {
+            "^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$": {
+              "oneOf": [
+                { "$ref": "#/$defs/namedType" },
+                { "$ref": "#/$defs/reference" }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
         "struct": {
           "type": "object",
           "patternProperties": {
@@ -104,6 +117,12 @@
         "minimum": 0,
         "maximum": 2147483647,
         "description": "Unique numeric ID for the field within the parent message or struct."
+      },
+      "maxcount": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647,
+        "description": "Maximum number of elements of this array. Optional, but required by targets that cannot allocate dynamically. The array holds 0 .. maxcount elements; without it, the array is unbounded. Never on the wire."
       }
     },
 
@@ -125,22 +144,21 @@
       "description": "Constraints for array elements. Numeric primitives and string/blob are leaf elements (compact array wire types / a sequence of fixlen values); struct/union/array elements make this a nested array, lowered to a wrapper sequence of nested sequences. See MESSAGE_SPEC.",
       "properties": {
         "type": {
-          "type": "string",
-          "description": "Element type. Scalars and string/blob are leaf elements; struct/union/array nest further.",
-          "enum": [
-            "u8", "u16", "u32", "u64",
-            "i8", "i16", "i32", "i64",
-            "fp32", "fp64",
-            "string", "blob",
-            "struct", "union", "array",
-            "enum", "boolean", "bitfield"
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "Element type. Scalars and string/blob are leaf elements; struct/union/array nest further.",
+              "enum": [
+                "u8", "u16", "u32", "u64",
+                "i8", "i16", "i32", "i64",
+                "fp32", "fp64",
+                "string", "blob",
+                "struct", "union", "array",
+                "enum", "boolean", "bitfield"
+              ]
+            },
+            { "$ref": "#/$defs/reference" }
           ]
-        },
-        "count": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 2147483647,
-          "description": "Capacity (maximum element count) of this array dimension. Optional, but required by targets that cannot allocate dynamically (so the buffer can be pre-sized). When present, the wire may carry 0 .. count elements; when omitted, the array is dynamic / unbounded. Never appears on the wire either way."
         },
         "maxlen": {
           "type": "integer",
@@ -176,6 +194,7 @@
           "type": "integer", "minimum": 0, "maximum": 2147483647,
           "description": "When 'type' is union: the id of the option a fresh union holds. Omitted: the option with the lowest id."
         },
+        "maxcount": { "$ref": "#/$defs/types/maxcount" },
         "items": {
           "$ref": "#/$defs/arrayItems",
           "description": "Inner element definition when 'type' is array (array of arrays)."
@@ -215,7 +234,7 @@
         { "if": { "required": ["fields"] }, "then": { "properties": { "type": { "const": "struct" } } } },
         { "if": { "required": ["oneof"] }, "then": { "properties": { "type": { "const": "union" } } } },
         { "if": { "required": ["default_id"] }, "then": { "properties": { "type": { "const": "union" } } } },
-        { "if": { "required": ["items"] }, "then": { "properties": { "type": { "const": "array" } } } },
+        { "if": { "anyOf": [{ "required": ["items"] }, { "required": ["maxcount"] }] }, "then": { "properties": { "type": { "const": "array" } } } },
         { "if": { "properties": { "type": { "const": "enum" } }, "required": ["type"] }, "then": { "required": ["enum"] } },
         { "if": { "properties": { "type": { "const": "bitfield" } }, "required": ["type"] }, "then": { "required": ["bits"] } },
         { "if": { "required": ["enum"] }, "then": { "properties": { "type": { "const": "enum" } } } },
@@ -228,11 +247,16 @@
       "description": "An array element definition whose leaf element type is numeric: one of the ten integer/float types, or a nested array whose own leaf is. Gates 'unit' on an array field.",
       "properties": {
         "type": {
-          "enum": [
-            "u8", "u16", "u32", "u64",
-            "i8", "i16", "i32", "i64",
-            "fp32", "fp64",
-            "array"
+          "anyOf": [
+            {
+              "enum": [
+                "u8", "u16", "u32", "u64",
+                "i8", "i16", "i32", "i64",
+                "fp32", "fp64",
+                "array"
+              ]
+            },
+            { "$ref": "#/$defs/reference" }
           ]
         }
       },
@@ -245,11 +269,48 @@
       "type": "object",
       "description": "An array element definition whose leaf element type is fp32 or fp64, possibly under nested arrays. Gates 'decimals' on an array field.",
       "properties": {
-        "type": { "enum": ["fp32", "fp64", "array"] }
+        "type": { "anyOf": [{ "enum": ["fp32", "fp64", "array"] }, { "$ref": "#/$defs/reference" }] }
       },
       "required": ["type"],
       "if": { "properties": { "type": { "const": "array" } } },
       "then": { "properties": { "items": { "$ref": "#/$defs/floatLeafItems" } } }
+    },
+
+    "namedType": {
+      "type": "object",
+      "description": "A type without what belongs to the field that uses it: id, default and deprecated.",
+      "properties": {
+        "type": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "u8", "u16", "u32", "u64",
+                "i8", "i16", "i32", "i64",
+                "fp32", "fp64",
+                "boolean", "string", "blob",
+                "array"
+              ]
+            },
+            { "$ref": "#/$defs/reference" }
+          ]
+        },
+        "description": { "type": "string", "description": "Used by a field that has no description of its own." },
+        "unit": { "type": "string" },
+        "decimals": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "maxlen": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "maxcount": { "$ref": "#/$defs/types/maxcount" },
+        "items": { "$ref": "#/$defs/arrayItems" }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "array" } } }, "then": { "required": ["items"] } },
+        { "if": { "anyOf": [{ "required": ["items"] }, { "required": ["maxcount"] }] }, "then": { "properties": { "type": { "const": "array" } } } },
+        { "if": { "required": ["maxlen"] }, "then": { "properties": { "type": { "enum": ["string", "blob"] } } } },
+        { "if": { "required": ["unit"] }, "then": { "$ref": "#/$defs/numericLeafItems" } },
+        { "if": { "required": ["decimals"] }, "then": { "$ref": "#/$defs/floatLeafItems" } }
+      ]
     },
 
     "enum": {
@@ -361,15 +422,20 @@
       "description": "Defines a single field inside a payload, struct, or union, including type, constraints and metadata.",
       "properties": {
         "type": {
-          "type": "string",
-          "enum": [
-            "u8", "u16", "u32", "u64",
-            "i8", "i16", "i32", "i64",
-            "fp32", "fp64",
-            "boolean", "string", "blob",
-            "array", "enum", "struct", "bitfield", "union"
-          ],
-          "description": "Data type of the field; determines allowed attributes and constraints."
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "u8", "u16", "u32", "u64",
+                "i8", "i16", "i32", "i64",
+                "fp32", "fp64",
+                "boolean", "string", "blob",
+                "array", "enum", "struct", "bitfield", "union"
+              ],
+              "description": "Data type of the field; determines allowed attributes and constraints."
+            },
+            { "$ref": "#/$defs/reference" }
+          ]
         },
         "id": { "$ref": "#/$defs/types/id" },
         "description": {
@@ -395,6 +461,20 @@
       "additionalProperties": true,
 
       "allOf": [
+        {
+          "if": { "properties": { "type": { "type": "object" } }, "required": ["type"] },
+          "then": {
+            "description": "A named type. The field adds what a type does not say.",
+            "properties": {
+              "id": { "$ref": "#/$defs/types/id" },
+              "type": { },
+              "default": { },
+              "description": { },
+              "deprecated": { }
+            },
+            "additionalProperties": false
+          }
+        },
         {
           "if": { "properties": { "type": { "const": "i8" } } },
           "then": {
@@ -706,12 +786,13 @@
             "properties": {
               "id": { "$ref": "#/$defs/types/id" },
               "type": { },
+              "maxcount": { "$ref": "#/$defs/types/maxcount" },
               "items": { "$ref": "#/$defs/arrayItems" },
               "default": {
                 "type": "array",
-                "description": "Optional default array value; must match the defined item type and hold at most 'count' elements. 'count' is a capacity, not a length: a shorter default stands exactly as written and is never padded out to it.",
+                "description": "Optional default array value; must match the defined item type and hold at most 'maxcount' elements. A shorter default stands exactly as written.",
                 "items": { },
-                "maxItems": { "$data": "1/items/count" }
+                "maxItems": { "$data": "1/maxcount" }
               },
               "description": { },
               "unit": { },

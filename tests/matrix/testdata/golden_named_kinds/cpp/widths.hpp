@@ -211,7 +211,7 @@ struct Widths : sofab::Message {
      * The exact negation of @ref serialize: an object is default when
      * serialize would write nothing at all for it, tested per field and
      * recursively. Used to find the last non-default element of an array
-     * declared with a `count`, whose encoding stops one past it.
+     * declared with a `maxcount`, whose encoding stops one past it.
      */
     bool _isDefault() const noexcept {
         if (!(tiny == static_cast<Tiny>(0))) { return false; }
@@ -248,7 +248,7 @@ struct Widths : sofab::Message {
      * stream you own. Fields equal to their default are omitted.
      *
      * A value past its schema bound in a growable member -- a std::string or
-     * std::vector longer than its `maxlen` or `count` -- is refused: the
+     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the
      * stream latches InvalidArgument (@c ok() turns false) and this returns
      * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)
      * carries its bound as its capacity and clamps on assignment instead.

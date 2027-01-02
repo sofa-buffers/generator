@@ -77,7 +77,7 @@ ROWS = {
     ),
     "array": (
         ("c",), ("FIXLEN", "SEQUENCE", "FP64", "INT64"),
-        "{ a: {id: 0, type: i32}, arr: {id: 1, type: array, items: {type: u8, count: 4}} }",
+        "{ a: {id: 0, type: i32}, arr: {id: 1, type: array, maxcount: 4, items: {type: u8}} }",
         {"a": -5, "arr": [1, 2, 3, 4]},
     ),
     "fixlen": (
@@ -89,13 +89,13 @@ ROWS = {
     "sequence": (
         ("c",), ("ARRAY", "FP64", "INT64"),
         "{ a: {id: 0, type: i32}, st: {id: 1, type: struct, fields: { x: {id: 0, type: i32} }},"
-        " sa: {id: 2, type: array, items: {type: string, count: 3, maxlen: 8}} }",
+        " sa: {id: 2, type: array, maxcount: 3, items: {type: string, maxlen: 8}} }",
         {"a": 9, "st": {"x": 4}, "sa": ["p", "q", "r"]},
     ),
     "nofp64": (
         ("c", "cpp"), ("FP64",),
         "{ a: {id: 0, type: u64}, f: {id: 1, type: fp32}, s: {id: 2, type: string, maxlen: 16},"
-        " arr: {id: 3, type: array, items: {type: u8, count: 4}} }",
+        " arr: {id: 3, type: array, maxcount: 4, items: {type: u8}} }",
         {"a": 5000000000, "f": 1.5, "s": "hi", "arr": [9, 8, 7, 6]},
     ),
     "noint64": (
@@ -110,14 +110,14 @@ ROWS = {
         ("cpp",), ("ARRAY",),
         "{ a: {id: 0, type: i32}, s: {id: 1, type: string, maxlen: 16},"
         " st: {id: 2, type: struct, fields: {x: {id: 0, type: i32}}},"
-        " sa: {id: 3, type: array, items: {type: string, count: 3, maxlen: 16}} }",
+        " sa: {id: 3, type: array, maxcount: 3, items: {type: string, maxlen: 16}} }",
         {"a": 3, "s": "hey", "st": {"x": 8}, "sa": ["u", "v", "w"]},
     ),
     "stripped": (
         ("cpp",), ("ARRAY", "FP64", "INT64"),
         "{ a: {id: 0, type: u8}, b: {id: 1, type: i16}, c: {id: 2, type: i32}, s: {id: 3, type: string, maxlen: 16},"
         " bl: {id: 4, type: blob, maxlen: 8}, st: {id: 5, type: struct, fields: {x: {id: 0, type: i32}}},"
-        " sa: {id: 6, type: array, items: {type: string, count: 3, maxlen: 16}} }",
+        " sa: {id: 6, type: array, maxcount: 3, items: {type: string, maxlen: 16}} }",
         {"a": 200, "b": -300, "c": -70000, "s": "s", "bl": [1, 2], "st": {"x": 5}, "sa": ["u", "v", "w"]},
     ),
 }

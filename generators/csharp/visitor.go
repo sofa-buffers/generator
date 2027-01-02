@@ -73,7 +73,7 @@ func boundOf(has bool, v int64) int64 {
 // vector by itself, and it is the INDEX that is bounded, before the List grows
 // (CORELIB_PLAN §7.2 item 8). The corelib compares it against exactly one of two
 // numbers, both passed in beside each other (ARCHITECTURE §9.5): a schema
-// `count: N` makes id >= N InvalidMessage (the bytes contradict the agreed
+// `maxcount: N` makes id >= N InvalidMessage (the bytes contradict the agreed
 // schema), no count makes id >= MaxDynArrayCount LimitExceeded (the bytes are
 // well formed and decode under a looser cap -- §6.2.1, never both, never
 // folded). Generated code emits no index compare of its own.
@@ -278,7 +278,7 @@ const fillGuard = "if (afill == 0) break; afill--; "
 // nativeListFill is the statement filling the next slot of a native List<T>
 // array field `target` — the boolean array, the one native element kind with no
 // shared width to put it in a primitive array (cf. primArrayElem). It appends,
-// with or without a declared `count: N`: the wire count M IS the array's length
+// with or without a declared `maxcount: N`: the wire count M IS the array's length
 // (MESSAGE_SPEC §3), so the M elements that arrived are the whole value and a
 // capacity N never adds any behind them.
 func nativeListFill(target, guard, rhs string) string {
@@ -891,7 +891,7 @@ func (g *gen) emitVisitor(f *cfile, name, vis string, fields []*ir.Field) {
 	}
 	if limArr || seqArr || limStr || limBlob {
 		// Receiver-side decode limits (generator#102): configured caps on the
-		// fields the schema leaves unbounded (array without count, string/blob
+		// fields the schema leaves unbounded (array without maxcount, string/blob
 		// without maxlen). Exceeding a cap fails decode with LimitExceeded at
 		// the count/total header, before any allocation.
 		f.line("    // Receiver-side decode limits: caps on schema-unbounded")
@@ -1140,7 +1140,7 @@ func (g *gen) emitVisitor(f *cfile, name, vis string, fields []*ir.Field) {
 	f.line("            default: cur = _DEAD; break;")
 	f.line("        }")
 	f.line("    }")
-	// The scope pop, and nothing else. There is no fill-to-N here: `count: N` is a
+	// The scope pop, and nothing else. There is no fill-to-N here: `maxcount: N` is a
 	// CAPACITY (MESSAGE_SPEC §3), so a wrapper array's decoded length is exactly
 	// highest present id + 1 -- the last element is never elided, so that is exact.
 	f.line("    public void SequenceEnd() { cur = sp > 0 ? stk[--sp] : 0; }")

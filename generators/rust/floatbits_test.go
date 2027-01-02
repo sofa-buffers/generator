@@ -37,15 +37,15 @@ version: 1
 messages:
   m:
     payload:
-      a: { id: 0, type: array, items: { type: fp32, count: 4 }, default: [0.0, 1.5] }
-      d: { id: 1, type: array, items: { type: fp64, count: 4 }, default: [0.0, 1.5] }
-      u: { id: 2, type: array, items: { type: u32, count: 4 }, default: [1, 2] }
-      n: { id: 3, type: array, items: { type: fp32, count: 4 } }
+      a: { id: 0, type: array, maxcount: 4, items: { type: fp32 }, default: [0.0, 1.5] }
+      d: { id: 1, type: array, maxcount: 4, items: { type: fp64 }, default: [0.0, 1.5] }
+      u: { id: 2, type: array, maxcount: 4, items: { type: u32 }, default: [1, 2] }
+      n: { id: 3, type: array, maxcount: 4, items: { type: fp32 } }
       s:
         id: 4
         type: struct
         fields:
-          a: { id: 0, type: array, items: { type: fp32, count: 4 }, default: [0.0, 1.5] }
+          a: { id: 0, type: array, maxcount: 4, items: { type: fp32 }, default: [0.0, 1.5] }
 `
 	for _, tc := range []struct {
 		name string

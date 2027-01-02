@@ -25,8 +25,8 @@
 //      NOTHING -- the stack used to be a Vec that allocated at the first
 //      sequence_begin of every decode, which on `allow_dynamic: false` was the
 //      only heap traffic left. On static storage the whole message is checked.
-//   4. on dynamic storage, a wrapper string array declared `count: 1000` that
-//      carries ONE element does not hold room for 1000: `count` is a capacity
+//   4. on dynamic storage, a wrapper string array declared `maxcount: 1000` that
+//      carries ONE element does not hold room for 1000: `maxcount` is a capacity
 //      (MESSAGE_SPEC §5.1), and allow_dynamic: true allocates what the message
 //      carries, never the declared worst case.
 //
@@ -180,7 +180,7 @@ fn main() {
             fail("tags[0] after a one-element wrapper array");
         }
         if m.tags.capacity() >= 1000 {
-            fail(&format!("a count: 1000 string array carrying one element reserved capacity {}; allow_dynamic: true must not allocate the declared worst case", m.tags.capacity()));
+            fail(&format!("a maxcount: 1000 string array carrying one element reserved capacity {}; allow_dynamic: true must not allocate the declared worst case", m.tags.capacity()));
         }
     }
 

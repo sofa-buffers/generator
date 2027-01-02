@@ -7,7 +7,7 @@
 // that is easy to miss is that `count > N` proves only that the wire stayed inside
 // the SCHEMA's N, and `schema/sofabuffers-schema-v1.json` caps N at 2147483647. A
 // reserve taken on N alone therefore hands a truncated packet the field's declared
-// worst case: for `arr: array<u64>, count: 2000000`, a FOUR-byte prefix — the
+// worst case: for `arr: array<u64>, maxcount: 2000000`, a FOUR-byte prefix — the
 // array header and its count word, and not one element byte — buys 16,000,000
 // bytes and then returns `Incomplete`. Rust's allocation-failure path is
 // `handle_alloc_error`, a process abort and not a catchable error, so this is not

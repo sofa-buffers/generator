@@ -96,10 +96,10 @@ const floatArrayDefaultSrc = `version: 1
 messages:
   M:
     payload:
-      a1:  { id: 0, type: array, items: { type: fp64, count: 4 }, default: [1.5] }
-      a2:  { id: 1, type: array, items: { type: fp32, count: 4 }, default: [0.0, 1.5] }
-      a16: { id: 2, type: array, items: { type: fp64, count: 20 }, default: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
-      a17: { id: 3, type: array, items: { type: fp32, count: 20 }, default: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] }
+      a1:  { id: 0, type: array, maxcount: 4, items: { type: fp64 }, default: [1.5] }
+      a2:  { id: 1, type: array, maxcount: 4, items: { type: fp32 }, default: [0.0, 1.5] }
+      a16: { id: 2, type: array, maxcount: 20, items: { type: fp64 }, default: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+      a17: { id: 3, type: array, maxcount: 20, items: { type: fp32 }, default: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] }
 `
 
 // Behaviour of both shapes against the real corelib: a value at its default is

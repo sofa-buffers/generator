@@ -94,27 +94,27 @@ typedef struct {
 typedef struct {
     uint64_t b_old __attribute__((deprecated));  /**< replaced by b @deprecated */
     /**
-     * Schema bound: count 4 is a capacity; ea_dflt__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_dflt__len to at most 4. Over 4 on the wire is INVALID.
+     * Schema bound: maxcount 4 is a capacity; ea_dflt__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_dflt__len to at most 4. Over 4 on the wire is INVALID.
      */
     uint8_t ea_dflt__len; int8_t ea_dflt[4];
     /**
-     * Schema bound: count 2 is a capacity; ea_wide__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_wide__len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; ea_wide__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_wide__len to at most 2. Over 2 on the wire is INVALID.
      */
     uint32_t ea_wide__len; int32_t ea_wide[2];
     /**
-     * Schema bound: count 3 is a capacity; ea_in__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_in__len to at most 3. Over 3 on the wire is INVALID.
+     * Schema bound: maxcount 3 is a capacity; ea_in__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_in__len to at most 3. Over 3 on the wire is INVALID.
      */
     uint16_t ea_in__len; int16_t ea_in[3];
     /**
-     * Schema bound: count 4 is a capacity; ba_dflt__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_dflt__len to at most 4. Over 4 on the wire is INVALID.
+     * Schema bound: maxcount 4 is a capacity; ba_dflt__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_dflt__len to at most 4. Over 4 on the wire is INVALID.
      */
     uint64_t ba_dflt__len; uint64_t ba_dflt[4];
     /**
-     * Schema bound: count 3 is a capacity; ba_16__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_16__len to at most 3. Over 3 on the wire is INVALID.
+     * Schema bound: maxcount 3 is a capacity; ba_16__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_16__len to at most 3. Over 3 on the wire is INVALID.
      */
     uint16_t ba_16__len; uint16_t ba_16[3];
     /**
-     * Schema bound: count 2 is a capacity; ba_in__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_in__len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; ba_in__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_in__len to at most 2. Over 2 on the wire is INVALID.
      */
     uint32_t ba_in__len; uint32_t ba_in[2];
     int32_t e_dflt;
@@ -123,29 +123,29 @@ typedef struct {
     int8_t e_in_old __attribute__((deprecated));  /**< @deprecated */
     int8_t e_doc;  /**< described, not deprecated */
     /**
-     * Schema bound: count 3 is a capacity; ea_short__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_short__len to at most 3. Over 3 on the wire is INVALID.
+     * Schema bound: maxcount 3 is a capacity; ea_short__len carries the length -- elements set without it encode an EMPTY array; encode clamps ea_short__len to at most 3. Over 3 on the wire is INVALID.
      */
     uint16_t ea_short__len; int16_t ea_short[3];
     /**
-     * Schema bound: count 2 is a capacity; ba_none__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_none__len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; ba_none__len carries the length -- elements set without it encode an EMPTY array; encode clamps ba_none__len to at most 2. Over 2 on the wire is INVALID.
      */
     uint8_t ba_none__len; uint8_t ba_none[2];
     /**
-     * Schema bound: count 2 is a capacity; e_rows.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_rows.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; e_rows.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_rows.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___e_rows__elems_t e_rows;
     /**
-     * Schema bound: count 2 is a capacity; b_rows.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_rows.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; b_rows.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_rows.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___b_rows__elems_t b_rows;
     /**
-     * Schema bound: count 2 is a capacity; e_cube.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_cube.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; e_cube.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_cube.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___e_cube__elems_t e_cube;
     message_Holder_t holder;
     message_Positions___inline_s_t inline_s;
     /**
-     * Schema bound: count 2 is a capacity; holders.len carries the length -- elements set without it encode an EMPTY array; encode clamps holders.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; holders.len carries the length -- elements set without it encode an EMPTY array; encode clamps holders.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___holders__elems_t holders;
     message_Choice__default_tiny_t u_tiny;
@@ -153,16 +153,16 @@ typedef struct {
     message_Choice__default_flags_t u_flags;
     message_Positions___u_inline_t u_inline;
     /**
-     * Schema bound: count 2 is a capacity; u_list.len carries the length -- elements set without it encode an EMPTY array; encode clamps u_list.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; u_list.len carries the length -- elements set without it encode an EMPTY array; encode clamps u_list.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___u_list__elems_t u_list;
     /**
-     * Schema bound: count 2 is a capacity; b_cube.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_cube.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; b_cube.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_cube.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___b_cube__elems_t b_cube;
     message_Outer_t outer;
     /**
-     * Schema bound: count 2 is a capacity; u_blist.len carries the length -- elements set without it encode an EMPTY array; encode clamps u_blist.len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; u_blist.len carries the length -- elements set without it encode an EMPTY array; encode clamps u_blist.len to at most 2. Over 2 on the wire is INVALID.
      */
     message_Positions___u_blist__elems_t u_blist;
     int32_t e;
@@ -190,7 +190,7 @@ typedef struct {
 #define MESSAGE_POSITIONS___U_INLINE___INB__ID 1
 #define MESSAGE_POSITIONS___U_INLINE___INE__ID 2
 
-/*! Worst-case serialized size of Positions (every field present, all maxlen/count). */
+/*! Worst-case serialized size of Positions (every field present, all maxlen/maxcount). */
 #define MESSAGE_POSITIONS__MAX_SIZE 853
 
 /*! Initialize a Positions with its schema defaults (non-default fields zeroed). */

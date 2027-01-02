@@ -29,18 +29,18 @@ messages:
           num:   { id: 0, type: u16, default: 5 }
           s:     { id: 1, type: string, maxlen: 8 }
           pt:    { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-          arr:   { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:   { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           bl:    { id: 5, type: blob, maxlen: 4 }
           inner: { id: 6, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: i8, default: -2 } } }
           f:     { id: 7, type: fp32, default: 1.5 }
-          flags: { id: 8, type: array, items: { type: boolean, count: 2 } }
+          flags: { id: 8, type: array, maxcount: 2, items: { type: boolean } }
           big:   { id: 9, type: string, maxlen: 5000 }
           which: { id: 10, type: u64 }
       z: { id: 1, type: union, default_id: 0, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: u8, default: 3 } } }
-      v: { id: 2, type: array, items: { type: union, count: 3, default_id: 1, oneof: { a: { id: 0, type: u8 }, p: { id: 1, type: struct, fields: { q: { id: 0, type: u8, default: 9 } } } } } }
+      v: { id: 2, type: array, maxcount: 3, items: { type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, p: { id: 1, type: struct, fields: { q: { id: 0, type: u8, default: 9 } } } } } }
       pf: { id: 4, type: union, default_id: 1, oneof: { $ref: "#/$defs/union/Pick" } }
-      pe: { id: 5, type: array, items: { type: union, count: 3, oneof: { $ref: "#/$defs/union/Pick" } } }
+      pe: { id: 5, type: array, maxcount: 3, items: { type: union, oneof: { $ref: "#/$defs/union/Pick" } } }
       q: { id: 6, type: union, default_id: 1, oneof: { big: { id: 0, type: u64 }, sig: { id: 1, type: i64 } } }
 `
 
@@ -181,11 +181,11 @@ func TestDartUnionEncodeArms(t *testing.T) {
 		"      case numId:\n        if (_num_ < 0 || _num_ > 65535) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'num: outside its declared width'); e.writeUnsigned(0, _num_);",
 		"      case sId:\n        final v = _s!;\n        if (v.length > 8) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 's: over maxlen 8'); e.writeStringUtf8(1, v.storage, v.length);",
 		"      case ptId:\n        final v = _pt!;\n        e.beginSequenceLazy(2); v.serialize(e); e.endSequence();",
-		"      case arrId:\n        final v = _arr!;\n        if (v.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'arr: over count 4'); e.writeUnsignedArrayInRange(3, v.storage, v.length, 0, 65535);",
+		"      case arrId:\n        final v = _arr!;\n        if (v.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'arr: over maxcount 4'); e.writeUnsignedArrayInRange(3, v.storage, v.length, 0, 65535);",
 		"      case blId:\n        final v = _bl!;\n        if (v.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'bl: over maxlen 4'); e.writeBlob(5, v.storage, v.length);",
 		"      case innerId:\n        final v = _inner!;\n        e.beginSequenceLazy(6); v.serialize(e); e.endSequenceKeep();",
 		"      case fId:\n        e.writeFp32(7, _f);",
-		"      case flagsId:\n        final v = _flags!;\n        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over count 2'); e.writeUnsignedArray(8, _bools01(v), v.length);",
+		"      case flagsId:\n        final v = _flags!;\n        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over maxcount 2'); e.writeUnsignedArray(8, _bools01(v), v.length);",
 		"      case whichId:\n        e.writeUnsigned(10, _which_);",
 	)
 	// The wrapper-array option: framed, interior elements sparse, kept.
@@ -294,7 +294,7 @@ func TestDartI64JSONReadsAString(t *testing.T) {
 // the harness quoted i64 elements, and the `(x as num).toInt()` element reader
 // it used to share with the small integers threw on them.
 func TestDartI64ArrayJSONReadsAString(t *testing.T) {
-	got := genFor(t, writeDef(t, "version: 1\nmessages:\n  M:\n    payload:\n      a: { id: 0, type: array, items: { type: i64, count: 4 } }\n"), map[string]any{"emit": "project"})
+	got := genFor(t, writeDef(t, "version: 1\nmessages:\n  M:\n    payload:\n      a: { id: 0, type: array, maxcount: 4, items: { type: i64 } }\n"), map[string]any{"emit": "project"})
 	mustContain(t, "i64 array", got,
 		"<int>[for (final _b in (j['a'] as List)) (_b is String ? BigInt.parse(_b) : BigInt.from(_exact64(_b))).toSigned(64).toInt()]",
 	)

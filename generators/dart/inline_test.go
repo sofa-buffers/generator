@@ -15,13 +15,13 @@ version: 1
 messages:
   Edge:
     payload:
-      flags: { id: 0, type: array, items: { type: boolean, count: 4 }, default: [true, false] }
-      f32d:  { id: 1, type: array, items: { type: fp32, count: 4 }, default: [0.1, 1.7] }
-      big:   { id: 2, type: array, items: { type: u16, count: 2000 } }
+      flags: { id: 0, type: array, maxcount: 4, items: { type: boolean }, default: [true, false] }
+      f32d:  { id: 1, type: array, maxcount: 4, items: { type: fp32 }, default: [0.1, 1.7] }
+      big:   { id: 2, type: array, maxcount: 2000, items: { type: u16 } }
       dyn:   { id: 3, type: array, items: { type: fp64 } }
       name:  { id: 4, type: string, maxlen: 8, default: "héj" }
       note:  { id: 5, type: string }
-      brows: { id: 6, type: array, items: { type: array, count: 3, items: { type: boolean, count: 2 } } }
+      brows: { id: 6, type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: boolean } } }
 `
 
 // TestDartInlineDestinationShapes pins the generated half of those shapes.
@@ -33,7 +33,7 @@ func TestDartInlineDestinationShapes(t *testing.T) {
 		"final sofab.InlineInt64Array flags = sofab.InlineInt64Array(4, range: sofab.ElemRange.boolean)..assign(_flagsDefault);",
 		"sofab.IntMatrixSeq(o.brows, 3, false, 0, 0, rcap: maxDynArrayCount, rowCount: 2, rowCap: maxDynArrayCount, boolean: true)",
 		// A bool array is compared as booleans and written as canonical 0/1.
-		"if (!_boolsEq(flags.storage, flags.length, _flagsDefault)) { if (flags.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over count 4'); e.writeUnsignedArray(0, _bools01(flags), flags.length); }",
+		"if (!_boolsEq(flags.storage, flags.length, _flagsDefault)) { if (flags.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over maxcount 4'); e.writeUnsignedArray(0, _bools01(flags), flags.length); }",
 		"static final Int64List _flagsDefault = Int64List.fromList(const <int>[1, 0]);",
 		"if (_e0.length != 0 || _i0 == brows.length - 1) e.writeUnsignedArray(_i0, _bools01(_e0), _e0.length);",
 		// An fp32 default is emitted already rounded to fp32, so the stored

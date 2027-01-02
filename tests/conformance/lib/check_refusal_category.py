@@ -207,7 +207,7 @@ def emit_schema(shapes) -> int:
     print("    payload:")
     if "array" in shapes:
         print("      dynarr: { id: %d, type: array, items: { type: u32 } }" % DYNARR_ID)
-        print("      bndarr: { id: %d, type: array, items: { type: u32, count: %d } }"
+        print("      bndarr: { id: %d, type: array, maxcount: %d, items: { type: u32 } }"
               % (BNDARR_ID, BNDARR_COUNT))
     if "string" in shapes:
         print("      dynstr: { id: %d, type: string }" % DYNSTR_ID)

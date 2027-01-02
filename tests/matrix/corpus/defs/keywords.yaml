@@ -116,6 +116,6 @@ messages:
       # TypeScript: a class body rejects a field named `constructor`
       constructor:   { id: 87, type: u32 }
       # keyword-named array (exercises array_begin field-name escaping)
-      for:        { id: 77, type: array, items: { type: u8, count: 3 } }
+      for:        { id: 77, type: array, maxcount: 3, items: { type: u8 } }
       # keyword-named nested struct (exercises sequence path escaping)
       class_data: { id: 78, type: struct, fields: { $ref: '#/$defs/struct/Nested' } }

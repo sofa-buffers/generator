@@ -16,10 +16,10 @@ messages:
       # what absence reconstructs, so a default carrying an undeclared bit would pin
       # the field at a combination no flag names — the generator refuses it where
       # it is written (checkMaskElem).
-      masks: { id: 1, type: array, items: { type: bitfield, count: 4, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } }, default: [0, 0x1, 9223372036854775808, "9223372036854775809"] }
+      masks: { id: 1, type: array, maxcount: 4, items: { type: bitfield, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } }, default: [0, 0x1, 9223372036854775808, "9223372036854775809"] }
       # The highest declared pos is 2, so every backend backs this bitfield with a
       # single byte — and the byte is NOT the bound on what a default may say. The
       # declared mask is 0b101, so the four combinations a default can name are 0,
       # 1, 4 and 5, and this default names two of them. 255 fits the storage and
       # names none of them.
-      narrow: { id: 2, type: array, items: { type: bitfield, count: 2, bits: { A: { pos: 0 }, C: { pos: 2 } } }, default: [5, 4] }
+      narrow: { id: 2, type: array, maxcount: 2, items: { type: bitfield, bits: { A: { pos: 0 }, C: { pos: 2 } } }, default: [5, 4] }

@@ -422,7 +422,7 @@ func (g *gen) emitFromJSONArray(f *hfile, fld *ir.Field, acc string) {
 // A native container is SIZED to the JSON array first — every one of them now,
 // std::vector and sofab::InlineVector alike, because both carry a logical
 // length. Its length is the array's length (MESSAGE_SPEC §3 — the declared
-// `count` is a capacity that never adds an element), so it is only ever as long
+// `maxcount` is a capacity that never adds an element), so it is only ever as long
 // as the input, and without the resize a fresh empty container would swallow
 // every element: the index-assign below is bounded by the container's current
 // size.

@@ -15,7 +15,7 @@ export class Scalars {
   f32: number = 3.14;
   f64: number = -2.5;
   flag: boolean = true;
-  /** Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it. */
   flags: Uint8Array = _E_Uint8Array;
 
   serialize(os: OStream): void {
@@ -60,7 +60,7 @@ export class Scalars {
    * Encode into a buffer this call allocates and owns.
    *
    * The buffer is exactly `MAX_SIZE` bytes, the schema's worst case, so every
-   * value the schema permits fits. A value PAST a declared count, maxlen or
+   * value the schema permits fits. A value PAST a declared maxcount, maxlen or
    * width is refused before it is written: it throws `SofabError` (ARGUMENT)
    * rather than coming back clamped or short, because partial output must
    * never pass for a whole message.

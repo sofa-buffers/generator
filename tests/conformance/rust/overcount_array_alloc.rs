@@ -119,7 +119,7 @@ fn main() {
         fps.extend_from_slice(&1.0f64.to_le_bytes());
     }
 
-    // 3. The mid-array width trip: id 2 is `array<u32>, count: 100000`, so a
+    // 3. The mid-array width trip: id 2 is `array<u32>, maxcount: 100000`, so a
     //    header of 100,000 is INSIDE the bound and is accepted. The first element
     //    is 2^32, which breaches the declared u32 width -- and the 99,999 that
     //    follow were still being collected after it.

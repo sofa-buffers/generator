@@ -3,7 +3,7 @@
 Emits C structs and a static descriptor table per message and named type,
 against `corelib-c-cpp`. This is a footprint target: storage is sized from the
 schema and the generated code allocates nothing, so every `string`, `blob` and
-`array` must declare a `maxlen` or `count` — an unbounded field fails
+`array` must declare a `maxlen` or `maxcount` — an unbounded field fails
 generation.
 
 ## Options
@@ -110,11 +110,11 @@ byte beside the field count. Two consequences, both compile-time:
 - The defaults struct may span at most **255 bytes**. Past that no value says
   how far it reaches, so the generator hands over a copy of the whole message
   instead -- the shape every version before this one emitted. A message that
-  defaults a `string` with `maxlen: 300` or an `array<u32, count: 64>` lands
+  defaults a `string` with `maxlen: 300` or an `array<u32, maxcount: 64>` lands
   there: it keeps working, it just pays the bigger `.rodata` again.
 - An object may declare at most **255 fields** (a message, a `$defs` struct, a
   union); a 256th fails to compile naming the limit. A wrapper array's element
-  count is not affected -- `count: 1000` is fine.
+  count is not affected -- `maxcount: 1000` is fine.
 
 Neither reordering is visible on the wire: encode walks the message's
 descriptor in field-id order, and decode keys off the id on the wire, so the
@@ -134,7 +134,7 @@ storage shapes differently.
   too.
 - **Length and count members.** A blob's `<name>__len` and an array's
   `<name>__len` (or `<name>.len`) past the capacity are clamped to it: encode
-  writes the first `maxlen` bytes or `count` elements. Set them within the
+  writes the first `maxlen` bytes or `maxcount` elements. Set them within the
   capacity; a clamped value reaches the receiver shortened.
 
 Integer, enum and bitfield members are fixed-width C types, so they cannot

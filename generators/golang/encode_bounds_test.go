@@ -17,12 +17,12 @@ const encodeBoundsSchema = "version: 1\nmessages:\n  M:\n    payload:\n" +
 	"      s:   { id: 0, type: string, maxlen: 4 }\n" +
 	"      sd:  { id: 1, type: string, maxlen: 6, default: \"abc\" }\n" +
 	"      b:   { id: 2, type: blob, maxlen: 5 }\n" +
-	"      au:  { id: 3, type: array, items: { type: u32, count: 3 } }\n" +
-	"      as:  { id: 4, type: array, items: { type: string, count: 2, maxlen: 7 } }\n" +
-	"      ab:  { id: 5, type: array, items: { type: blob, count: 9, maxlen: 8 } }\n" +
-	"      mx:  { id: 6, type: array, items: { type: array, count: 2, items: { type: u16, count: 11 } } }\n" +
-	"      ms:  { id: 7, type: array, items: { type: array, count: 12, items: { type: string, count: 13, maxlen: 14 } } }\n" +
-	"      ab2: { id: 8, type: array, items: { type: boolean, count: 15 } }\n" +
+	"      au:  { id: 3, type: array, maxcount: 3, items: { type: u32 } }\n" +
+	"      as:  { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 7 } }\n" +
+	"      ab:  { id: 5, type: array, maxcount: 9, items: { type: blob, maxlen: 8 } }\n" +
+	"      mx:  { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 11, items: { type: u16 } } }\n" +
+	"      ms:  { id: 7, type: array, maxcount: 12, items: { type: array, maxcount: 13, items: { type: string, maxlen: 14 } } }\n" +
+	"      ab2: { id: 8, type: array, maxcount: 15, items: { type: boolean } }\n" +
 	"      u8:  { id: 9, type: u8 }\n" +
 	"      e:   { id: 10, type: enum, enum: { A: 0, B: 1 } }\n" +
 	"      us:  { id: 11, type: string }\n" +

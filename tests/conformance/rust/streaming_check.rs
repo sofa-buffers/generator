@@ -73,7 +73,7 @@ fn main() {
     debug_assert!(m.somestring.len() <= 50);
     m.someblob = (0u8..16).collect();
 
-    // native arrays: `count: N` is a CAPACITY, not a length (MESSAGE_SPEC S3), so
+    // native arrays: `maxcount: N` is a CAPACITY, not a length (MESSAGE_SPEC S3), so
     // a fresh field holds only its declared default -- clear that and fill each
     // array to its full N, which is what makes the encoded message the widest one
     // this schema allows.
@@ -106,7 +106,7 @@ fn main() {
     // a boundary can fall between two elements or inside one element's payload.
     // Filled to N for the same reason as the native arrays above -- and no
     // further: an element id >= N is INVALID (S5.1/S7), which is what the outer
-    // count: 2 on `somematrix` pins.
+    // maxcount: 2 on `somematrix` pins.
     m.somestringarray.clear();
     for i in 0..5 {
         m.somestringarray.push(format!("elem-{i:08}")); // 13 <= maxlen 16

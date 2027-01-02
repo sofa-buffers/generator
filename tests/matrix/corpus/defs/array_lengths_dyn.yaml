@@ -7,7 +7,7 @@
 # `corelib: rs-no-std`), which require a bound on every array and string. Those
 # suites skip this file by name, exactly as they skip no_maxlen.yaml.
 #
-# The variable here is the missing `count`, and only that: an unbounded array is
+# The variable here is the missing `maxcount`, and only that: an unbounded array is
 # a different arm in every backend — its length is decided by the wire rather
 # than the schema, so the receiver cap governs where a capacity would, and the
 # destination is sized from a number the message supplied. Nothing in the repo

@@ -1,0 +1,9 @@
+# `maxcount` is no place for a $ref: the array would lose its bound.
+version: 1
+$defs:
+  struct:
+    Rows: { rows: { id: 0, type: array, maxcount: 3, items: { type: u8 } } }
+messages:
+  probe:
+    payload:
+      a: { id: 0, type: array, maxcount: { $ref: '#/$defs/struct/Rows/rows/maxcount' }, items: { type: u8 } }

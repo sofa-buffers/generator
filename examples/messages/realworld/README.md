@@ -59,11 +59,11 @@ sofabgen --lang go --in examples/messages/realworld/vehicle_telemetry.yaml --out
     `Long[]` under `int64: long`, Java with `long[]`, while the scalar stays a
     `bigint` either way (generator#336).
   - **All per-field metadata** — `unit`, `description`, `decimals` (a precision
-    hint on `GeoPoint` and `battery_temp_c`), `deprecated`, `maxlen`, `count`,
+    hint on `GeoPoint` and `battery_temp_c`), `deprecated`, `maxlen`, `maxcount`,
     and `default`s of every flavour (scalar, string, blob, float, `i64`-as-string
     and array).
 
-  Every array is bounded (`count`) and every `string`/`blob` has a `maxlen`, so
+  Every array is bounded (`maxcount`) and every `string`/`blob` has a `maxlen`, so
   the schema also generates for the heap-less targets (C and the `no_std`
   profiles), not only the dynamic-allocation ones.
 

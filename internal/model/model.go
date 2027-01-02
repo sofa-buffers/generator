@@ -210,7 +210,7 @@ func (b *builder) buildFields(node any, own owner, loc string) []*ir.Field {
 	}
 	var fields []*ir.Field
 	for _, name := range sortedKeys(m) {
-		fdef, ok := b.deref(m[name], loc+"/"+name).(map[string]any)
+		fdef, ok := m[name].(map[string]any)
 		if !ok {
 			continue
 		}
@@ -287,8 +287,8 @@ func (b *builder) buildArray(fld *ir.Field, f map[string]any, name string, own o
 	items, _ := f["items"].(map[string]any)
 	etyp, _ := items["type"].(string)
 	fld.Elem = kindOf(etyp)
-	if c, ok := asInt(items["count"]); ok {
-		fld.HasCount, fld.Count = true, c // count is optional (capacity)
+	if c, ok := asInt(f["maxcount"]); ok {
+		fld.HasCount, fld.Count = true, c // optional
 	}
 	if ml, ok := asInt(items["maxlen"]); ok {
 		fld.ElemMaxHas, fld.ElemMax = true, ml
@@ -296,7 +296,7 @@ func (b *builder) buildArray(fld *ir.Field, f map[string]any, name string, own o
 	fld.ElemRef = b.elemRef(etyp, items, name, own, loc+"/items")
 	if etyp == "array" {
 		inner, _ := items["items"].(map[string]any)
-		fld.ElemItems = b.buildArrayElem(inner, name, own, loc+"/items/items")
+		fld.ElemItems = b.buildArrayElem(items, inner, name, own, loc+"/items/items")
 	}
 	fld.Default = f["default"]
 }
@@ -323,14 +323,15 @@ func (b *builder) elemRef(etyp string, items map[string]any, name string, own ow
 	return nil
 }
 
-// buildArrayElem lowers a nested array element (items.items...) recursively.
-func (b *builder) buildArrayElem(items map[string]any, name string, own owner, loc string) *ir.ArrayElem {
+// buildArrayElem lowers the element of the nested array arr, whose items it is,
+// recursively.
+func (b *builder) buildArrayElem(arr, items map[string]any, name string, own owner, loc string) *ir.ArrayElem {
 	if items == nil {
 		return nil
 	}
 	etyp, _ := items["type"].(string)
 	e := &ir.ArrayElem{Elem: kindOf(etyp)}
-	if c, ok := asInt(items["count"]); ok {
+	if c, ok := asInt(arr["maxcount"]); ok {
 		e.HasCount, e.Count = true, c
 	}
 	if ml, ok := asInt(items["maxlen"]); ok {
@@ -339,7 +340,7 @@ func (b *builder) buildArrayElem(items map[string]any, name string, own owner, l
 	e.ElemRef = b.elemRef(etyp, items, name, own, loc)
 	if etyp == "array" {
 		inner, _ := items["items"].(map[string]any)
-		e.ElemItems = b.buildArrayElem(inner, name, own, loc+"/items")
+		e.ElemItems = b.buildArrayElem(items, inner, name, own, loc+"/items")
 	}
 	return e
 }
@@ -438,13 +439,10 @@ func (b *builder) buildBitfield(name, key string, def any) *ir.NamedType {
 // ---- helpers ------------------------------------------------------------
 
 // deref follows a lone {$ref:"#/..."} to the node it points at, repeatedly. It
-// serves the two places where a $ref stands for a whole id scope or a whole
-// field rather than for a shared type: a message `payload: {$ref: struct}` is
-// that struct's fields, and a field `{$ref: ".../Motor/enabled"}` is a copy of
-// that field definition (id included; the name is the referencing key's). Both
-// are expanded in place, so the fields belong to the referencing scope. Any
-// other node is returned as it is; a dangling or circular ref was already
-// refused by the parser's dereferencing step.
+// serves the one place where a $ref stands for a whole id scope rather than for a
+// shared type: a message `payload: {$ref: struct}` is that struct's fields, which
+// then belong to the message. Any other node is returned as it is; a dangling or
+// circular ref was already refused by the parser's dereferencing step.
 func (b *builder) deref(node any, loc string) any {
 	seen := map[string]bool{}
 	for {

@@ -93,9 +93,9 @@ func TestGeneratedGoParses(t *testing.T) {
 // reject, so omitting one is no receiver bound at all rather than a default.
 func TestGoOverIndexWrapperArray(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
-		"      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }\n" +
-		"      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
+		"      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }\n" +
+		"      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
 		"      ds: { id: 3, type: array, items: { type: string } }\n" +
 		"      dp: { id: 4, type: array, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n"
 	files := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})
@@ -204,13 +204,13 @@ func TestGoMaxlenReject(t *testing.T) {
 // and a type with no bound of that kind simply keeps sofab.VisitorBase's no-op.
 func TestGoHeaderBoundsAtTheWord(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      ua: { id: 0, type: array, items: { type: u32, count: 4 } }\n" +
-		"      fa: { id: 1, type: array, items: { type: fp32, count: 3 } }\n" +
+		"      ua: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      fa: { id: 1, type: array, maxcount: 3, items: { type: fp32 } }\n" +
 		"      s:  { id: 2, type: string, maxlen: 8 }\n" +
 		"      b:  { id: 3, type: blob,   maxlen: 16 }\n" +
 		"      da: { id: 4, type: array, items: { type: u32 } }\n" + // dynamic: no count bound
 		"      us: { id: 5, type: string }\n" + // unbounded string: no length bound
-		"      wa: { id: 6, type: array, items: { type: string, count: 5 } }\n" // wrapper array: no ArrayBegin arm
+		"      wa: { id: 6, type: array, maxcount: 5, items: { type: string } }\n" // wrapper array: no ArrayBegin arm
 	files := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})
 	msg := files["m.go"]
 	for _, want := range []string{
@@ -304,7 +304,7 @@ func TestGoHeaderBoundsAtTheWord(t *testing.T) {
 	for _, tc := range []struct{ name, src, want, notWant string }{
 		{"maxlen only", "version: 1\nmessages:\n  Q:\n    payload:\n      s: { id: 0, type: string, maxlen: 8 }\n",
 			"func (m *Q) FixlenBegin(", "func (m *Q) ArrayBegin("},
-		{"count only", "version: 1\nmessages:\n  Q:\n    payload:\n      a: { id: 0, type: array, items: { type: u32, count: 4 } }\n",
+		{"count only", "version: 1\nmessages:\n  Q:\n    payload:\n      a: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n",
 			"func (m *Q) ArrayBegin(", "func (m *Q) FixlenBegin("},
 	} {
 		out := genGo(t, schemaFromYAMLString(t, tc.src), map[string]any{"package": "q"})["q.go"]
@@ -345,12 +345,12 @@ func switchBody(t *testing.T, src, decl string) string {
 // where it fires as the element lands, and the extension is gone.
 func TestGoArrayElementWidth(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      ua: { id: 0, type: array, items: { type: u8,  count: 4 } }\n" +
-		"      sa: { id: 1, type: array, items: { type: i16, count: 4 } }\n" +
-		"      wa: { id: 2, type: array, items: { type: u64, count: 4 } }\n" + // no narrower range
+		"      ua: { id: 0, type: array, maxcount: 4, items: { type: u8 } }\n" +
+		"      sa: { id: 1, type: array, maxcount: 4, items: { type: i16 } }\n" +
+		"      wa: { id: 2, type: array, maxcount: 4, items: { type: u64 } }\n" + // no narrower range
 		"      da: { id: 3, type: array, items: { type: u32 } }\n" + // dynamic, still narrowed
-		"      fa: { id: 4, type: array, items: { type: fp32, count: 4 } }\n" + // no width bound
-		"      wr: { id: 5, type: array, items: { type: string, count: 4 } }\n" // wrapper array
+		"      fa: { id: 4, type: array, maxcount: 4, items: { type: fp32 } }\n" + // no width bound
+		"      wr: { id: 5, type: array, maxcount: 4, items: { type: string } }\n" // wrapper array
 	msg := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})["m.go"]
 	for _, want := range []string{
 		"func (m *M) ArrayUnsigned(id sofab.ID, _ int, v uint64) error {",
@@ -403,12 +403,12 @@ func TestGoArrayElementWidth(t *testing.T) {
 // where MESSAGE_SPEC §7.3 requires it to be skipped and the field left alone.
 func TestGoFixlenArrayKindPerSubtype(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      fa: { id: 0, type: array, items: { type: fp32, count: 5 } }\n" +
-		"      da: { id: 1, type: array, items: { type: fp64, count: 7 } }\n" +
-		"      ua: { id: 2, type: array, items: { type: u16,  count: 9 } }\n" +
-		"      ia: { id: 3, type: array, items: { type: i16,  count: 9 } }\n" +
-		"      ea: { id: 4, type: array, items: { type: enum, count: 2, enum: { A: 0, B: 1 } } }\n" +
-		"      ba: { id: 5, type: array, items: { type: boolean, count: 2 } }\n"
+		"      fa: { id: 0, type: array, maxcount: 5, items: { type: fp32 } }\n" +
+		"      da: { id: 1, type: array, maxcount: 7, items: { type: fp64 } }\n" +
+		"      ua: { id: 2, type: array, maxcount: 9, items: { type: u16 } }\n" +
+		"      ia: { id: 3, type: array, maxcount: 9, items: { type: i16 } }\n" +
+		"      ea: { id: 4, type: array, maxcount: 2, items: { type: enum, enum: { A: 0, B: 1 } } }\n" +
+		"      ba: { id: 5, type: array, maxcount: 2, items: { type: boolean } }\n"
 	msg := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})["m.go"]
 	for _, want := range []string{
 		// A declared fp32 array is bounded only under ArrayFp32, a declared fp64
@@ -731,7 +731,7 @@ func firstLines(s string, n int) string {
 //     touch. The raise bought that at the price of loosening the cap for the
 //     UNBOUNDED fields -- the ones it exists to protect.
 //   - a cap never reaches a schema-bounded field, so the two can now disagree
-//     freely: max_dyn_array_count 65536 coexists with a sibling's count: 100000.
+//     freely: max_dyn_array_count 65536 coexists with a sibling's maxcount: 100000.
 func TestGoDecodeLimits(t *testing.T) {
 	const src = `
 version: 1
@@ -740,7 +740,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 100000 } }
+      barr: { id: 2, type: array, maxcount: 100000, items: { type: i32 } }
 `
 	s := schemaFromYAMLString(t, src)
 	files := genGo(t, s, map[string]any{
@@ -750,7 +750,7 @@ messages:
 	})
 	prelude, msg := files["sofab_visitor.go"], files["dyn.go"]
 	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`MaxDynArrayCount\s+= 65536`), // AS CONFIGURED, below barr's count: 100000
+		regexp.MustCompile(`MaxDynArrayCount\s+= 65536`), // AS CONFIGURED, below barr's maxcount: 100000
 		regexp.MustCompile(`MaxDynStringLen\s+= 4096`),
 	} {
 		if !want.MatchString(prelude) {
@@ -803,7 +803,7 @@ messages:
 	}
 }
 
-// `count: N` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches the
+// `maxcount: N` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches the
 // wire, the wire count M IS the array's length, and nothing that carries that
 // length may be elided. So the whole trim-on-encode / fill-on-decode pair is gone
 // -- from both array forms -- and a count:N array is generated exactly like a
@@ -814,11 +814,11 @@ version: 1
 messages:
   vec:
     payload:
-      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fnums:   { id: 3, type: array, items: { type: u32, count: 4 } }
-      fdef:    { id: 4, type: array, items: { type: u32, count: 4 }, default: [1, 2] }
+      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fnums:   { id: 3, type: array, maxcount: 4, items: { type: u32 } }
+      fdef:    { id: 4, type: array, maxcount: 4, items: { type: u32 }, default: [1, 2] }
 `)
 	files := genGo(t, s, map[string]any{"package": "messages"})
 	got, prelude := files["vec.go"], files["sofab_visitor.go"]
@@ -878,7 +878,7 @@ messages:
 	if strings.Contains(got, "m.Fnums = []uint32{0, 0, 0, 0}") {
 		t.Errorf("a count:N native array with no default must stay empty:\n%s", got)
 	}
-	// The bound itself is untouched -- that is all `count` still does. It is taken
+	// The bound itself is untouched -- that is all `maxcount` still does. It is taken
 	// at the count word now (ArrayBegin), which is where §5.2 wants it and the
 	// only place left: the elements arrive one at a time, so there is no
 	// assembled slice to measure (corelib-go#130).
@@ -894,7 +894,7 @@ messages:
 // as an empty frame. Only the last index carries the array's length (§5.1); an
 // interior gap is restored from the element default and is therefore free.
 //
-// This holds with or without a declared `count`: a capacity can never restore an
+// This holds with or without a declared `maxcount`: a capacity can never restore an
 // elided tail.
 func TestGoElementSparsityIsPositional(t *testing.T) {
 	s := schemaFromYAMLString(t, `
@@ -904,9 +904,9 @@ messages:
     payload:
       dynstr:   { id: 0, type: array, items: { type: string, maxlen: 8 } }
       dynblob:  { id: 1, type: array, items: { type: blob, maxlen: 8 } }
-      fixedstr: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fixedobj: { id: 3, type: array, items: { type: struct, count: 3, fields: { k: { id: 0, type: u32 } } } }
-      mat:      { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      fixedstr: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fixedobj: { id: 3, type: array, maxcount: 3, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      mat:      { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
 `)
 	got := genGo(t, s, map[string]any{"package": "messages"})["vec.go"]
 
@@ -940,7 +940,7 @@ messages:
 // second element instead of merging into the first (§7.4).
 //
 // The decoded length is highest present id + 1, exact because the last element is
-// never elided. Nothing is filled in beyond it: a schema `count` is a capacity, so
+// never elided. Nothing is filled in beyond it: a schema `maxcount` is a capacity, so
 // it bounds the id but never adds an element the wire did not carry.
 func TestGoWrapperElementsArePlacedByID(t *testing.T) {
 	s := schemaFromYAMLString(t, `
@@ -948,9 +948,9 @@ version: 1
 messages:
   vec:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: u32 } } } }
-      mat:  { id: 1, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      rows: { id: 2, type: array, items: { type: array, count: 2, items: { type: string, maxlen: 4 } } }
+      objs: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      mat:  { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      rows: { id: 2, type: array, maxcount: 2, items: { type: array, items: { type: string, maxlen: 4 } } }
 `)
 	files := genGo(t, s, map[string]any{"package": "messages"})
 
@@ -960,7 +960,7 @@ messages:
 	// Every collector also carries the RECEIVER caps beside the schema bounds it
 	// is exclusive with (§6.2.1) -- for a matrix, on both axes: RCap for the row
 	// id and RowCount/RowCap for the row's OWN element count, which nothing
-	// bounded before (the inner `count:` was dropped on the floor here, and the
+	// bounded before (the inner `maxcount:` was dropped on the floor here, and the
 	// codec cap that stood in for it is gone -- corelib-go#132/#133).
 	for _, want := range []string{
 		"sofab.NewMessageSeq[Vec_Objs, *Vec_Objs](&m.Objs, sofab.Bounds{Count: 4}, _caps)",
@@ -1002,7 +1002,7 @@ func TestGoSkippedStringIsNotValidated(t *testing.T) {
 		"      s:  { id: 0, type: string, maxlen: 8 }\n" +
 		"      u:  { id: 1, type: string }\n" +
 		"      n:  { id: 2, type: struct, fields: { t: { id: 0, type: string } } }\n" +
-		"      sa: { id: 3, type: array, items: { type: string, count: 4 } }\n"
+		"      sa: { id: 3, type: array, maxcount: 4, items: { type: string } }\n"
 	files := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})
 	msg := files["m.go"]
 
@@ -1061,7 +1061,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `
 	got := genGo(t, schemaFromYAMLString(t, src), map[string]any{})["w.go"]
 	for _, want := range []string{
@@ -1163,7 +1163,7 @@ messages:
 // buffer is generated code's to size and to allocate. The two arms differ
 // because the schema does:
 //
-//   - bounded — every field carries a count/maxlen, so the worst case is known
+//   - bounded — every field carries a maxcount/maxlen, so the worst case is known
 //     and one exactly-sized buffer always holds the message: NewEncoderBuffer,
 //     no sink, no minimum.
 //   - unbounded — no worst case exists, and the configured max_message_size
@@ -1231,7 +1231,7 @@ version: 1
 messages:
   big:
     payload:
-      a: { id: 0, type: array, items: { type: u64, count: 1000 } }
+      a: { id: 0, type: array, maxcount: 1000, items: { type: u64 } }
 `), map[string]any{"max_message_size": 16}); err == nil {
 		t.Error("a worst case above an explicit max_message_size must be reported")
 	}
@@ -1264,9 +1264,9 @@ messages:
 // differential corpus never caught it.
 func TestGoNestedRowElemWidth(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      urows: { id: 1, type: array, items: { type: array, count: 2, items: { type: u8,  count: 3 } } }\n" +
-		"      srows: { id: 2, type: array, items: { type: array, count: 2, items: { type: i16, count: 3 } } }\n" +
-		"      wide:  { id: 3, type: array, items: { type: array, count: 2, items: { type: u64, count: 3 } } }\n"
+		"      urows: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u8 } } }\n" +
+		"      srows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i16 } } }\n" +
+		"      wide:  { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u64 } } }\n"
 	msg := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})["m.go"]
 	// The bound travels with the collector, so the scan can run before Narrow* masks.
 	for _, want := range []string{
@@ -1292,19 +1292,19 @@ func TestGoNestedRowElemWidth(t *testing.T) {
 const widthSixSrc = "version: 1\nmessages:\n  Closed:\n    payload:\n" +
 	"      en:  { id: 0, type: enum, enum: " + widthEnumDef + " }\n" +
 	"      bf:  { id: 1, type: bitfield, bits: " + widthBitsDef + " }\n" +
-	"      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: " + widthEnumDef + " } }\n" +
-	"      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: " + widthBitsDef + " } }\n" +
+	"      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: " + widthEnumDef + " } }\n" +
+	"      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: " + widthBitsDef + " } }\n" +
 	"      st:\n        id: 4\n        type: struct\n        fields:\n" +
 	"          se:  { id: 0, type: enum, enum: " + widthEnumDef + " }\n" +
 	"          sbf: { id: 1, type: bitfield, bits: " + widthBitsDef + " }\n" +
-	"      sa:\n        id: 5\n        type: array\n        items:\n          type: struct\n          count: 2\n          fields:\n" +
+	"      sa:\n        id: 5\n        type: array\n        maxcount: 2\n        items:\n          type: struct\n          fields:\n" +
 	"            se:  { id: 0, type: enum, enum: " + widthEnumDef + " }\n" +
 	"            sbf: { id: 1, type: bitfield, bits: " + widthBitsDef + " }\n" +
 	"      un:\n        id: 6\n        type: union\n        default_id: 0\n        oneof:\n" +
 	"          ue:  { id: 0, type: enum, enum: " + widthEnumDef + " }\n" +
 	"          ubf: { id: 1, type: bitfield, bits: " + widthBitsDef + " }\n" +
-	"      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: " + widthEnumDef + " } } }\n" +
-	"      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: " + widthBitsDef + " } } }\n"
+	"      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: " + widthEnumDef + " } } }\n" +
+	"      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: " + widthBitsDef + " } } }\n"
 
 const widthEnumDef = "{ A: 0, B: 1, C: 2, Z: 10 }"
 const widthBitsDef = "{ A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } }"
@@ -1522,9 +1522,9 @@ messages:
       arr:
         id: 1
         type: array
+        maxcount: 3
         items:
           type: struct
-          count: 3
           fields:
             c: { id: 0, type: u8, default: 9 }
       z:
@@ -1535,9 +1535,9 @@ messages:
       zarr:
         id: 3
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             r: { id: 0, type: string, maxlen: 4, default: "" }
 `)
@@ -1607,10 +1607,10 @@ func between(src, start, end string) string {
 // corelib that never asks for the slice into a compile error.
 func TestGoFloatArraysNameTheirDestination(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      fa: { id: 0, type: array, items: { type: fp32, count: 5 } }\n" +
+		"      fa: { id: 0, type: array, maxcount: 5, items: { type: fp32 } }\n" +
 		"      da: { id: 1, type: array, items: { type: fp64 } }\n" +
 		"      u:\n        id: 2\n        type: union\n        oneof:\n" +
-		"          a: { id: 1, type: array, items: { type: fp32, count: 5 } }\n" +
+		"          a: { id: 1, type: array, maxcount: 5, items: { type: fp32 } }\n" +
 		"          b: { id: 2, type: u8 }\n"
 	files := genGo(t, schemaFromYAMLString(t, src), map[string]any{"package": "m"})
 	all := ""

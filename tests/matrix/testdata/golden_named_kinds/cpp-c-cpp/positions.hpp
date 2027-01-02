@@ -44,7 +44,7 @@ namespace sofabgen {
  *
  * The view forwards `resize()`/`size()` to the member and exposes `data()`
  * as the wire element type, which is all `IStreamImpl::readArray` needs: it
- * keeps the tag check, the schema-count check, the reset and the bind, in
+ * keeps the tag check, the maxcount check, the reset and the bind, in
  * that order. The view itself is never used after readArray returns -- only
  * the member's storage stays bound.
  *
@@ -157,7 +157,7 @@ struct Positions_InlineS : sofab::Message {
      * The exact negation of @ref serialize: an object is default when
      * serialize would write nothing at all for it, tested per field and
      * recursively. Used to find the last non-default element of an array
-     * declared with a `count`, whose encoding stops one past it.
+     * declared with a `maxcount`, whose encoding stops one past it.
      */
     bool _isDefault() const noexcept {
         if (!(tone == Positions_InlineS_Tone::LIGHT)) { return false; }
@@ -172,7 +172,7 @@ struct Positions_InlineS : sofab::Message {
      * stream you own. Fields equal to their default are omitted.
      *
      * A value past its schema bound in a growable member -- a std::string or
-     * std::vector longer than its `maxlen` or `count` -- is refused: the
+     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the
      * stream latches InvalidArgument (@c ok() turns false) and this returns
      * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)
      * carries its bound as its capacity and clamps on assignment instead.
@@ -329,42 +329,42 @@ private:
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 struct Positions : sofab::Message {
     [[deprecated]] std::uint64_t b_old = 9223372039002259457ULL;  ///< replaced by b @deprecated
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<Tiny, 4> ea_dflt = {Tiny::MIN, Tiny::MAX, Tiny::ZERO};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<Wide, 2> ea_wide = {Wide::MIN, Wide::MAX};
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<Short, 3> ea_short = {};
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<Positions_EaIn, 3> ea_in = {Positions_EaIn::H};
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<std::uint64_t, 4> ba_dflt = {0ULL, 1ULL, 4294967296ULL, 9223372036854775808ULL};
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<std::uint16_t, 3> ba_16 = {256ULL, 32768ULL, 33024ULL};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<std::uint8_t, 2> ba_none = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<std::uint32_t, 2> ba_in = {1048578ULL};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<sofab::InlineVector<Short, 2>, 2> e_rows = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<sofab::InlineVector<std::uint64_t, 2>, 2> b_rows = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<Positions_ECube, 2>, 2>, 2> e_cube = {};
     Holder holder = {};
     Positions_InlineS inline_s = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<Holder, 2> holders = {};
     Choice_default_Tiny u_tiny = {};
     Choice_default_Pick u_pick = {};
     Choice_default_Flags u_flags = {};
     Positions_UInline u_inline = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<Choice_default_Short, 2> u_list = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<sofab::InlineVector<sofab::InlineVector<std::uint16_t, 2>, 2>, 2> b_cube = {};
     Outer outer = {};
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     sofab::InlineVector<Choice_default_Flags, 2> u_blist = {};
     Wide e = static_cast<Wide>(0);
     Wide e_dflt = Wide::MIN;
@@ -488,7 +488,7 @@ struct Positions : sofab::Message {
      * The exact negation of @ref serialize: an object is default when
      * serialize would write nothing at all for it, tested per field and
      * recursively. Used to find the last non-default element of an array
-     * declared with a `count`, whose encoding stops one past it.
+     * declared with a `maxcount`, whose encoding stops one past it.
      */
     bool _isDefault() const noexcept {
         if (!(e == static_cast<Wide>(0))) { return false; }
@@ -532,7 +532,7 @@ struct Positions : sofab::Message {
      * stream you own. Fields equal to their default are omitted.
      *
      * A value past its schema bound in a growable member -- a std::string or
-     * std::vector longer than its `maxlen` or `count` -- is refused: the
+     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the
      * stream latches InvalidArgument (@c ok() turns false) and this returns
      * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)
      * carries its bound as its capacity and clamps on assignment instead.

@@ -139,7 +139,7 @@ func (g *gen) frames(m *ir.Message) []frame {
 // emitSequenceEnd writes sequenceEnd(): pop the location stack, and nothing else.
 //
 // A wrapper array's decoded length is *highest present id + 1* (MESSAGE_SPEC
-// §5.1) -- the elements that arrived are the whole value. A declared `count: N` is
+// §5.1) -- the elements that arrived are the whole value. A declared `maxcount: N` is
 // a CAPACITY (§3): it bounds the element ids (see indexBound) but never adds
 // elements the wire did not carry, so there is nothing to fill in when the scope
 // closes.
@@ -182,9 +182,9 @@ func elemIdxVar(loc string) string {
 // It returns the Bound to pass INTO the corelib call, and exactly one of the two
 // bounds is ever live (ARCHITECTURE §9.5):
 //
-//   - schema `count: N` — Bound.schema(N), and a breach is INVALID_MSG (issue
+//   - schema `maxcount: N` — Bound.schema(N), and a breach is INVALID_MSG (issue
 //     #142, MESSAGE_SPEC §7.1): the bytes contradict the schema both peers agreed
-//     on. A `count` is a CAPACITY, so the corelib refuses `id >= N`.
+//     on. A `maxcount` is a CAPACITY, so the corelib refuses `id >= N`.
 //   - no count — the receiver cap, Bound.receiver(MAX_DYN_ARRAY_COUNT), and a
 //     breach is LIMIT_EXCEEDED (issue #387): the bytes are well-formed and the
 //     same message decodes under a looser cap, so folding this into INVALID is
@@ -225,7 +225,7 @@ func schemaCountConst(n int64) string {
 	return fmt.Sprintf("SCHEMA_COUNT_%d", n)
 }
 
-// schemaCounts returns, ascending and without repeats, the `count` of every
+// schemaCounts returns, ascending and without repeats, the `maxcount` of every
 // wrapper array in this message the schema bounds — exactly the set of
 // schemaCountConst constants indexBound will name, because every non-normal frame
 // is placed through one Seq call that takes its index bound. The twin of
@@ -1157,7 +1157,7 @@ func (g *gen) emitVisitor(f *jfile, name, vis string, fields []*ir.Field) {
 		// schema-unbounded field in this message, so an unset or inert key changes
 		// nothing in the output.
 		f.line("    // Receiver-side decode limits, baked from the sofabgen")
-		f.line("    // config: caps on fields the schema left unbounded (no count / maxlen).")
+		f.line("    // config: caps on fields the schema left unbounded (no maxcount / maxlen).")
 		f.line("    // Exceeding one fails the decode with SofabError.LIMIT_EXCEEDED at the")
 		f.line("    // wire count/length header, before any allocation or accumulation --")
 		f.line("    // never a clamp. Schema-bounded fields are not governed by these caps;")
@@ -1183,7 +1183,7 @@ func (g *gen) emitVisitor(f *jfile, name, vis string, fields []*ir.Field) {
 			f.line("    private static final Bound CAP_DYN_BLOB_LEN = Bound.receiver(MAX_DYN_BLOB_LEN);")
 		}
 	}
-	// The schema half of the same argument: a wrapper array's declared `count`,
+	// The schema half of the same argument: a wrapper array's declared `maxcount`,
 	// handed to the Seq call that places its elements, which compares the index
 	// against it and answers INVALID_MSG past it (MESSAGE_SPEC §7.1). One constant
 	// per distinct count, built once like the caps above.
@@ -1377,7 +1377,7 @@ func (g *gen) emitVisitor(f *jfile, name, vis string, fields []*ir.Field) {
 			// header at a declared fp32[N] too: it is skipped, never bounded and
 			// never sized.
 			kindGuard := arrayKindGuard(fld.Elem)
-			// A wire element count above the schema `count` capacity is INVALID
+			// A wire element count above the schema `maxcount` capacity is INVALID
 			// per MESSAGE_SPEC §3+§7 — reject up front, never clamp or keep-all
 			// (generator#100). Unchecked wrapper: Visitor callbacks cannot throw
 			// the checked SofabException, so the guard wraps one; IStream.feed is
@@ -1395,7 +1395,7 @@ func (g *gen) emitVisitor(f *jfile, name, vis string, fields []*ir.Field) {
 			}
 			// The wire count M IS the array's length (MESSAGE_SPEC §3): the M
 			// elements that arrived are the whole value, so the container is grown
-			// as they come and ends exactly M long. A declared `count: N` is a
+			// as they come and ends exactly M long. A declared `maxcount: N` is a
 			// CAPACITY and bounds M (the guard above); it never adds elements, so
 			// there is nothing to materialize at [M, N) and a count:N array is
 			// filled exactly like a count-less one.

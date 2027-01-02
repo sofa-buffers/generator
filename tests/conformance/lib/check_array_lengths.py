@@ -13,7 +13,7 @@ Usage:
 ## The gap this closes
 
 `examples/messages/example.yaml` -- the schema every conformance suite builds --
-declares its native arrays at `count: 2`..`count: 8`, and `tests/bench`'s
+declares its native arrays at `maxcount: 2`..`maxcount: 8`, and `tests/bench`'s
 `vehicle_telemetry` at 4 and 8. Nothing in the repo declared a native array of
 capacity 16 or more, and nothing declared an unbounded one carrying real
 elements. generator#550 is what that cost: the TypeScript backend emitted a
@@ -163,8 +163,7 @@ def emit_schema(kinds, bounded_only=False) -> int:
     fid = 0
     for k in kinds:
         items = KINDS[k][0]
-        bounded = items[:-1].rstrip() + f", count: {CAP} }}"
-        print(f"      {field(k)}: {{ id: {fid}, type: array, items: {bounded} }}")
+        print(f"      {field(k)}: {{ id: {fid}, type: array, maxcount: {CAP}, items: {items} }}")
         fid += 1
         if bounded_only:
             continue

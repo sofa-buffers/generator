@@ -56,11 +56,11 @@ messages:
           num:   { id: 0, type: u16, default: 5 }
           s:     { id: 1, type: string, maxlen: 8 }
           pt:    { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 } } }
-          arr:   { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:   { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           box:   { id: 5, type: struct, fields: { z: { id: 0, type: u8 } } }
           which: { id: 6, type: boolean }
-      v: { id: 1, type: array, items: { type: union, count: 4, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
+      v: { id: 1, type: array, maxcount: 4, items: { type: union, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
       pf: { id: 2, type: union, default_id: 1, oneof: { $ref: "#/$defs/union/Pick" } }
       po: { id: 3, type: union, oneof: { $ref: "#/$defs/union/Pick" } }
       one: { id: 4, type: union, oneof: { only: { id: 0, type: u8 } } }
@@ -230,7 +230,7 @@ messages:
         type: union
         oneof:
           n:  { id: 0, type: u8 }
-          st: { id: 1, type: struct, fields: { name: { id: 0, type: string, maxlen: 8 }, b: { id: 1, type: blob, maxlen: 4 }, xs: { id: 2, type: array, items: { type: i16, count: 3 } } } }
+          st: { id: 1, type: struct, fields: { name: { id: 0, type: string, maxlen: 8 }, b: { id: 1, type: blob, maxlen: 4 }, xs: { id: 2, type: array, maxcount: 3, items: { type: i16 } } } }
       plain: { id: 1, type: string, maxlen: 8 }
 `
 	for _, cfg := range unionCfgs {

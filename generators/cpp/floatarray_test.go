@@ -11,11 +11,11 @@ version: 1
 messages:
   m:
     payload:
-      a: { id: 0, type: array, items: { type: fp32, count: 3 }, default: [0.0, 1.5] }
-      d: { id: 1, type: array, items: { type: fp64, count: 3 }, default: [0.0, 2.5] }
-      e: { id: 2, type: array, items: { type: fp32, count: 3 } }
-      i: { id: 3, type: array, items: { type: u8, count: 3 }, default: [0, 7] }
-      n: { id: 4, type: struct, fields: { b: { id: 0, type: array, items: { type: fp32, count: 2 }, default: [1.5, 0.0] } } }
+      a: { id: 0, type: array, maxcount: 3, items: { type: fp32 }, default: [0.0, 1.5] }
+      d: { id: 1, type: array, maxcount: 3, items: { type: fp64 }, default: [0.0, 2.5] }
+      e: { id: 2, type: array, maxcount: 3, items: { type: fp32 } }
+      i: { id: 3, type: array, maxcount: 3, items: { type: u8 }, default: [0, 7] }
+      n: { id: 4, type: struct, fields: { b: { id: 0, type: array, maxcount: 2, items: { type: fp32 }, default: [1.5, 0.0] } } }
 `
 
 // A float array with a declared default is compared with it by bit pattern
@@ -62,9 +62,9 @@ version: 1
 messages:
   m:
     payload:
-      n: { id: 0, type: array, items: { type: u16, count: 4 }, default: [1, 2] }
-      b: { id: 1, type: array, items: { type: boolean, count: 4 }, default: [true, false] }
-      e: { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1 } }, default: [1, 0] }
+      n: { id: 0, type: array, maxcount: 4, items: { type: u16 }, default: [1, 2] }
+      b: { id: 1, type: array, maxcount: 4, items: { type: boolean }, default: [true, false] }
+      e: { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1 } }, default: [1, 0] }
       r: { id: 3, type: blob, maxlen: 8, default: "SGVsbG8=" }
 `
 	temporary := regexp.MustCompile(`[!=]= (std::vector|sofab::\w+)<.*>\{`)

@@ -175,7 +175,7 @@ func capOf(hasCount bool, count int64) int64 {
 	return -1
 }
 
-// boundOf maps a schema maxlen/count presence+value to its bound: L when
+// boundOf maps a schema maxlen/maxcount presence+value to its bound: L when
 // present, -1 (unbounded) otherwise.
 func boundOf(has bool, v int64) int64 {
 	if has {
@@ -196,7 +196,7 @@ func boundOf(has bool, v int64) int64 {
 // corelib-rs and corelib-rs-no-std (ARCHITECTURE §8). What stays generated is
 // the one per-field fact: WHICH bound governs this array.
 //
-//   - `count: N` -> Bound::Schema(N): a breach is Error::InvalidMsg (§7.1), the
+//   - `maxcount: N` -> Bound::Schema(N): a breach is Error::InvalidMsg (§7.1), the
 //     bytes contradict the schema both peers agreed on. The literal N folds
 //     after inlining exactly as the `id >= N` this backend used to emit did.
 //   - no count -> Bound::Cap(MAX_DYN_ARRAY_COUNT): the receiver cap, passed in
@@ -207,7 +207,7 @@ func boundOf(has bool, v int64) int64 {
 // Exactly one of the two, never both: the enum makes that a type rule.
 //
 // The bound is a ceiling, never a size: a growable destination is NOT reserved
-// to the schema `count` up front. `count` is a capacity (MESSAGE_SPEC §5.1), so
+// to the schema `maxcount` up front. `maxcount` is a capacity (MESSAGE_SPEC §5.1), so
 // reserving it would allocate the declared worst case on every decode, which is
 // what allow_dynamic: true exists to avoid; the corelib grows to what the
 // message actually holds.
@@ -320,8 +320,8 @@ func (g *gen) limGate(cap int64) string {
 //	Vec<u32>, eight pushes   caps 4, 4, 4, 4, 8, ...  two allocs, one copy
 //	Vec<u16>, eight pushes   caps 4, 4, 4, 4, 8, ...  two allocs, one copy
 //
-// So a `count: 4` u32 array was already one allocation and the doubling only bit
-// past the floor — a `count: 8` row paid a second allocation and a copy of the
+// So a `maxcount: 4` u32 array was already one allocation and the doubling only bit
+// past the floor — a `maxcount: 8` row paid a second allocation and a copy of the
 // first four elements. Both are wrong in the same way and the reserve fixes both:
 // one allocation, of exactly M, for every bound.
 //
@@ -345,7 +345,7 @@ func (g *gen) limGate(cap int64) string {
 // argument and the one the first cut of generator#505 missed. `count > N` only
 // establishes that the wire asked for no more than the SCHEMA's N, and N is
 // capped by the schema language at 2147483647 — so a truncated prefix of a
-// message whose field declares `count: 2000000, items: u64` would reserve 16 MB
+// message whose field declares `maxcount: 2000000, items: u64` would reserve 16 MB
 // and then return Incomplete, having allocated the whole announced array before a
 // single element arrived. Measured against corelib-rs 7599f9a, that prefix is
 // FOUR bytes: the array header and its count word, and not one element byte
@@ -375,7 +375,7 @@ func (g *gen) reserveCount(target string, bound int64) string {
 // the peer's).
 //
 // The clamp is resolved at GENERATE time, so it costs nothing in the overwhelming
-// case: a bound at or below the ceiling emits a bare `count` and the emitted arm
+// case: a bound at or below the ceiling emits a bare `maxcount` and the emitted arm
 // is byte-identical to the unclamped one. Only a schema that declares an array
 // bigger than the receiver's own amplification barrier pays a `usize::min`.
 func (g *gen) reserveArg(bound int64) string {
@@ -402,7 +402,7 @@ func (g *gen) reserveArg(bound int64) string {
 //
 // THE PRE-SIZE follows the clear, so the row's length is 0 and reserve_exact
 // asks for exactly M. It is emitted only when the row's inner bound is a schema
-// `count` (fr.ecap >= 0) and the container is dynamic: a count-less row's
+// `maxcount` (fr.ecap >= 0) and the container is dynamic: a count-less row's
 // elements are bounded by MAX_DYN_ARRAY_COUNT, a refusal threshold and not a
 // size hint (see reserveCount), and a fixed-capacity heapless::Vec has no
 // reserve_exact and needs none.
@@ -797,7 +797,7 @@ func wantSignedArrayElem(k ir.Kind) bool {
 // unsigned()/signed(), fp lands in fp32()/fp64(). Every (scope, id) that
 // genuinely declares a native array of that element kind disarms it (=> 0), so a
 // legitimate array stores normally; everything else — a scalar-declared id, an
-// unknown id, an fp64 header at a declared fp32 array — discards exactly `count`
+// unknown id, an fp64 header at a declared fp32 array — discards exactly `maxcount`
 // elements, after which a real scalar at the same id still decodes.
 //
 // The fixlen arm is keyed by element SUBTYPE (Fp32 / Fp64), not by a collapsed
@@ -1180,7 +1180,7 @@ func (g *gen) emitTryDecodeBody(f *rfile, vInit string, lives []frame) {
 	if len(lives) > 0 {
 		f.line("        _trim(m, lv);")
 	}
-	f.line("        // A scalar array carried more elements than its schema `count`, an")
+	f.line("        // A scalar array carried more elements than its schema `maxcount`, an")
 	f.line("        // invalid-UTF-8 string, an over-length string/blob, or an over-index")
 	f.line("        // wrapper element: INVALID, and it dominates a truncated tail (S5.2).")
 	f.line("        if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }")
@@ -1362,7 +1362,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 	// fixed capacity, so it never sets it.
 	f.line("    err: bool,")
 	// Sticky malformed-message flag: a native array delivered more elements than
-	// its schema `count` capacity (generator#100). MESSAGE_SPEC 3+7 make this
+	// its schema `maxcount` capacity (generator#100). MESSAGE_SPEC 3+7 make this
 	// INVALID, so try_decode must reject — clamping is non-conformant.
 	f.line("    inv: bool,")
 	// Sticky limit-exceeded flag: an unbounded field's declared wire count/length
@@ -1685,8 +1685,8 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 		// array_begin resets a native-array target (a scalar array field) or opens
 		// the row an id names (a nested native array).
 		//
-		// Every native array is cleared, whatever its declared `count`. The wire
-		// count M IS the array's length (MESSAGE_SPEC §3) -- `count: N` is a
+		// Every native array is cleared, whatever its declared `maxcount`. The wire
+		// count M IS the array's length (MESSAGE_SPEC §3) -- `maxcount: N` is a
 		// capacity that bounds M and sizes the container, never a length that
 		// pre-fills it -- so the M elements that arrive are the whole value and
 		// there is no [M, N) tail to size, wipe or refill.
@@ -1695,7 +1695,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 		// fixlen array announces its element SUBTYPE, and a declared fp32[N] is
 		// only reached by an Fp32 header. An fp64 header at that id contradicts
 		// the declared type, so the whole field is skipped (§7.3) -- it is not
-		// that field's value, so its schema `count` is not this header's bound
+		// that field's value, so its schema `maxcount` is not this header's bound
 		// and its container is not cleared. Both of those live INSIDE the arm,
 		// behind the kind test, for exactly that reason: the header must fall
 		// through to the discard counter armed above, never to a reject.
@@ -1703,7 +1703,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 		// Integer arrays keep the kind-agnostic `_` pattern, and that is a KNOWN
 		// GAP, not a claim that there is nothing to guard. An fp32/fp64 (or
 		// mis-signed integer) header arriving at a declared integer array id still
-		// reaches that field's arm here: it applies the field's schema `count`
+		// reaches that field's arm here: it applies the field's schema `maxcount`
 		// bound to a count that is not the field's, and clears the container --
 		// while the discard counter armed above is simultaneously throwing the
 		// elements away. The two halves contradict each other.
@@ -1712,7 +1712,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 		// mistyped header now also costs the declared field a reserve_exact it will
 		// never fill. That is a widening of this gap rather than a new one — the
 		// reserve rides the same already-wrong path, is bounded by the same schema
-		// `count`, and is bounded again by reserveArg's ceiling — but it is worth
+		// `maxcount`, and is bounded again by reserveArg's ceiling — but it is worth
 		// naming here, because it is what the gap now costs.
 		//
 		// It is left alone deliberately. That face is generator#254 / Crucible
@@ -1738,7 +1738,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 						clear := member(fr, fld) + ".clear()"
 						if fld.HasCount {
 							// Over-count reject at the count header (generator#216 / F-0032):
-							// a wire element count above the schema `count` N is INVALID
+							// a wire element count above the schema `maxcount` N is INVALID
 							// (MESSAGE_SPEC §3+§7), and deciding it HERE — before the elements
 							// are read — makes INVALID dominate a truncated tail per §5.2. A
 							// check only at the element store never fires when truncation cuts
@@ -1791,8 +1791,8 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 				// not have before.
 				//
 				// Both of the row's schema bounds are decided here, at the header
-				// (rowGuards): the ROW id against the outer `count`, and the row's own
-				// element count against the INNER `count`. The inner bound is the twin
+				// (rowGuards): the ROW id against the outer `maxcount`, and the row's own
+				// element count against the INNER `maxcount`. The inner bound is the twin
 				// of the top-level over-count reject above -- without it a `count: M`
 				// row is not a bound at all on decode, and a row grows to whatever
 				// element count the wire announces (std) or silently drops the excess
@@ -1809,7 +1809,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 				// because the M elements that follow are the row's whole value and it
 				// is the same field the leaf arms are, one level down (generator#505).
 				// The clear is emitted for every profile; the pre-size is silent when
-				// the inner bound is a receiver cap rather than a schema `count`, for
+				// the inner bound is a receiver cap rather than a schema `maxcount`, for
 				// the reason reserveCount gives.
 				f.line("            (%s, _Loc::%s, _) => { %s%s self.%s = id as usize; },",
 					arrayKindPat(fr.elemKind), fr.loc, g.rowGuards(fr), g.rowReserve(fr), fr.ixVar)
@@ -1964,7 +1964,7 @@ func (g *gen) emitVisitorBody(f *rfile, fs []frame, name string, fields []*ir.Fi
 		f.line("        if self.dead > 0 { self.dead -= 1; return; }")
 		// Nothing to reconcile here: the wrapper array's decoded length is *highest
 		// present id + 1* (MESSAGE_SPEC §5.1) and every element that carries it has
-		// already been placed. A declared `count: N` is a capacity, so there is no
+		// already been placed. A declared `maxcount: N` is a capacity, so there is no
 		// fill-to-N -- filling would turn the M elements the wire carried into N,
 		// which is a different value.
 		if g.noStd {
@@ -2194,7 +2194,7 @@ func (g *gen) fixlenBeginArms(fs []frame, kind ir.Kind, capName string) []string
 
 // emitNativeArrayStore emits one match arm for a direct native array element: a
 // `.push(rhs)` into the field's container, which array_begin cleared. Every
-// native array takes the same shape, `count: N` or not -- the wire count M IS
+// native array takes the same shape, `maxcount: N` or not -- the wire count M IS
 // the array's length (MESSAGE_SPEC §3), so the elements that arrive are simply
 // collected, and the container's capacity (a schema-sized heapless::Vec under
 // no_std) is N. An over-count array was already rejected at its count header

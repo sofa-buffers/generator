@@ -19,9 +19,9 @@ order of the middle three is **normative**:
      reserved `0x4`-`0x7` -- the field is **INVALID**, *before any schema is
      consulted* (§4.8, §5.2.2);
   4. a fixed-width subtype that merely CONTRADICTS the declared element type is a
-     MESSAGE_SPEC §7.3 mismatch -- **skip**, and the schema `count` MUST NOT be
+     MESSAGE_SPEC §7.3 mismatch -- **skip**, and the schema `maxcount` MUST NOT be
      applied;
-  5. otherwise apply the schema `count` (over it -> INVALID).
+  5. otherwise apply the schema `maxcount` (over it -> INVALID).
 
 Steps 3 and 4 are different verdicts on different questions. Step 3 is a
 **format** violation: §4.8 admits no fixlen array of `string` or `blob`, so no
@@ -60,7 +60,7 @@ declare at all -- has no schema to print.
 
 ## The table
 
-Against a declared fixlen array field (`somefloatarray`: `fp32`, `count: 3`,
+Against a declared fixlen array field (`somefloatarray`: `fp32`, `maxcount: 3`,
 id 17 -> header `\215\001`), with `fixlen_word = (length << 3) | subtype` and
 subtype `0`=fp32, `1`=fp64, `2`=string, `3`=blob, `4`-`7` reserved (§4.6):
 
@@ -80,7 +80,7 @@ The bracketed digit is the §4.8.1 step each row lands on, and the table walks
 all three: six subtype rejections (3), three skips the schema count must not
 touch (4), and the one count bound that does apply (5). Every payload is
 **complete**, so truncation can never explain a rejection; and the two rows that
-sit *over* the declared `count: 3` are the pair that separates step 4 from step
+sit *over* the declared `maxcount: 3` are the pair that separates step 4 from step
 5 -- the same over-count is accepted with an `fp64` subtype and rejected with an
 `fp32` one, so a decoder that applies the bound before it has decided the
 subtype fails one of them whichever way it leans.
@@ -219,11 +219,10 @@ def parse_schema_field(path, field):
     if etype != "fp32":
         die("field %r declares %r elements; this driver's controls assume fp32"
             % (field, etype))
-    count = int(need(r"^\s*items:\s*\n(?:.*\n)*?\s+count:\s*(\d+)\s*$",
-                     "element count"))
+    count = int(need(r"^\s*maxcount:\s*(\d+)\s*$", "maxcount"))
     default = json.loads(need(r"^\s*default:\s*(\[[^\]]*\])\s*$", "default"))
     if len(default) != count:
-        die("field %r has count %d but a default of %d elements -- the skip "
+        die("field %r has maxcount %d but a default of %d elements -- the skip "
             "controls assert the default and would be ambiguous under padding"
             % (field, count, len(default)))
     return fid, count, default

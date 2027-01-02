@@ -65,7 +65,7 @@ func (*Backend) Generate(s *ir.Schema, cfg map[string]any) ([]generator.File, er
 	//          a schema gets faster where it is already bounded.
 	//
 	// A bound is honoured whatever its size: there is deliberately no threshold
-	// above which a declared count/maxlen silently falls back to the heap. The
+	// above which a declared maxcount/maxlen silently falls back to the heap. The
 	// schema states the intent; making the member type depend on a hidden byte
 	// budget would make it unpredictable from the schema.
 	allowDynamic := cfgBool(cfg, "allow_dynamic", !clib)
@@ -140,7 +140,7 @@ type gen struct {
 	// allowDynamic is the inverse of fixed, kept as its own field because it is
 	// what the config key spells. Default true on corelib: cpp, false on
 	// corelib: c-cpp — see Generate for why the two ends differ. It never relaxes
-	// a bound: on c-cpp maxlen/count stay mandatory in both modes (checkBounded),
+	// a bound: on c-cpp maxlen/maxcount stay mandatory in both modes (checkBounded),
 	// and on cpp a declared bound is still turned into an explicit decode-path
 	// check whichever container holds the field.
 	allowDynamic bool
@@ -345,7 +345,7 @@ func (g *gen) emitHeader(hs headerSpec) []byte {
 	// <span> backs the encodeTo sink lambda emitted for an unbounded schema
 	// (`std::span<const std::uint8_t> chunk`); <cstddef> backs the std::size_t in
 	// every emitted signature. <array> and <cstring> used to sit here and backed
-	// nothing: no member has been a std::array since `count` became a capacity
+	// nothing: no member has been a std::array since `maxcount` became a capacity
 	// (§3), and nothing emitted calls memcpy/memset (generator#504). The c and cpp
 	// suites compile every corpus definition under -Werror (generator#480), so a
 	// header this list stops naming is one the corpus proves is not needed.
@@ -410,7 +410,7 @@ func (g *gen) emitHeader(hs headerSpec) []byte {
 	// Every wrapper-array collector lives in the corelib on BOTH C++ paths --
 	// sofab::StringSeq / BlobSeq / MessageSeq in corelib-cpp, sofab::FixedStringSeq /
 	// FixedBlobSeq / FixedMessageSeq / MessageSeq in corelib-c-cpp. The schema
-	// `count` N rides in as a bound, so nothing about the collector's shape depends
+	// `maxcount` N rides in as a bound, so nothing about the collector's shape depends
 	// on the schema. What is still generated here is the one view whose element
 	// type IS schema-dependent: sofabgen::RawArray, the enum array's wire view.
 	g.emitRawArrayHelper(f, hs.fields, hs.reach)
@@ -601,7 +601,7 @@ func (g *gen) emitRawArrayHelper(f *hfile, fields []*ir.Field, reach []string) {
 	f.line(" *")
 	f.line(" * The view forwards `resize()`/`size()` to the member and exposes `data()`")
 	f.line(" * as the wire element type, which is all `IStreamImpl::readArray` needs: it")
-	f.line(" * keeps the tag check, the schema-count check, the reset and the bind, in")
+	f.line(" * keeps the tag check, the maxcount check, the reset and the bind, in")
 	f.line(" * that order. The view itself is never used after readArray returns -- only")
 	f.line(" * the member's storage stays bound.")
 	f.line(" *")
@@ -1139,7 +1139,7 @@ func (g *gen) emitStruct(f *hfile, name, summary string, fields []*ir.Field, isM
 	f.line("     * stream you own. Fields equal to their default are omitted.")
 	f.line("     *")
 	f.line("     * A value past its schema bound in a growable member -- a std::string or")
-	f.line("     * std::vector longer than its `maxlen` or `count` -- is refused: the")
+	f.line("     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the")
 	f.line("     * stream latches InvalidArgument (@c ok() turns false) and this returns")
 	f.line("     * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)")
 	f.line("     * carries its bound as its capacity and clamps on assignment instead.")
@@ -1329,7 +1329,7 @@ func (g *gen) emitIsDefault(f *hfile, fields []*ir.Field) {
 	f.line("     * The exact negation of @ref serialize: an object is default when")
 	f.line("     * serialize would write nothing at all for it, tested per field and")
 	f.line("     * recursively. Used to find the last non-default element of an array")
-	f.line("     * declared with a `count`, whose encoding stops one past it.")
+	f.line("     * declared with a `maxcount`, whose encoding stops one past it.")
 	f.line("     */")
 	f.line("    bool _isDefault() const noexcept {")
 	for _, fld := range fields {
@@ -1404,7 +1404,7 @@ func (g *gen) fieldIsDefaultExprAt(fld *ir.Field, acc string) string {
 		// child, which is exactly "the nested object is not default".
 		return fmt.Sprintf("%s._isDefault()", acc)
 	case ir.KindArray:
-		// A declared `count: N` takes no part in either test. `count` is a
+		// A declared `maxcount: N` takes no part in either test. `maxcount` is a
 		// CAPACITY, never a length (MESSAGE_SPEC §3): it never reaches the wire,
 		// so the value is compared against the declared default exactly as
 		// written, with neither side padded out to N.
@@ -1594,7 +1594,7 @@ func (g *gen) emitSerializeArrayAt(f *hfile, fld *ir.Field, acc, ind string, for
 	// a wrapper sequence, opened lazily and closed with the dropping end
 	// (MESSAGE_SPEC §2), so an EMPTY one is omitted rather than framed empty.
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded out
 	// to N -- and against the empty collection when no default is declared.
@@ -1675,7 +1675,7 @@ func (g *gen) withSizeGuard(storage, acc string, has bool, bound int64, write st
 // an absent id from that same default. Hence: interior sparse, last always
 // written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length
 // (§3), so it can never restore an elided tail -- the same test applies with or
 // without one.
 //
@@ -1801,7 +1801,7 @@ func (g *gen) serializeArray(f *hfile, ind, idExpr, val string, elem ir.Kind, re
 			// the last row always is. The element default is the row container's own
 			// default value -- EMPTY, in every container a row can land in: both
 			// std::vector and sofab::InlineVector<T, N> carry their own length, so a
-			// declared inner `count: N` sizes the row's capacity and adds nothing.
+			// declared inner `maxcount: N` sizes the row's capacity and adds nothing.
 			inner := g.cppArrayContainer(items.Elem, items.ElemRef, items.ElemItems, items.Count, items.ElemMaxHas, items.ElemMax)
 			f.line("%s    if (%s != %s{} || %s) {", ind, ev, inner, lastElemExpr(iv, nv))
 			g.serializeArray(f, ind+"        ", fmt.Sprintf("static_cast<sofab::id>(%s)", iv), ev, items.Elem, items.ElemRef, items.ElemItems, items.Count, items.ElemMaxHas, items.ElemMax, depth+1, "")
@@ -1961,12 +1961,12 @@ func (g *gen) emitDeserializeAt(f *hfile, fld *ir.Field, acc string) {
 			f.line("            { %s _v; if (_is.read(_v)) { %s = static_cast<%s>(_v); } }", tmp, acc, dst)
 		}
 	case ir.KindArray:
-		// A wire element count above the schema `count` capacity is INVALID per
+		// A wire element count above the schema `maxcount` capacity is INVALID per
 		// MESSAGE_SPEC §3+§7 — poison the stream so feed()/try_decode report
 		// Error::InvalidMessage instead of the corelib read clamping the excess
 		// (generator#100). The clib wrapper needs no guard: the C runtime
 		// rejects a count/capacity mismatch on its own (SOFAB_RET_E_INVALID_MSG).
-		// On the pure path both the schema `count` and the configured policy cap
+		// On the pure path both the schema `maxcount` and the configured policy cap
 		// ride into readArray(), which applies them AFTER the tag match — so
 		// neither can be measured against a field §7.3 skips (the deliver-path
 		// shape of generator#224/#229). The clib wrapper emitted neither: its C
@@ -1974,7 +1974,7 @@ func (g *gen) emitDeserializeAt(f *hfile, fld *ir.Field, acc string) {
 		//
 		// The wire count M IS the array's length (MESSAGE_SPEC §3): the M elements
 		// that arrived are the whole value, taken as they come. A declared
-		// `count: N` is a capacity and bounds M; it never adds elements, so there
+		// `maxcount: N` is a capacity and bounds M; it never adds elements, so there
 		// is nothing to fill in at [M, N). Both containers a native array can land
 		// in -- std::vector<T> and sofab::InlineVector<T, N> -- carry their own
 		// logical length, so readArray sizes the destination to M and there is no
@@ -2127,7 +2127,7 @@ func (g *gen) deserializeArray(f *hfile, ind, target string, elem ir.Kind, ref *
 		// at its element id (MESSAGE_SPEC §5.1), which is the half of generator#247
 		// the object path was missing, and the schema count and element maxlen ride
 		// in as bounds. Nothing follows the read -- the length is what the ids
-		// established, and `count` never adds to it (§3).
+		// established, and `maxcount` never adds to it (§3).
 		if g.clib && strings.HasPrefix(cont, "sofab::InlineVector") {
 			// Fixed string sequence on the C wrapper: fill fixed inline FixedString
 			// slots by the element size via the scalar FixedString read, no heap.
@@ -2188,7 +2188,7 @@ func (g *gen) deserializeArray(f *hfile, ind, target string, elem ir.Kind, ref *
 		// u8 array.
 		if isNativeArrayElem(items.Elem) && !g.viewedElem(items.Elem) {
 			inner := g.cppArrayContainer(items.Elem, items.ElemRef, items.ElemItems, items.Count, items.ElemMaxHas, items.ElemMax)
-			// The ROW's own schema `count:`, or -1 where the schema left the row
+			// The ROW's own schema `maxcount:`, or -1 where the schema left the row
 			// unbounded -- which is a different fact from "these elements are not
 			// a row at all", and the two used to arrive here as the same 0.
 			rowCount := int64(-1)
@@ -2288,7 +2288,7 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 	sized := fmt.Sprintf("sofab::RowState<%s>", inner)
 	switch {
 	case g.clib && inlineRows:
-		// The inline container's capacity IS the schema `count`.
+		// The inline container's capacity IS the schema `maxcount`.
 		row := "sofab::FixedRowSeq<%s, %s>"
 		g.addCollector(fmt.Sprintf(row, container, sized))
 		f.line("%s_is.readSequence(%s.use<%s>(), %s);", in2, seqState(depth), fmt.Sprintf(row, container, rd), target)
@@ -2296,14 +2296,14 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 		if count > 0 {
 			f.line("%s%s.reserve(%d);", in2, target, count)
 		}
-		// The schema `count` as a template argument: the footprint profile bounds
+		// The schema `maxcount` as a template argument: the footprint profile bounds
 		// every array level (checkBounded), so the collector's receiver-cap
 		// storage and branch would be dead code on every row it reads.
 		row := "sofab::RowSeq<%s, %s, %d>"
 		g.addCollector(fmt.Sprintf(row, container, sized, cap))
 		f.line("%s_is.readSequence(%s.use<%s>(), %s);", in2, seqState(depth), fmt.Sprintf(row, container, rd, cap), target)
 	default:
-		// The receiver index cap beside the schema `count`, in the same
+		// The receiver index cap beside the schema `maxcount`, in the same
 		// exclusivity as every other collector here (§6.2.1): stated only where
 		// the schema left the index unbounded, -1 otherwise.
 		f.line("%ssofab::RowSeq %s{%s, %d, %s, %s{}}; sofab::read(_is, %s);", in2, rv, target, cap, g.rowIndexCap(cap), rd, rv)
@@ -2332,7 +2332,7 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 // up front so a later placement never reallocates a still-bound element.
 // row is the ROW's element declaration where the elements ARE rows
 // (array<array<scalar>>) and nil where they are structs/unions; elemCount is then
-// the ROW's own schema `count`, or -1 where the schema left the row unbounded.
+// the ROW's own schema `maxcount`, or -1 where the schema left the row unbounded.
 // The two are separate arguments because they are separate facts: "this is not a
 // row" and "this row has no declared count" both used to arrive as
 // elemCount == 0, and the second needs a receiver cap where the first needs
@@ -2347,7 +2347,7 @@ func (g *gen) deserializeRowSeq(f *hfile, ind, target string, items *ir.ArrayEle
 func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, cap, elemCount int64, row *ir.ArrayElem, rv, container string, depth int) {
 	if g.clib {
 		if strings.HasPrefix(container, "sofab::InlineVector") {
-			// The inline container's capacity IS the schema `count`, so the
+			// The inline container's capacity IS the schema `maxcount`, so the
 			// collector reads its own bound off it and takes no cap.
 			g.emitSeqUse(f, ind, target, fmt.Sprintf("sofab::FixedMessageSeq<%s>", container), rv, "", depth)
 			return
@@ -2368,7 +2368,7 @@ func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, 
 			fmt.Sprintf(" %s.cap = %d;%s%s", rv, cap, row, reserve), depth)
 		return
 	}
-	// The receiver index cap rides beside the schema `count`, on the same
+	// The receiver index cap rides beside the schema `maxcount`, on the same
 	// collector and in the same category split: `cap` answers INVALID, `dynCap`
 	// answers LimitExceeded, and corelib-cpp consults the second only where the
 	// first is absent (§6.2.1). Without it an unbounded array of objects grew to
@@ -2398,12 +2398,12 @@ func (g *gen) deserializeSeqInto(f *hfile, ind, target, elemType string, count, 
 // emitSeqRead writes one wrapper-array read: the collector declaration and the
 // read itself.
 //
-// Nothing follows the read. A declared `count: N` is a CAPACITY, not a length
+// Nothing follows the read. A declared `maxcount: N` is a CAPACITY, not a length
 // (MESSAGE_SPEC §3): the array's length is *highest present id + 1* (§5.1),
 // which the collector's placement already establishes, and N never adds an
 // element the wire did not carry. The refill this used to emit was the decode
 // half of the superseded trim/fill pair — it turned ["a"] into ["a", "", ""] on
-// a count: 3 field, which is a different value.
+// a maxcount: 3 field, which is a different value.
 func (g *gen) emitSeqRead(f *hfile, ind, decl, readCall string) {
 	f.line("%s{ %s %s; }", ind, decl, readCall)
 }
@@ -2471,7 +2471,7 @@ func (g *gen) emitSeqState(f *hfile) {
 // element needs an element maxlen). An unbounded such field is a hard error unless
 // The bound is mandatory in BOTH storage modes: allow_dynamic selects the
 // container a bounded field lives in, never whether it needs a bound. That is
-// what keeps one schema valid for every c-cpp target — the same maxlen/count,
+// what keeps one schema valid for every c-cpp target — the same maxlen/maxcount,
 // the same wire bytes, only the storage differs — so the switch can be flipped
 // per device without touching the schema.
 func (g *gen) checkBounded(s *ir.Schema) error {
@@ -2484,7 +2484,7 @@ func (g *gen) checkBounded(s *ir.Schema) error {
 		// through and silently became std::array<T, 0> even under allow_dynamic:
 		// false (generator#104 point 3).
 		if count <= 0 {
-			return unboundedErr(owner, path, "count")
+			return unboundedErr(owner, path, "maxcount")
 		}
 		switch elem {
 		case ir.KindString, ir.KindBlob:
@@ -2530,7 +2530,7 @@ func (g *gen) checkBounded(s *ir.Schema) error {
 }
 
 func unboundedErr(owner, path, missing string) error {
-	return fmt.Errorf("cpp: field %q in %q has no %s; the embedded (corelib: c-cpp) profile requires count on every array and maxlen on every string/blob, in both storage modes — allow_dynamic chooses the container, not whether a bound is needed (use corelib: cpp for genuinely unbounded fields)", path, owner, missing)
+	return fmt.Errorf("cpp: field %q in %q has no %s; the embedded (corelib: c-cpp) profile requires maxcount on every array and maxlen on every string/blob, in both storage modes — allow_dynamic chooses the container, not whether a bound is needed (use corelib: cpp for genuinely unbounded fields)", path, owner, missing)
 }
 
 // --- Measure-phase schema descriptors (generator#216 / MESSAGE_SPEC S5.2) -----

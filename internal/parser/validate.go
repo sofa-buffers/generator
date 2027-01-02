@@ -169,10 +169,43 @@ func (v *validator) validateDefs(node any, loc string) {
 				v.checkName(name, dloc)
 				v.validateBitfieldDef(def, dloc)
 			}
+		case "type":
+			for name, def := range asMapOf(v, val, kloc) {
+				dloc := kloc + "/" + name
+				v.checkName(name, dloc)
+				v.validateNamedType(def, dloc)
+			}
 		default:
-			v.add(kloc, "unknown $defs category %q (allowed: struct, union, enum, bitfield)", k)
+			v.add(kloc, "unknown $defs category %q (allowed: type, struct, union, enum, bitfield)", k)
 		}
 	}
+}
+
+// validateNamedType validates a $defs/type entry: a field without what only a
+// field can say, which is its id, its default and whether it is deprecated.
+func (v *validator) validateNamedType(node any, loc string) {
+	m, ok := node.(map[string]any)
+	if !ok {
+		v.add(loc, "a named type must be a mapping {type, ...}")
+		return
+	}
+	for _, k := range []string{"id", "default", "deprecated"} {
+		if _, ok := m[k]; ok {
+			v.add(loc+"/"+k, "a named type has no %q; set it on the field that uses the type", k)
+		}
+	}
+	switch m["type"] {
+	case "enum", "bitfield", "struct", "union":
+		v.add(loc+"/type", "a named type is a number, boolean, string, blob or array; define this under $defs/%s", m["type"])
+		return
+	}
+	f := map[string]any{"id": 0}
+	for k, val := range m {
+		if k != "id" && k != "default" && k != "deprecated" {
+			f[k] = val
+		}
+	}
+	v.validateField(f, loc)
 }
 
 func (v *validator) validateMessages(node any, loc string) {
@@ -302,7 +335,7 @@ func (v *validator) validateField(node any, loc string) *int64 {
 		v.closed(f, loc, "id", "type", "bits", "description", "deprecated")
 		v.checkBitfieldField(f, loc)
 	case "array":
-		v.closed(f, loc, "id", "type", "items", "default", "description", "decimals", "unit", "deprecated")
+		v.closed(f, loc, "id", "type", "maxcount", "items", "default", "description", "decimals", "unit", "deprecated")
 		v.checkArrayField(f, loc)
 	case "struct":
 		v.closed(f, loc, "id", "type", "fields", "description", "deprecated")
@@ -785,7 +818,17 @@ func (v *validator) validateBitfieldDef(node any, loc string) uint64 {
 	return mask
 }
 
+// checkMaxcount checks an array's own size bound, which is optional.
+func (v *validator) checkMaxcount(arr map[string]any, loc string) {
+	if raw, ok := arr["maxcount"]; ok {
+		if c, ok := asInt(raw); !ok || c < 1 || c > 2147483647 {
+			v.add(loc+"/maxcount", "maxcount must be an integer in 1..2147483647")
+		}
+	}
+}
+
 func (v *validator) checkArrayField(f map[string]any, loc string) {
+	v.checkMaxcount(f, loc)
 	itemsRaw, ok := f["items"]
 	if !ok {
 		v.add(loc, "array field requires \"items\"")
@@ -793,13 +836,13 @@ func (v *validator) checkArrayField(f map[string]any, loc string) {
 	}
 	items, ok := itemsRaw.(map[string]any)
 	if !ok {
-		v.add(loc+"/items", "items must be a mapping {type, count?, ...}")
+		v.add(loc+"/items", "items must be a mapping {type, ...}")
 		return
 	}
 	etyp, enumValues, bitMask := v.checkArrayItems(items, loc+"/items")
 	v.checkArrayMetadata(f, items, loc)
 
-	// array default: length <= count (capacity), plus per-element validation.
+	// array default: length <= maxcount, plus per-element validation.
 	// Only NATIVE-element arrays carry a flat default.
 	if d, ok := f["default"]; ok {
 		// An element that is lowered to a WRAPPER SEQUENCE -- string, blob,
@@ -820,8 +863,8 @@ func (v *validator) checkArrayField(f map[string]any, loc string) {
 			v.add(loc+"/default", "array default must be a sequence")
 			return
 		}
-		if c, ok := asInt(items["count"]); ok && int64(len(arr)) > c {
-			v.add(loc+"/default", "array default has %d elements, exceeds count %d", len(arr), c)
+		if c, ok := asInt(f["maxcount"]); ok && int64(len(arr)) > c {
+			v.add(loc+"/default", "array default has %d elements, exceeds maxcount %d", len(arr), c)
 		}
 		for i, el := range arr {
 			v.checkArrayElem(etyp, el, enumValues, bitMask, fmt.Sprintf("%s/default/%d", loc, i))
@@ -881,7 +924,7 @@ func (v *validator) checkArrayItems(items map[string]any, loc string) (etyp stri
 		return etyp, nil, bitMask
 	}
 	// per-element-type allowed keys (additionalProperties:false)
-	allowed := []string{"type", "count"}
+	allowed := []string{"type"}
 	switch etyp {
 	case "string", "blob":
 		allowed = append(allowed, "maxlen")
@@ -894,16 +937,11 @@ func (v *validator) checkArrayItems(items map[string]any, loc string) (etyp stri
 	case "union":
 		allowed = append(allowed, "oneof", "default_id")
 	case "array":
-		allowed = append(allowed, "items")
+		allowed = append(allowed, "maxcount", "items")
+		v.checkMaxcount(items, loc)
 	}
 	v.closed(items, loc, allowed...)
 
-	// count is OPTIONAL (capacity); range-check when present.
-	if cRaw, ok := items["count"]; ok {
-		if c, ok := asInt(cRaw); !ok || c < 1 || c > 2147483647 {
-			v.add(loc+"/count", "count must be an integer in 1..2147483647")
-		}
-	}
 	// maxlen only for string/blob (the key set above already rejects it elsewhere).
 	if mlRaw, ok := items["maxlen"]; ok && (etyp == "string" || etyp == "blob") {
 		if m, ok := asInt(mlRaw); !ok || m < 1 || m > 2147483647 {
@@ -1321,6 +1359,9 @@ func (v *validator) checkDistinct(names []namedAt, scope string) {
 	}
 }
 
+// countMoved answers the array bound as it was written before maxcount.
+const countMoved = `"count" is now "maxcount" and stands beside "items", at the array whose size it is`
+
 // closed rejects any key not in allowed (additionalProperties:false).
 func (v *validator) closed(f map[string]any, loc string, allowed ...string) {
 	set := make(map[string]bool, len(allowed))
@@ -1328,6 +1369,10 @@ func (v *validator) closed(f map[string]any, loc string, allowed ...string) {
 		set[a] = true
 	}
 	for k := range f {
+		if k == "count" {
+			v.add(loc, "%s", countMoved)
+			continue
+		}
 		if !set[k] {
 			v.add(loc, "unexpected key %q for this field type (allowed: %s)", k, strings.Join(allowed, ", "))
 		}

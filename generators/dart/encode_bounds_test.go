@@ -21,24 +21,24 @@ messages:
       i64: { id: 3, type: i64 }
       bo: { id: 4, type: boolean }
       fl: { id: 5, type: fp64 }
-      pts: { id: 6, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u8 } } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: u16, count: 3 } } }
-      nest: { id: 8, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 4 } } }
+      pts: { id: 6, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u8 } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u16 } } }
+      nest: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 4 } } }
       un: { id: 9, type: union, default_id: 0, oneof: { a: { id: 0, type: u8 }, t: { id: 1, type: string, maxlen: 2 } } }
       ua: { id: 10, type: array, items: { type: u32 } }
-      bl: { id: 11, type: array, items: { type: blob, count: 2, maxlen: 3 } }
-      au: { id: 12, type: array, items: { type: u32, count: 3 } }
+      bl: { id: 11, type: array, maxcount: 2, items: { type: blob, maxlen: 3 } }
+      au: { id: 12, type: array, maxcount: 3, items: { type: u32 } }
       i16: { id: 13, type: i16 }
       u32: { id: 14, type: u32 }
       en: { id: 15, type: enum, enum: { A: 0, B: 1, C: 2 } }
       bf: { id: 16, type: bitfield, bits: { x: { pos: 0 }, y: { pos: 9 } } }
       bmax: { id: 17, type: blob, maxlen: 2 }
-      ea: { id: 18, type: array, items: { type: enum, count: 3, enum: { A: 0, B: 1, Z: 10 } } }
-      bfa: { id: 19, type: array, items: { type: bitfield, count: 3, bits: { a: { pos: 0 }, b: { pos: 9 } } } }
+      ea: { id: 18, type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, Z: 10 } } }
+      bfa: { id: 19, type: array, maxcount: 3, items: { type: bitfield, bits: { a: { pos: 0 }, b: { pos: 9 } } } }
       ai8: { id: 20, type: array, items: { type: i8 } }
       a64: { id: 21, type: array, items: { type: u64 } }
       mbo: { id: 22, type: array, items: { type: boolean } }
-      deep: { id: 23, type: array, items: { type: array, count: 2, items: { type: array, count: 3, items: { type: string, count: 2, maxlen: 2 } } } }
+      deep: { id: 23, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: string, maxlen: 2 } } } }
 `
 
 const refuse = "throw const sofab.SofabException(sofab.SofabError.invalidArgument, "
@@ -55,7 +55,7 @@ func TestDartEncodeRefusesOverBoundValues(t *testing.T) {
 		"if (s.length != 0) { if (s.length > 4) "+refuse+"'s: over maxlen 4'); e.writeStringUtf8(0, ",
 		"if (bmax.length != 0) { if (bmax.length > 2) "+refuse+"'bmax: over maxlen 2'); e.writeBlob(17, ",
 		// native array count
-		"if (au.length != 0) { if (au.length > 3) "+refuse+"'au: over count 3'); e.writeUnsignedArrayInRange(12, au.storage, au.length, 0, 4294967295); }",
+		"if (au.length != 0) { if (au.length > 3) "+refuse+"'au: over maxcount 3'); e.writeUnsignedArrayInRange(12, au.storage, au.length, 0, 4294967295); }",
 		// native array element width: the Int64 storage is wider, so the declared
 		// width rides the corelib in-range writer as its two plain bounds
 		"e.writeUnsignedArrayInRange(10, ua.storage, ua.length, 0, 4294967295);",
@@ -72,18 +72,18 @@ func TestDartEncodeRefusesOverBoundValues(t *testing.T) {
 		"if (x != 0) { if (x < 0 || x > 255) "+refuse+"'x: outside its declared width'); e.writeUnsigned(0, x); }",
 		// wrapper arrays: the level count before the frame opens, every element's
 		// bound before it is written, at every nesting level
-		"if (pts.length > 2) "+refuse+"'pts: over count 2');\n    e.beginSequenceLazy(6);",
-		"if (mat.length > 2) "+refuse+"'mat: over count 2');",
-		"if (_e0.length > 3) "+refuse+"'mat: element over count 3');",
-		"if (nest.length > 2) "+refuse+"'nest: over count 2');",
+		"if (pts.length > 2) "+refuse+"'pts: over maxcount 2');\n    e.beginSequenceLazy(6);",
+		"if (mat.length > 2) "+refuse+"'mat: over maxcount 2');",
+		"if (_e0.length > 3) "+refuse+"'mat: element over maxcount 3');",
+		"if (nest.length > 2) "+refuse+"'nest: over maxcount 2');",
 		// a row's refusal names the row: the field, then every enclosing index
-		"if (nest[_i0].length > 3) "+refuseAt+"'nest[$_i0]: over count 3');",
+		"if (nest[_i0].length > 3) "+refuseAt+"'nest[$_i0]: over maxcount 3');",
 		"if (_e1.length > 4) "+refuseAt+"'nest[$_i0]: element over maxlen 4');",
-		"if (deep.length > 2) "+refuse+"'deep: over count 2');",
-		"if (deep[_i0].length > 3) "+refuseAt+"'deep[$_i0]: over count 3');",
-		"if (deep[_i0][_i1].length > 2) "+refuseAt+"'deep[$_i0][$_i1]: over count 2');",
+		"if (deep.length > 2) "+refuse+"'deep: over maxcount 2');",
+		"if (deep[_i0].length > 3) "+refuseAt+"'deep[$_i0]: over maxcount 3');",
+		"if (deep[_i0][_i1].length > 2) "+refuseAt+"'deep[$_i0][$_i1]: over maxcount 2');",
 		"if (_e2.length > 2) "+refuseAt+"'deep[$_i0][$_i1]: element over maxlen 2');",
-		"if (bl.length > 2) "+refuse+"'bl: over count 2');",
+		"if (bl.length > 2) "+refuse+"'bl: over maxcount 2');",
 		"if (_e0.length > 3) "+refuse+"'bl: element over maxlen 3');",
 		// union options: the default one inside its omission test, a forced one
 		// unconditionally
@@ -190,13 +190,13 @@ void main() {
   refused('struct array count', (m) => m.pts.addAll([M_Pts(), M_Pts(), M_Pts()]));
   refused('matrix count', (m) => m.mat.addAll([for (var i = 0; i < 3; i++) sofab.InlineInt64Array.of([1])]));
   refused('matrix row count', (m) => m.mat.add(sofab.InlineInt64Array.of([1, 2, 3, 4])));
-  refused('nested count', (m) => m.nest.addAll([[], [], []]), 'nest: over count 2');
-  refused('nested row count', (m) => m.nest.add([str('a'), str('b'), str('c'), str('d')]), 'nest[0]: over count 3');
-  refused('nested second row count', (m) => m.nest.addAll([[], [str('a'), str('b'), str('c'), str('d')]]), 'nest[1]: over count 3');
+  refused('nested count', (m) => m.nest.addAll([[], [], []]), 'nest: over maxcount 2');
+  refused('nested row count', (m) => m.nest.add([str('a'), str('b'), str('c'), str('d')]), 'nest[0]: over maxcount 3');
+  refused('nested second row count', (m) => m.nest.addAll([[], [str('a'), str('b'), str('c'), str('d')]]), 'nest[1]: over maxcount 3');
   refused('nested element maxlen', (m) => m.nest.addAll([[], [str('abcde')]]), 'nest[1]: element over maxlen 4');
-  refused('deep count', (m) => m.deep.addAll([[], [], []]), 'deep: over count 2');
-  refused('deep row count', (m) => m.deep.addAll([[], [[], [], [], []]]), 'deep[1]: over count 3');
-  refused('deep row row count', (m) => m.deep.addAll([[[]], [[], [str('a'), str('b'), str('c')]]]), 'deep[1][1]: over count 2');
+  refused('deep count', (m) => m.deep.addAll([[], [], []]), 'deep: over maxcount 2');
+  refused('deep row count', (m) => m.deep.addAll([[], [[], [], [], []]]), 'deep[1]: over maxcount 3');
+  refused('deep row row count', (m) => m.deep.addAll([[[]], [[], [str('a'), str('b'), str('c')]]]), 'deep[1][1]: over maxcount 2');
   refused('deep element maxlen', (m) => m.deep.add([[], [], [str('abc')]]), 'deep[0][2]: element over maxlen 2');
   refused('blob array element maxlen', (m) => m.bl.add(sofab.InlineBytes.of([1, 2, 3, 4])));
   refused('union default option width', (m) => m.un.a = 256);

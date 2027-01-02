@@ -1,2 +1,2 @@
 version: 1
-messages: { M: { payload: { a: { id: 0, type: array, items: { type: bitfield, count: 2, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } }, default: [-1] } } } }
+messages: { M: { payload: { a: { id: 0, type: array, maxcount: 2, items: { type: bitfield, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } }, default: [-1] } } } }

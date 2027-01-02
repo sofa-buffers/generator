@@ -54,7 +54,7 @@ Things worth knowing:
   its storage.
 - **`length` is the value, `storage` is capacity.** Elements past `length` are
   left over from an earlier value and are not part of this one. A schema
-  `count: N` / `maxlen: N` is a capacity too: a fresh array is empty, and a
+  `maxcount: N` / `maxlen: N` is a capacity too: a fresh array is empty, and a
   shorter value is legal and not padded.
 - **Storage is sized once.** A destination whose schema bound fits in 1 KiB is
   allocated at that bound when the object is built. A larger or unbounded one
@@ -149,7 +149,7 @@ shape:
     num:  { id: 0, type: u16, default: 5 }
     name: { id: 1, type: string, maxlen: 16 }
     pt:   { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-    tags: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+    tags: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 ```
 
 ```dart

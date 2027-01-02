@@ -34,7 +34,7 @@ class Scalars:
     f32: float = 3.14
     f64: float = -2.5
     flag: bool = True
-    #: Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
     flags: list[bool] = field(default_factory=list)
 
     # Worst-case encoded size, derived from the schema: no value of this
@@ -124,7 +124,7 @@ class Scalars:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,

@@ -34,7 +34,7 @@
 
 typedef struct {
     /**
-     * Schema bound: count 2 is a capacity; words__len carries the length -- elements set without it encode an EMPTY array; encode clamps words__len to at most 2. Over 2 on the wire is INVALID.
+     * Schema bound: maxcount 2 is a capacity; words__len carries the length -- elements set without it encode an EMPTY array; encode clamps words__len to at most 2. Over 2 on the wire is INVALID.
      */
     uint8_t words__len; int8_t words[2];
     int8_t word;
@@ -44,7 +44,7 @@ typedef struct {
     uint8_t opts;
 } message_Names_t;
 
-/*! Worst-case serialized size of Names (every field present, all maxlen/count). */
+/*! Worst-case serialized size of Names (every field present, all maxlen/maxcount). */
 #define MESSAGE_NAMES__MAX_SIZE 47
 
 /*! Initialize a Names with its schema defaults (non-default fields zeroed). */

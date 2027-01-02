@@ -29,7 +29,7 @@ const (
 	KindBool
 	KindString
 	KindBlob
-	KindArray    // array of a scalar/string/blob/composite element; `count` is an optional capacity
+	KindArray    // array of a scalar/string/blob/composite element; `maxcount` is an optional capacity
 	KindEnum     // -> NamedType (Enum)
 	KindBitfield // -> NamedType (Bitfield)
 	KindStruct   // -> NamedType (Struct)

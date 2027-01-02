@@ -74,7 +74,7 @@ Three consequences worth knowing:
 
 - **A typed array has a fixed length.** `push` does not exist; build the value
   with `new Uint16Array(n)`, `Uint16Array.from([...])` or `.set()`. A schema
-  `count: N` is a *capacity*, so a shorter array is legal — it is not padded.
+  `maxcount: N` is a *capacity*, so a shorter array is legal — it is not padded.
 - **A typed array masks on store.** `a[0] = 70000` on a `Uint16Array` silently
   stores `4464`. That is JavaScript's rule for the container you asked for; the
   generator adds no check in front of it. Decoding is unaffected: an over-width
@@ -181,7 +181,7 @@ shape:
     num:  { id: 0, type: u16, default: 5 }
     name: { id: 1, type: string, maxlen: 16 }
     pt:   { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-    tags: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+    tags: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 ```
 
 ```ts

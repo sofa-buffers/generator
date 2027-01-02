@@ -376,10 +376,10 @@ pub enum Choice__DefaultTiny {
     Flags(u64),
     #[serde(rename = "num")]
     Num(u8),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "e_arr")]
     EArr(heapless::Vec<i8, 2>),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "b_arr")]
     BArr(heapless::Vec<u64, 2>),
 }
@@ -543,10 +543,10 @@ pub enum Choice__DefaultShort {
     Flags(u64),
     #[serde(rename = "num")]
     Num(u8),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "e_arr")]
     EArr(heapless::Vec<i8, 2>),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "b_arr")]
     BArr(heapless::Vec<u64, 2>),
 }
@@ -710,10 +710,10 @@ pub enum Choice__DefaultPick {
     Flags(u64),
     #[serde(rename = "num")]
     Num(u8),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "e_arr")]
     EArr(heapless::Vec<i8, 2>),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "b_arr")]
     BArr(heapless::Vec<u64, 2>),
 }
@@ -877,10 +877,10 @@ pub enum Choice__DefaultFlags {
     Flags(u64),
     #[serde(rename = "num")]
     Num(u8),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "e_arr")]
     EArr(heapless::Vec<i8, 2>),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     #[serde(rename = "b_arr")]
     BArr(heapless::Vec<u64, 2>),
 }
@@ -1149,7 +1149,7 @@ pub struct Names {
     pub names_kind: i8,
     pub word: i8,
     pub opts: u8,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub words: heapless::Vec<i8, 2>,
 }
 
@@ -1255,7 +1255,7 @@ mod _Names__Decode {
             overflow = v.err;
             invalid = v.inv;
         }
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }
@@ -1454,46 +1454,46 @@ pub struct Positions {
     /// **Deprecated.**
     #[deprecated]
     pub b_in_old: u16,
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub ea_dflt: heapless::Vec<i8, 4>,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub ea_wide: heapless::Vec<i32, 2>,
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub ea_short: heapless::Vec<i16, 3>,
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub ea_in: heapless::Vec<i16, 3>,
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub ba_dflt: heapless::Vec<u64, 4>,
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub ba_16: heapless::Vec<u16, 3>,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub ba_none: heapless::Vec<u8, 2>,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     pub ba_in: heapless::Vec<u32, 2>,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub e_rows: heapless::Vec<heapless::Vec<i16, 2>, 2>,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub b_rows: heapless::Vec<heapless::Vec<u64, 2>, 2>,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub e_cube: heapless::Vec<heapless::Vec<heapless::Vec<i8, 2>, 2>, 2>,
     pub holder: Holder,
     pub inline_s: Positions_InlineS,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub holders: heapless::Vec<Holder, 2>,
     pub u_tiny: Choice__DefaultTiny,
     pub u_pick: Choice__DefaultPick,
     pub u_flags: Choice__DefaultFlags,
     pub u_inline: Positions_UInline,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub u_list: heapless::Vec<Choice__DefaultShort, 2>,
     /// described, not deprecated
     pub e_doc: i8,
     /// described, not deprecated
     pub b_doc: u8,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub b_cube: heapless::Vec<heapless::Vec<heapless::Vec<u16, 2>, 2>, 2>,
     pub outer: Outer,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     pub u_blist: heapless::Vec<Choice__DefaultFlags, 2>,
 }
 
@@ -1748,7 +1748,7 @@ mod _Positions__Decode {
             lv = v.lv;
         }
         _trim(m, lv);
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }
@@ -2379,7 +2379,7 @@ mod _Widths__Decode {
             overflow = v.err;
             invalid = v.inv;
         }
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }

@@ -51,13 +51,12 @@ fi
 # (generator#104): no_maxlen, seq_elements_dyn and array_lengths_dyn are
 # deliberately-unbounded schemas (skipped, not C inputs), and example.yaml's
 # intentionally-dynamic
-# `somemap` gets an explicit capacity — same handling as tests/conformance/c/run.sh. `count` never reaches
+# `somemap` gets an explicit capacity — same handling as tests/conformance/c/run.sh. `maxcount` never reaches
 # the wire, so the generated wire bytes are unchanged.
 if [ "$LANG_KEY" = "c" ] || [ "$ALT_CORELIB" = "c-cpp" ] || [ "$ALT_CORELIB" = "rs-no-std" ]; then
     C_EXAMPLE=$(mktemp)
     awk '
-      /^      somemap:/ { inmap=1 }
-      inmap && /^          type: struct$/ { print; print "          count: 8"; inmap=0; next }
+      /^      somemap:/ { print; print "        maxcount: 8"; next }
       { print }
     ' "$ROOT/examples/messages/example.yaml" > "$C_EXAMPLE"
 fi

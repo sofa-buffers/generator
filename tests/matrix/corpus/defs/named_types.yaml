@@ -1,0 +1,37 @@
+# Named types ($defs/type): a number, a boolean, a string, a blob and arrays, used
+# by fields, array elements, a struct member and a union option, through an alias
+# and from another file. The generated code is that of the types written out.
+version: 1
+$defs:
+  type:
+    Temperature: { type: i16, unit: degC }
+    Ambient:     { $ref: '#/$defs/type/Temperature' }
+    Enabled:     { type: boolean }
+    DeviceName:  { type: string, maxlen: 16 }
+    Key:         { type: blob, maxlen: 8 }
+    Row:         { type: array, maxcount: 3, items: { type: fp32 } }
+    Matrix:      { type: array, maxcount: 2, items: { type: { $ref: '#/$defs/type/Row' } } }
+  struct:
+    Heater:
+      target:  { id: 0, type: { $ref: '#/$defs/type/Temperature' }, default: 20 }
+      enabled: { id: 1, type: { $ref: '#/$defs/type/Enabled' }, default: true }
+messages:
+  NamedTypes:
+    payload:
+      target:  { id: 0, type: { $ref: '#/$defs/type/Temperature' }, default: 20 }
+      ambient: { id: 1, type: { $ref: '#/$defs/type/Ambient' }, description: "Around the device" }
+      name:    { id: 2, type: { $ref: '#/$defs/type/DeviceName' }, default: "heater" }
+      key:     { id: 3, type: { $ref: '#/$defs/type/Key' } }
+      row:     { id: 4, type: { $ref: '#/$defs/type/Row' }, default: [1.5, 0, -2] }
+      matrix:  { id: 5, type: { $ref: '#/$defs/type/Matrix' } }
+      temps:   { id: 6, type: array, maxcount: 4, items: { type: { $ref: '#/$defs/type/Temperature' } } }
+      names:   { id: 7, type: array, maxcount: 2, items: { type: { $ref: '#/$defs/type/DeviceName' } } }
+      volts:   { id: 8, type: { $ref: '../shared/common.yaml#/$defs/type/Voltage' } }
+      heater:  { id: 9, type: struct, fields: { $ref: '#/$defs/struct/Heater' } }
+      source:
+        id: 10
+        type: union
+        default_id: 0
+        oneof:
+          sensor: { id: 0, type: { $ref: '#/$defs/type/Temperature' } }
+          label:  { id: 1, type: { $ref: '#/$defs/type/DeviceName' } }

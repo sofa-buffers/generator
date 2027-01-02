@@ -83,8 +83,8 @@ func TestNegativeCases(t *testing.T) {
 		},
 		{
 			name:   "array default exceeds count",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: i32, count: 3}, default: [1, 2, 3, 4]}\n",
-			expect: "exceeds count 3",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 3, items: {type: i32}, default: [1, 2, 3, 4]}\n",
+			expect: "exceeds maxcount 3",
 		},
 		{
 			name:   "unknown top-level key",
@@ -109,48 +109,48 @@ func TestNegativeCases(t *testing.T) {
 		// Contract recursion into composite array elements (README §3–7):
 		{
 			name:   "array-of-struct duplicate id (uniqueIds)",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: struct, count: 2, fields: {x: {id: 0, type: i32}, y: {id: 0, type: i32}}}}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: struct, fields: {x: {id: 0, type: i32}, y: {id: 0, type: i32}}}}\n",
 			expect: "duplicate id 0",
 		},
 		{
 			name:   "array-of-enum bad default (defaultMatchesEnum)",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: enum, count: 3, enum: {RED: 0, GREEN: 1}}, default: [5]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 3, items: {type: enum, enum: {RED: 0, GREEN: 1}}, default: [5]}\n",
 			expect: "does not match any declared enum value",
 		},
 		{
 			name:   "array-of-union bad default_id (defaultIdMatchesUnion)",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: union, count: 2, default_id: 9, oneof: {x: {id: 0, type: i32}}}}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: union, default_id: 9, oneof: {x: {id: 0, type: i32}}}}\n",
 			expect: "matches no option id",
 		},
 		{
 			name:   "array-of-bitfield duplicate pos (uniquePositions)",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {A: {pos: 0}, B: {pos: 0}}}}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {A: {pos: 0}, B: {pos: 0}}}}\n",
 			expect: "duplicate pos 0",
 		},
 		// An array is the only place a bitfield default is written as a NUMBER,
 		// so it is the only place a mask can be misspelled (generator#482).
 		{
 			name:   "array-of-bitfield negative element mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [-1]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [-1]}\n",
 			expect: "must not be negative",
 		},
 		{
 			// "-0" is the shape a sign check on the VALUE misses: big.Int reports
 			// it as zero, so it has to be refused by spelling.
 			name:   "array-of-bitfield negative-zero element mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"-0\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"-0\"]}\n",
 			expect: "element mask \"-0\" must not be negative",
 		},
 		{
 			name:   "array-of-bitfield fractional element mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [3.5]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [3.5]}\n",
 			expect: "must be an integer, not a fractional number",
 		},
 		{
 			// An exact integer written as a number: the message has to name the
 			// integer to write, because fmt's "%v" would spell it 1e+06.
 			name:   "array-of-bitfield exact-valued float element mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [1000000.0]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [1000000.0]}\n",
 			expect: "write it as the integer 1000000",
 		},
 		{
@@ -158,18 +158,18 @@ func TestNegativeCases(t *testing.T) {
 			// as a float64, and the author must be sent to the quoted form, not
 			// told to write the integer they already wrote.
 			name:   "array-of-bitfield unquoted element mask past 64 bits",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [18446744073709551616]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [18446744073709551616]}\n",
 			expect: "is not an exact integer; quote it as a decimal string",
 		},
 		{
 			// Decimal, but not a legal literal. The hex advice would be wrong here.
 			name:   "array-of-bitfield element mask with leading zeros",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"0000000005\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"0000000005\"]}\n",
 			expect: "no leading zeros, no sign, no spacing",
 		},
 		{
 			name:   "array-of-bitfield quoted hex element mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"0x10\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"0x10\"]}\n",
 			expect: "is not a decimal integer literal",
 		},
 		{
@@ -177,7 +177,7 @@ func TestNegativeCases(t *testing.T) {
 			// declared-mask comparison answers it and no separate width term is
 			// needed in this authoring check.
 			name:   "array-of-bitfield element mask past 64 bits",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"18446744073709551616\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, default: [\"18446744073709551616\"]}\n",
 			expect: "element mask 18446744073709551616 sets bit 64, which no flag declares",
 		},
 		{
@@ -186,7 +186,7 @@ func TestNegativeCases(t *testing.T) {
 			// BIT, because the authoring bound is the declared mask (0b101 — bit 1
 			// is not declared), not the width.
 			name:   "array-of-bitfield element mask past the declared mask AND the implied width",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {A: {pos: 0}, C: {pos: 2}}}, default: [1000]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {A: {pos: 0}, C: {pos: 2}}}, default: [1000]}\n",
 			expect: "element mask 1000 sets bit 3, which no flag declares (the declared mask is 0x5)",
 		},
 		{
@@ -197,7 +197,7 @@ func TestNegativeCases(t *testing.T) {
 			// author still may not WRITE it as a default, because §2 would make it
 			// the value absence reconstructs and the schema offers no name for it.
 			name:   "array-of-bitfield element mask inside the storage, outside the declared mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {A: {pos: 0}, C: {pos: 2}}}, default: [2]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {A: {pos: 0}, C: {pos: 2}}}, default: [2]}\n",
 			expect: "element mask 2 sets bit 1, which no flag declares (the declared mask is 0x5)",
 		},
 		{
@@ -205,12 +205,12 @@ func TestNegativeCases(t *testing.T) {
 			// is "no flags set". The `bits` map has an error of its own here; the
 			// element still gets its own diagnosis rather than a width message.
 			name:   "array-of-bitfield element mask on a bitfield declaring no flags",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {}}, default: [1]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {}}, default: [1]}\n",
 			expect: "the bitfield declares no flags, so only 0 is a valid value",
 		},
 		{
 			name:   "array-of-bitfield boolean element mask",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {LOW: {pos: 0}}}, default: [true]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {LOW: {pos: 0}}}, default: [true]}\n",
 			expect: "element must be an integer mask or a quoted decimal integer string",
 		},
 		// generator#484: the u64/i64 arm of checkArrayElem used to accept ANY
@@ -218,22 +218,22 @@ func TestNegativeCases(t *testing.T) {
 		// run int64Verdict, so a field default and an array element agree.
 		{
 			name:   "array-of-u64 non-decimal element string",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [\"nonsense\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [\"nonsense\"]}\n",
 			expect: "element \"nonsense\" is not a decimal integer literal",
 		},
 		{
 			name:   "array-of-u64 empty element string",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [\"\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [\"\"]}\n",
 			expect: "no leading zeros, no sign, no spacing",
 		},
 		{
 			name:   "array-of-u64 quoted hex element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [\"0x10\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [\"0x10\"]}\n",
 			expect: "write hex unquoted, e.g. 0x10, and YAML converts it",
 		},
 		{
 			name:   "array-of-u64 quoted element past 64 bits",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [\"18446744073709551616\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [\"18446744073709551616\"]}\n",
 			expect: "element 18446744073709551616 out of exact u64 range",
 		},
 		{
@@ -241,7 +241,7 @@ func TestNegativeCases(t *testing.T) {
 			// send the author looking for a smaller number instead of telling them
 			// to drop the minus. checkMaskElem says the same for the same -1.
 			name:   "array-of-u64 negative element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [-1]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [-1]}\n",
 			expect: "element -1 must not be negative (u64 is unsigned)",
 		},
 		{
@@ -252,24 +252,24 @@ func TestNegativeCases(t *testing.T) {
 		{
 			// The shape a sign check on the VALUE misses, as in the bitfield twin.
 			name:   "array-of-u64 negative-zero element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [\"-0\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [\"-0\"]}\n",
 			expect: "element \"-0\" must not be negative (u64 is unsigned)",
 		},
 		{
 			// Exact as a value, wrong as a spelling: "%v" writes it 1e+06.
 			name:   "array-of-u64 exact-valued float element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [1000000.0]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [1000000.0]}\n",
 			expect: "write it as the integer 1000000",
 		},
 		{
 			name:   "array-of-u64 fractional element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [3.5]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [3.5]}\n",
 			expect: "must be an integer, not a fractional number",
 		},
 		{
 			// The one arm that used to drop the declared type from the message.
 			name:   "array-of-u64 boolean element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u64, count: 2}, default: [true]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u64}, default: [true]}\n",
 			expect: "element must be an integer or a quoted decimal integer string (u64)",
 		},
 		{
@@ -281,12 +281,12 @@ func TestNegativeCases(t *testing.T) {
 			// A leading zero is what javac would have read as octal (#479); the
 			// i64 hint says "-" is allowed, where the u64 one says no sign at all.
 			name:   "array-of-i64 element with leading zeros",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: i64, count: 2}, default: [\"010\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: i64}, default: [\"010\"]}\n",
 			expect: "an optional leading \"-\", no leading zeros, no spacing",
 		},
 		{
 			name:   "array-of-i64 element past 64 bits",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: i64, count: 2}, default: [\"9223372036854775808\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: i64}, default: [\"9223372036854775808\"]}\n",
 			expect: "element 9223372036854775808 out of exact i64 range",
 		},
 		// The same rule, at the FIELD level, where checkInt64Range now shares it.
@@ -317,7 +317,7 @@ func TestNegativeCases(t *testing.T) {
 		},
 		{
 			name:   "array-of-u32 exact-valued float element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: u32, count: 2}, default: [1000000.0]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: u32}, default: [1000000.0]}\n",
 			expect: "element 1e+06 is spelled as a decimal number; write it as the integer 1000000",
 		},
 		{
@@ -327,7 +327,7 @@ func TestNegativeCases(t *testing.T) {
 		},
 		{
 			name:   "array-of-enum exact-valued float element",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: enum, count: 2, enum: {LOW: 0, HIGH: 1000000}}, default: [1000000.0]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: enum, enum: {LOW: 0, HIGH: 1000000}}, default: [1000000.0]}\n",
 			expect: "enum element 1e+06 is spelled as a decimal number; write it as the integer 1000000",
 		},
 		{
@@ -350,12 +350,12 @@ func TestNegativeCases(t *testing.T) {
 			// validated and then reached nothing: all eleven code backends
 			// emitted no initializer, and only `docs` printed the written value.
 			name:   "array-of-struct default",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: struct, count: 2, fields: {x: {id: 0, type: u32}}}, default: [{x: 7}]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: struct, fields: {x: {id: 0, type: u32}}}, default: [{x: 7}]}\n",
 			expect: "an array of struct takes no default",
 		},
 		{
 			name:   "array-of-union default",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: union, count: 2, oneof: {p: {id: 0, type: u32}}}, default: [{p: 7}]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: union, oneof: {p: {id: 0, type: u32}}}, default: [{p: 7}]}\n",
 			expect: "an array of union takes no default",
 		},
 		{
@@ -363,7 +363,7 @@ func TestNegativeCases(t *testing.T) {
 			// it dodges are enforced one level up: "nonsense" is refused for an
 			// array<u64> element and 1000000.0 for every integer default (#484).
 			name:   "array-of-array default",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: array, count: 2, items: {type: u64, count: 2}}, default: [[\"nonsense\", 1000000.0]]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: array, maxcount: 2, items: {type: u64}}, default: [[\"nonsense\", 1000000.0]]}\n",
 			expect: "an array of array takes no default",
 		},
 		{
@@ -376,12 +376,12 @@ func TestNegativeCases(t *testing.T) {
 			// in the docs HTML -- cpp constructs `std::vector<std::string> = {}`,
 			// go `Strs []string` reset to `m.Strs[:0]`, rust `Vec::new()`.
 			name:   "array-of-string default",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: string, count: 2, maxlen: 8}, default: [\"a\", \"b\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: string, maxlen: 8}, default: [\"a\", \"b\"]}\n",
 			expect: "an array of string takes no default",
 		},
 		{
 			name:   "array-of-blob default",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: blob, count: 1, maxlen: 4}, default: [\"AAE=\"]}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 1, items: {type: blob, maxlen: 4}, default: [\"AAE=\"]}\n",
 			expect: "an array of blob takes no default",
 		},
 		{
@@ -389,12 +389,12 @@ func TestNegativeCases(t *testing.T) {
 			// one: the key has no meaning for these element types, and a rule
 			// that turned on the contents could not be stated in one sentence.
 			name:   "array-of-struct empty default",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: struct, count: 2, fields: {x: {id: 0, type: u32}}}, default: []}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: struct, fields: {x: {id: 0, type: u32}}}, default: []}\n",
 			expect: "an array of struct takes no default",
 		},
 		{
 			name:   "struct array element missing fields",
-			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: struct, count: 2}}\n",
+			src:    "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: struct}}\n",
 			expect: "struct array element requires",
 		},
 		{
@@ -442,7 +442,7 @@ func TestEnumDeclaringNoConstantIsRejected(t *testing.T) {
 		{"scalar field", "version: 1\nmessages:\n  M:\n    payload:\n" +
 			"      e: {id: 0, type: enum, enum: {}}\n", true},
 		{"array element", "version: 1\nmessages:\n  M:\n    payload:\n" +
-			"      a: {id: 0, type: array, items: {type: enum, count: 2, enum: {}}}\n", true},
+			"      a: {id: 0, type: array, maxcount: 2, items: {type: enum, enum: {}}}\n", true},
 		{"$defs enum", "version: 1\n$defs:\n  enum:\n    E: {}\n", true},
 		{"one constant is enough", "version: 1\nmessages:\n  M:\n    payload:\n" +
 			"      e: {id: 0, type: enum, enum: {A: 0}}\n", false},
@@ -499,7 +499,7 @@ func TestEnumFieldMustBeInitialisable(t *testing.T) {
 		// rather than to a run of zeros, and no element is ever conjured at a value
 		// the enum does not declare.
 		{"array of enum without a default", "version: 1\nmessages:\n  M:\n    payload:\n" +
-			"      a: {id: 0, type: array, items: {type: enum, count: 4, enum: {A: 1, B: 2, Z: 10}}}\n", false},
+			"      a: {id: 0, type: array, maxcount: 4, items: {type: enum, enum: {A: 1, B: 2, Z: 10}}}\n", false},
 		// A bitfield needs none either: its zero is the "no flags set" combination
 		// and is always valid.
 		{"bitfield without a zero flag", "version: 1\nmessages:\n  M:\n    payload:\n" +
@@ -561,7 +561,7 @@ func TestBrokenEnumDefinitionDoesNotAlsoReportInitialisability(t *testing.T) {
 // value the declared-mask authoring bound admits.
 func TestBitfieldArrayElementSpellingsAccepted(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: {id: 0, type: array, items: {type: bitfield, count: 5, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, " +
+		"      a: {id: 0, type: array, maxcount: 5, items: {type: bitfield, bits: {LOW: {pos: 0}, HIGH: {pos: 63}}}, " +
 		"default: [0, 1, 0x1, 9223372036854775808, \"9223372036854775809\"]}\n"
 	if errs := validateString(t, src); errs != nil {
 		t.Fatalf("every legal mask spelling should validate, got:\n%s", errs.Error())
@@ -574,7 +574,7 @@ func TestBitfieldArrayElementSpellingsAccepted(t *testing.T) {
 // 2 has exactly four: 0, 1, 4, 5.
 func TestBitfieldArrayElementTakesEveryDeclaredCombination(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: {id: 0, type: array, items: {type: bitfield, count: 4, bits: {A: {pos: 0}, C: {pos: 2}}}, default: [0, 1, 4, 5]}\n"
+		"      a: {id: 0, type: array, maxcount: 4, items: {type: bitfield, bits: {A: {pos: 0}, C: {pos: 2}}}, default: [0, 1, 4, 5]}\n"
 	if errs := validateString(t, src); errs != nil {
 		t.Fatalf("every declared combination should validate, got:\n%s", errs.Error())
 	}
@@ -596,7 +596,7 @@ func TestBitfieldArrayElementTakesEveryDeclaredCombination(t *testing.T) {
 // carries it as arrays.yaml's `wide_unquoted` so a backend has to compile it.
 func TestU64ArrayElementSpellingsAccepted(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: {id: 0, type: array, items: {type: u64, count: 5}, " +
+		"      a: {id: 0, type: array, maxcount: 5, items: {type: u64}, " +
 		"default: [0, 1, 0x10, 9223372036854775808, \"18446744073709551615\"]}\n"
 	if errs := validateString(t, src); errs != nil {
 		t.Fatalf("every legal u64 element spelling should validate, got:\n%s", errs.Error())
@@ -608,7 +608,7 @@ func TestU64ArrayElementSpellingsAccepted(t *testing.T) {
 // i64 pattern) — the sign is only refused where the type is unsigned.
 func TestI64ArrayElementSpellingsAccepted(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: {id: 0, type: array, items: {type: i64, count: 5}, " +
+		"      a: {id: 0, type: array, maxcount: 5, items: {type: i64}, " +
 		"default: [-1, 0, \"-0\", \"-9223372036854775808\", \"9223372036854775807\"]}\n"
 	if errs := validateString(t, src); errs != nil {
 		t.Fatalf("every legal i64 element spelling should validate, got:\n%s", errs.Error())
@@ -623,12 +623,12 @@ func TestI64ArrayElementSpellingsAccepted(t *testing.T) {
 // native-element array keeps its default.
 func TestWrapperArrayElementsWithoutDefaultStillValidate(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      st: {id: 0, type: array, items: {type: string, count: 2, maxlen: 8}}\n" +
-		"      bl: {id: 1, type: array, items: {type: blob, count: 2, maxlen: 8}}\n" +
-		"      s: {id: 2, type: array, items: {type: struct, count: 2, fields: {x: {id: 0, type: u32}}}}\n" +
-		"      u: {id: 3, type: array, items: {type: union, count: 2, oneof: {p: {id: 0, type: u32}}}}\n" +
-		"      n: {id: 4, type: array, items: {type: array, count: 2, items: {type: u64, count: 2}}}\n" +
-		"      leaf: {id: 5, type: array, items: {type: u64, count: 2}, default: [1, 2]}\n"
+		"      st: {id: 0, type: array, maxcount: 2, items: {type: string, maxlen: 8}}\n" +
+		"      bl: {id: 1, type: array, maxcount: 2, items: {type: blob, maxlen: 8}}\n" +
+		"      s: {id: 2, type: array, maxcount: 2, items: {type: struct, fields: {x: {id: 0, type: u32}}}}\n" +
+		"      u: {id: 3, type: array, maxcount: 2, items: {type: union, oneof: {p: {id: 0, type: u32}}}}\n" +
+		"      n: {id: 4, type: array, maxcount: 2, items: {type: array, maxcount: 2, items: {type: u64}}}\n" +
+		"      leaf: {id: 5, type: array, maxcount: 2, items: {type: u64}, default: [1, 2]}\n"
 	if errs := validateString(t, src); errs != nil {
 		t.Fatalf("wrapper array elements without a default should validate, got:\n%s", errs.Error())
 	}
@@ -655,19 +655,19 @@ func TestEveryArrayElemKindRejectsABogusDefault(t *testing.T) {
 	// An otherwise VALID `items` mapping per kind, so the only thing that can be
 	// wrong about each schema below is the default.
 	items := map[string]string{
-		"u8": "{type: u8, count: 2}", "u16": "{type: u16, count: 2}",
-		"u32": "{type: u32, count: 2}", "u64": "{type: u64, count: 2}",
-		"i8": "{type: i8, count: 2}", "i16": "{type: i16, count: 2}",
-		"i32": "{type: i32, count: 2}", "i64": "{type: i64, count: 2}",
-		"fp32": "{type: fp32, count: 2}", "fp64": "{type: fp64, count: 2}",
-		"boolean":  "{type: boolean, count: 2}",
-		"string":   "{type: string, count: 2, maxlen: 8}",
-		"blob":     "{type: blob, count: 2, maxlen: 8}",
-		"enum":     "{type: enum, count: 2, enum: {A: 0, B: 1}}",
-		"bitfield": "{type: bitfield, count: 2, bits: {a: {pos: 0}}}",
-		"struct":   "{type: struct, count: 2, fields: {x: {id: 0, type: u32}}}",
-		"union":    "{type: union, count: 2, oneof: {p: {id: 0, type: u32}}}",
-		"array":    "{type: array, count: 2, items: {type: u64, count: 2}}",
+		"u8": "{type: u8}", "u16": "{type: u16}",
+		"u32": "{type: u32}", "u64": "{type: u64}",
+		"i8": "{type: i8}", "i16": "{type: i16}",
+		"i32": "{type: i32}", "i64": "{type: i64}",
+		"fp32": "{type: fp32}", "fp64": "{type: fp64}",
+		"boolean":  "{type: boolean}",
+		"string":   "{type: string, maxlen: 8}",
+		"blob":     "{type: blob, maxlen: 8}",
+		"enum":     "{type: enum, enum: {A: 0, B: 1}}",
+		"bitfield": "{type: bitfield, bits: {a: {pos: 0}}}",
+		"struct":   "{type: struct, fields: {x: {id: 0, type: u32}}}",
+		"union":    "{type: union, oneof: {p: {id: 0, type: u32}}}",
+		"array":    "{type: array, maxcount: 2, items: {type: u64}}",
 	}
 	for _, kind := range arrayElem {
 		spec, ok := items[kind]
@@ -676,7 +676,7 @@ func TestEveryArrayElemKindRejectsABogusDefault(t *testing.T) {
 				"and give the kind either a checkArrayElem arm or a wrapperArrayElem entry", kind)
 		}
 		src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-			"      a: {id: 0, type: array, items: " + spec + ", default: [{__bogus__: 1}]}\n"
+			"      a: {id: 0, type: array, maxcount: 2, items: " + spec + ", default: [{__bogus__: 1}]}\n"
 		if errs := validateString(t, src); errs == nil {
 			t.Errorf("array<%s> accepted a mapping as its default element: %q is in arrayElem "+
 				"but has neither a checkArrayElem arm nor a wrapperArrayElem entry, so its "+
@@ -744,7 +744,7 @@ func TestArrayUnitAndDecimalsFollowTheLeafElement(t *testing.T) {
 // Both keys together, and the 0..15 range still applies to an array's decimals.
 func TestArrayDecimalsRangeAndCombinedMetadata(t *testing.T) {
 	ok := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      a: {id: 0, type: array, unit: V, decimals: 3, items: {type: fp64, count: 4}}\n"
+		"      a: {id: 0, type: array, unit: V, decimals: 3, maxcount: 4, items: {type: fp64}}\n"
 	if errs := validateString(t, ok); errs != nil {
 		t.Fatalf("unit + decimals on an fp64 array should validate, got:\n%s", errs.Error())
 	}
@@ -786,7 +786,7 @@ messages:
 func unionSites(oneof string) map[string]string {
 	return map[string]string{
 		"field":   "version: 1\nmessages:\n  M:\n    payload:\n      u: {id: 0, type: union, oneof: " + oneof + "}\n",
-		"element": "version: 1\nmessages:\n  M:\n    payload:\n      v: {id: 0, type: array, items: {type: union, count: 2, oneof: " + oneof + "}}\n",
+		"element": "version: 1\nmessages:\n  M:\n    payload:\n      v: {id: 0, type: array, maxcount: 2, items: {type: union, oneof: " + oneof + "}}\n",
 		"defs":    "version: 1\n$defs:\n  union:\n    U: " + oneof + "\nmessages:\n  M:\n    payload:\n      u: {id: 0, type: union, oneof: {$ref: '#/$defs/union/U'}}\n",
 	}
 }
@@ -796,7 +796,7 @@ func TestUnionOptionNonEmptyDefaultRejected(t *testing.T) {
 	for _, opt := range []struct{ name, def string }{
 		{"string", "{id: 1, type: string, maxlen: 4, default: \"ab\"}"},
 		{"blob", "{id: 1, type: blob, maxlen: 4, default: \"AQI=\"}"},
-		{"array", "{id: 1, type: array, items: {type: u8, count: 2}, default: [0, 0]}"},
+		{"array", "{id: 1, type: array, maxcount: 2, items: {type: u8}, default: [0, 0]}"},
 	} {
 		for site, src := range unionSites("{a: {id: 0, type: u8}, b: " + opt.def + "}") {
 			errs := validateString(t, src)
@@ -810,7 +810,7 @@ func TestUnionOptionNonEmptyDefaultRejected(t *testing.T) {
 func TestUnionOptionEmptyDefaultStaysValid(t *testing.T) {
 	for _, def := range []string{
 		"{id: 1, type: string, maxlen: 4, default: \"\"}",
-		"{id: 1, type: array, items: {type: u8, count: 2}, default: []}",
+		"{id: 1, type: array, maxcount: 2, items: {type: u8}, default: []}",
 		"{id: 1, type: string, maxlen: 4}",
 		"{id: 1, type: u8, default: 7}", // a scalar option keeps its default
 	} {
@@ -851,7 +851,7 @@ func TestUnionOptionErrorOncePerLocation(t *testing.T) {
 	}
 	src := "version: 1\n$defs:\n  union:\n    U: " + bad + "\nmessages:\n  M:\n    payload:\n" +
 		"      u: {id: 0, type: union, oneof: {$ref: '#/$defs/union/U'}}\n" +
-		"      v: {id: 1, type: array, items: {type: union, count: 2, oneof: {$ref: '#/$defs/union/U'}}}\n"
+		"      v: {id: 1, type: array, maxcount: 2, items: {type: union, oneof: {$ref: '#/$defs/union/U'}}}\n"
 	defs := count(validateString(t, src))
 	want := map[string]int{
 		"#/$defs/union/U/s/default":                    1,
@@ -894,7 +894,7 @@ func TestFloatDefaultMustBeFinite(t *testing.T) {
 
 func TestFloatArrayDefaultElementMustBeFinite(t *testing.T) {
 	schema := func(typ, def string) string {
-		return "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, items: {type: " + typ + ", count: 2}, default: " + def + "}\n"
+		return "version: 1\nmessages:\n  M:\n    payload:\n      a: {id: 0, type: array, maxcount: 2, items: {type: " + typ + "}, default: " + def + "}\n"
 	}
 	for _, typ := range []string{"fp32", "fp64"} {
 		for _, def := range []string{"[.nan, 1.0]", "[1.0, .inf]", "[-.inf, 1.0]"} {

@@ -443,7 +443,7 @@ class Choice__DefaultTiny {
   }
   bool get hasNum => _which == numId;
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get e_arr => _which == e_arrId ? _e_arr! : sofab.InlineInt64Array(0, range: const sofab.ElemRange(-128, 127));
   bool get hasEArr => _which == e_arrId;
   sofab.InlineInt64Array mutableEArr() {
@@ -458,7 +458,7 @@ class Choice__DefaultTiny {
     return s;
   }
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get b_arr => _which == b_arrId ? _b_arr! : sofab.InlineInt64Array(0);
   bool get hasBArr => _which == b_arrId;
   sofab.InlineInt64Array mutableBArr() {
@@ -489,10 +489,10 @@ class Choice__DefaultTiny {
         if (_num_ < 0 || _num_ > 255) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'num: outside its declared width'); e.writeUnsigned(5, _num_);
       case e_arrId:
         final v = _e_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over count 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over maxcount 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
       case b_arrId:
         final v = _b_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over count 2'); e.writeUnsignedArray(7, v.storage, v.length);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over maxcount 2'); e.writeUnsignedArray(7, v.storage, v.length);
     }
   }
 
@@ -633,7 +633,7 @@ class Choice__DefaultShort {
   }
   bool get hasNum => _which == numId;
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get e_arr => _which == e_arrId ? _e_arr! : sofab.InlineInt64Array(0, range: const sofab.ElemRange(-128, 127));
   bool get hasEArr => _which == e_arrId;
   sofab.InlineInt64Array mutableEArr() {
@@ -648,7 +648,7 @@ class Choice__DefaultShort {
     return s;
   }
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get b_arr => _which == b_arrId ? _b_arr! : sofab.InlineInt64Array(0);
   bool get hasBArr => _which == b_arrId;
   sofab.InlineInt64Array mutableBArr() {
@@ -679,10 +679,10 @@ class Choice__DefaultShort {
         if (_num_ < 0 || _num_ > 255) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'num: outside its declared width'); e.writeUnsigned(5, _num_);
       case e_arrId:
         final v = _e_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over count 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over maxcount 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
       case b_arrId:
         final v = _b_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over count 2'); e.writeUnsignedArray(7, v.storage, v.length);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over maxcount 2'); e.writeUnsignedArray(7, v.storage, v.length);
     }
   }
 
@@ -823,7 +823,7 @@ class Choice__DefaultPick {
   }
   bool get hasNum => _which == numId;
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get e_arr => _which == e_arrId ? _e_arr! : sofab.InlineInt64Array(0, range: const sofab.ElemRange(-128, 127));
   bool get hasEArr => _which == e_arrId;
   sofab.InlineInt64Array mutableEArr() {
@@ -838,7 +838,7 @@ class Choice__DefaultPick {
     return s;
   }
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get b_arr => _which == b_arrId ? _b_arr! : sofab.InlineInt64Array(0);
   bool get hasBArr => _which == b_arrId;
   sofab.InlineInt64Array mutableBArr() {
@@ -869,10 +869,10 @@ class Choice__DefaultPick {
         if (_num_ < 0 || _num_ > 255) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'num: outside its declared width'); e.writeUnsigned(5, _num_);
       case e_arrId:
         final v = _e_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over count 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over maxcount 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
       case b_arrId:
         final v = _b_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over count 2'); e.writeUnsignedArray(7, v.storage, v.length);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over maxcount 2'); e.writeUnsignedArray(7, v.storage, v.length);
     }
   }
 
@@ -1013,7 +1013,7 @@ class Choice__DefaultFlags {
   }
   bool get hasNum => _which == numId;
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get e_arr => _which == e_arrId ? _e_arr! : sofab.InlineInt64Array(0, range: const sofab.ElemRange(-128, 127));
   bool get hasEArr => _which == e_arrId;
   sofab.InlineInt64Array mutableEArr() {
@@ -1028,7 +1028,7 @@ class Choice__DefaultFlags {
     return s;
   }
 
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   sofab.InlineInt64Array get b_arr => _which == b_arrId ? _b_arr! : sofab.InlineInt64Array(0);
   bool get hasBArr => _which == b_arrId;
   sofab.InlineInt64Array mutableBArr() {
@@ -1059,10 +1059,10 @@ class Choice__DefaultFlags {
         if (_num_ < 0 || _num_ > 255) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'num: outside its declared width'); e.writeUnsigned(5, _num_);
       case e_arrId:
         final v = _e_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over count 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_arr: over maxcount 2'); e.writeSignedArrayInRange(6, v.storage, v.length, -128, 127);
       case b_arrId:
         final v = _b_arr!;
-        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over count 2'); e.writeUnsignedArray(7, v.storage, v.length);
+        if (v.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_arr: over maxcount 2'); e.writeUnsignedArray(7, v.storage, v.length);
     }
   }
 
@@ -1267,7 +1267,7 @@ class Names {
   int names_kind = 0;
   int word = 4;
   int opts = 0;
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array words = sofab.InlineInt64Array(2, range: const sofab.ElemRange(-128, 127))..assign(_wordsDefault);
   static final Int64List _wordsDefault = Int64List.fromList(const <int>[1, 2]);
 
@@ -1277,7 +1277,7 @@ class Names {
     if (names_kind != 0) { if (names_kind < -128 || names_kind > 127) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'names_kind: outside its declared width'); e.writeSigned(2, names_kind); }
     if (word != 4) { if (word < -128 || word > 127) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'word: outside its declared width'); e.writeSigned(3, word); }
     if (opts != 0) { if ((opts & ~0xff) != 0) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'opts: outside its declared width'); e.writeUnsigned(4, opts); }
-    if (!_prefixEq(words.storage, words.length, _wordsDefault)) { if (words.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'words: over count 2'); e.writeSignedArrayInRange(5, words.storage, words.length, -128, 127); }
+    if (!_prefixEq(words.storage, words.length, _wordsDefault)) { if (words.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'words: over maxcount 2'); e.writeSignedArrayInRange(5, words.storage, words.length, -128, 127); }
   }
 
   /// Restores every field to its declared default, in place.
@@ -1313,7 +1313,7 @@ class Names {
   /// conformant value fits.
   ///
   /// A value past what the schema declares -- a string or blob longer than its
-  /// `maxlen` in UTF-8 bytes, an array longer than its `count`, an integer,
+  /// `maxlen` in UTF-8 bytes, an array longer than its `maxcount`, an integer,
   /// enum or bitfield (a field or an array element) outside its declared
   /// width -- throws
   /// [sofab.SofabException] (`invalidArgument`); nothing is returned, and the
@@ -1483,52 +1483,52 @@ class Positions {
   /// Deprecated.
   @Deprecated('retained for backward compatibility only')
   int b_in_old = 4096;
-  /// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ea_dflt = sofab.InlineInt64Array(4, range: const sofab.ElemRange(-128, 127))..assign(_ea_dfltDefault);
   static final Int64List _ea_dfltDefault = Int64List.fromList(const <int>[-128, 127, 0]);
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ea_wide = sofab.InlineInt64Array(2, range: const sofab.ElemRange(-2147483648, 2147483647))..assign(_ea_wideDefault);
   static final Int64List _ea_wideDefault = Int64List.fromList(const <int>[-2147483648, 2147483647]);
-  /// Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ea_short = sofab.InlineInt64Array(3, range: const sofab.ElemRange(-32768, 32767));
-  /// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ea_in = sofab.InlineInt64Array(3, range: const sofab.ElemRange(-32768, 32767))..assign(_ea_inDefault);
   static final Int64List _ea_inDefault = Int64List.fromList(const <int>[300]);
-  /// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ba_dflt = sofab.InlineInt64Array(4)..assign(_ba_dfltDefault);
   static final Int64List _ba_dfltDefault = Int64List.fromList(const <int>[0, 1, 4294967296, 0x8000000000000000]);
-  /// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ba_16 = sofab.InlineInt64Array(3, range: const sofab.ElemRange(0, 65535))..assign(_ba_16Default);
   static final Int64List _ba_16Default = Int64List.fromList(const <int>[256, 32768, 33024]);
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ba_none = sofab.InlineInt64Array(2, range: const sofab.ElemRange(0, 255));
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array ba_in = sofab.InlineInt64Array(2, range: const sofab.ElemRange(0, 4294967295))..assign(_ba_inDefault);
   static final Int64List _ba_inDefault = Int64List.fromList(const <int>[1048578]);
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<sofab.InlineInt64Array> e_rows = <sofab.InlineInt64Array>[];
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<sofab.InlineInt64Array> b_rows = <sofab.InlineInt64Array>[];
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<List<sofab.InlineInt64Array>> e_cube = <List<sofab.InlineInt64Array>>[];
   Holder holder = Holder();
   Positions_InlineS inline_s = Positions_InlineS();
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<Holder> holders = <Holder>[];
   Choice__DefaultTiny u_tiny = Choice__DefaultTiny();
   Choice__DefaultPick u_pick = Choice__DefaultPick();
   Choice__DefaultFlags u_flags = Choice__DefaultFlags();
   Positions_UInline u_inline = Positions_UInline();
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<Choice__DefaultShort> u_list = <Choice__DefaultShort>[];
   /// described, not deprecated
   int e_doc = 1;
   /// described, not deprecated
   int b_doc = 0;
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<List<sofab.InlineInt64Array>> b_cube = <List<sofab.InlineInt64Array>>[];
   Outer outer = Outer();
-  /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
   List<Choice__DefaultFlags> u_blist = <Choice__DefaultFlags>[];
 
   void serialize(sofab.Encoder e) {
@@ -1539,38 +1539,38 @@ class Positions {
     if (b != 0) { if ((b & ~0xffffffff) != 0) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b: outside its declared width'); e.writeUnsigned(4, b); }
     if (b_old != -9223372034707292159) { e.writeUnsigned(5, b_old); }
     if (b_in_old != 4096) { if ((b_in_old & ~0xffff) != 0) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_in_old: outside its declared width'); e.writeUnsigned(6, b_in_old); }
-    if (!_prefixEq(ea_dflt.storage, ea_dflt.length, _ea_dfltDefault)) { if (ea_dflt.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_dflt: over count 4'); e.writeSignedArrayInRange(7, ea_dflt.storage, ea_dflt.length, -128, 127); }
-    if (!_prefixEq(ea_wide.storage, ea_wide.length, _ea_wideDefault)) { if (ea_wide.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_wide: over count 2'); e.writeSignedArrayInRange(8, ea_wide.storage, ea_wide.length, -2147483648, 2147483647); }
-    if (ea_short.length != 0) { if (ea_short.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_short: over count 3'); e.writeSignedArrayInRange(9, ea_short.storage, ea_short.length, -32768, 32767); }
-    if (!_prefixEq(ea_in.storage, ea_in.length, _ea_inDefault)) { if (ea_in.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_in: over count 3'); e.writeSignedArrayInRange(10, ea_in.storage, ea_in.length, -32768, 32767); }
-    if (!_prefixEq(ba_dflt.storage, ba_dflt.length, _ba_dfltDefault)) { if (ba_dflt.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_dflt: over count 4'); e.writeUnsignedArray(11, ba_dflt.storage, ba_dflt.length); }
-    if (!_prefixEq(ba_16.storage, ba_16.length, _ba_16Default)) { if (ba_16.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_16: over count 3'); e.writeUnsignedArrayInRange(12, ba_16.storage, ba_16.length, 0, 65535); }
-    if (ba_none.length != 0) { if (ba_none.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_none: over count 2'); e.writeUnsignedArrayInRange(13, ba_none.storage, ba_none.length, 0, 255); }
-    if (!_prefixEq(ba_in.storage, ba_in.length, _ba_inDefault)) { if (ba_in.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_in: over count 2'); e.writeUnsignedArrayInRange(14, ba_in.storage, ba_in.length, 0, 4294967295); }
-    if (e_rows.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_rows: over count 2');
+    if (!_prefixEq(ea_dflt.storage, ea_dflt.length, _ea_dfltDefault)) { if (ea_dflt.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_dflt: over maxcount 4'); e.writeSignedArrayInRange(7, ea_dflt.storage, ea_dflt.length, -128, 127); }
+    if (!_prefixEq(ea_wide.storage, ea_wide.length, _ea_wideDefault)) { if (ea_wide.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_wide: over maxcount 2'); e.writeSignedArrayInRange(8, ea_wide.storage, ea_wide.length, -2147483648, 2147483647); }
+    if (ea_short.length != 0) { if (ea_short.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_short: over maxcount 3'); e.writeSignedArrayInRange(9, ea_short.storage, ea_short.length, -32768, 32767); }
+    if (!_prefixEq(ea_in.storage, ea_in.length, _ea_inDefault)) { if (ea_in.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ea_in: over maxcount 3'); e.writeSignedArrayInRange(10, ea_in.storage, ea_in.length, -32768, 32767); }
+    if (!_prefixEq(ba_dflt.storage, ba_dflt.length, _ba_dfltDefault)) { if (ba_dflt.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_dflt: over maxcount 4'); e.writeUnsignedArray(11, ba_dflt.storage, ba_dflt.length); }
+    if (!_prefixEq(ba_16.storage, ba_16.length, _ba_16Default)) { if (ba_16.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_16: over maxcount 3'); e.writeUnsignedArrayInRange(12, ba_16.storage, ba_16.length, 0, 65535); }
+    if (ba_none.length != 0) { if (ba_none.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_none: over maxcount 2'); e.writeUnsignedArrayInRange(13, ba_none.storage, ba_none.length, 0, 255); }
+    if (!_prefixEq(ba_in.storage, ba_in.length, _ba_inDefault)) { if (ba_in.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'ba_in: over maxcount 2'); e.writeUnsignedArrayInRange(14, ba_in.storage, ba_in.length, 0, 4294967295); }
+    if (e_rows.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_rows: over maxcount 2');
     e.beginSequenceLazy(15);
     for (var _i0 = 0; _i0 < e_rows.length; _i0++) {
       final _e0 = e_rows[_i0];
-      if (_e0.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_rows: element over count 2');
+      if (_e0.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_rows: element over maxcount 2');
       if (_e0.length != 0 || _i0 == e_rows.length - 1) e.writeSignedArrayInRange(_i0, _e0.storage, _e0.length, -32768, 32767);
     }
     e.endSequence();
-    if (b_rows.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_rows: over count 2');
+    if (b_rows.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_rows: over maxcount 2');
     e.beginSequenceLazy(16);
     for (var _i0 = 0; _i0 < b_rows.length; _i0++) {
       final _e0 = b_rows[_i0];
-      if (_e0.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_rows: element over count 2');
+      if (_e0.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_rows: element over maxcount 2');
       if (_e0.length != 0 || _i0 == b_rows.length - 1) e.writeUnsignedArray(_i0, _e0.storage, _e0.length);
     }
     e.endSequence();
-    if (e_cube.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_cube: over count 2');
+    if (e_cube.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_cube: over maxcount 2');
     e.beginSequenceLazy(17);
     for (var _i0 = 0; _i0 < e_cube.length; _i0++) {
-      if (e_cube[_i0].length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'e_cube[$_i0]: over count 2');
+      if (e_cube[_i0].length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'e_cube[$_i0]: over maxcount 2');
       e.beginSequenceLazy(_i0);
       for (var _i1 = 0; _i1 < e_cube[_i0].length; _i1++) {
         final _e1 = e_cube[_i0][_i1];
-        if (_e1.length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'e_cube[$_i0]: element over count 2');
+        if (_e1.length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'e_cube[$_i0]: element over maxcount 2');
         if (_e1.length != 0 || _i1 == e_cube[_i0].length - 1) e.writeSignedArrayInRange(_i1, _e1.storage, _e1.length, -128, 127);
       }
       if (_i0 == e_cube.length - 1) { e.endSequenceKeep(); } else { e.endSequence(); }
@@ -1578,7 +1578,7 @@ class Positions {
     e.endSequence();
     e.beginSequenceLazy(18); holder.serialize(e); e.endSequence();
     e.beginSequenceLazy(19); inline_s.serialize(e); e.endSequence();
-    if (holders.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'holders: over count 2');
+    if (holders.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'holders: over maxcount 2');
     e.beginSequenceLazy(20);
     for (var _i0 = 0; _i0 < holders.length; _i0++) {
       e.beginSequenceLazy(_i0); holders[_i0].serialize(e);
@@ -1589,7 +1589,7 @@ class Positions {
     e.beginSequenceLazy(22); u_pick.serialize(e); e.endSequence();
     e.beginSequenceLazy(23); u_flags.serialize(e); e.endSequence();
     e.beginSequenceLazy(24); u_inline.serialize(e); e.endSequence();
-    if (u_list.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'u_list: over count 2');
+    if (u_list.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'u_list: over maxcount 2');
     e.beginSequenceLazy(25);
     for (var _i0 = 0; _i0 < u_list.length; _i0++) {
       e.beginSequenceLazy(_i0); u_list[_i0].serialize(e);
@@ -1598,21 +1598,21 @@ class Positions {
     e.endSequence();
     if (e_doc != 1) { if (e_doc < -128 || e_doc > 127) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'e_doc: outside its declared width'); e.writeSigned(26, e_doc); }
     if (b_doc != 0) { if ((b_doc & ~0xff) != 0) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_doc: outside its declared width'); e.writeUnsigned(27, b_doc); }
-    if (b_cube.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_cube: over count 2');
+    if (b_cube.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'b_cube: over maxcount 2');
     e.beginSequenceLazy(28);
     for (var _i0 = 0; _i0 < b_cube.length; _i0++) {
-      if (b_cube[_i0].length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'b_cube[$_i0]: over count 2');
+      if (b_cube[_i0].length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'b_cube[$_i0]: over maxcount 2');
       e.beginSequenceLazy(_i0);
       for (var _i1 = 0; _i1 < b_cube[_i0].length; _i1++) {
         final _e1 = b_cube[_i0][_i1];
-        if (_e1.length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'b_cube[$_i0]: element over count 2');
+        if (_e1.length > 2) throw sofab.SofabException(sofab.SofabError.invalidArgument, 'b_cube[$_i0]: element over maxcount 2');
         if (_e1.length != 0 || _i1 == b_cube[_i0].length - 1) e.writeUnsignedArrayInRange(_i1, _e1.storage, _e1.length, 0, 65535);
       }
       if (_i0 == b_cube.length - 1) { e.endSequenceKeep(); } else { e.endSequence(); }
     }
     e.endSequence();
     e.beginSequenceLazy(29); outer.serialize(e); e.endSequence();
-    if (u_blist.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'u_blist: over count 2');
+    if (u_blist.length > 2) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'u_blist: over maxcount 2');
     e.beginSequenceLazy(30);
     for (var _i0 = 0; _i0 < u_blist.length; _i0++) {
       e.beginSequenceLazy(_i0); u_blist[_i0].serialize(e);
@@ -1679,7 +1679,7 @@ class Positions {
   /// conformant value fits.
   ///
   /// A value past what the schema declares -- a string or blob longer than its
-  /// `maxlen` in UTF-8 bytes, an array longer than its `count`, an integer,
+  /// `maxlen` in UTF-8 bytes, an array longer than its `maxcount`, an integer,
   /// enum or bitfield (a field or an array element) outside its declared
   /// width -- throws
   /// [sofab.SofabException] (`invalidArgument`); nothing is returned, and the
@@ -2018,7 +2018,7 @@ class Widths {
   /// conformant value fits.
   ///
   /// A value past what the schema declares -- a string or blob longer than its
-  /// `maxlen` in UTF-8 bytes, an array longer than its `count`, an integer,
+  /// `maxlen` in UTF-8 bytes, an array longer than its `maxcount`, an integer,
   /// enum or bitfield (a field or an array element) outside its declared
   /// width -- throws
   /// [sofab.SofabException] (`invalidArgument`); nothing is returned, and the

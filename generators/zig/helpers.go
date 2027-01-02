@@ -138,7 +138,7 @@ func bitfieldBacking(nt *ir.NamedType) string {
 }
 
 // fixedNativeArray reports whether an array field is a native-element array
-// with a declared `count: N` -- the case that lowers to the inline
+// with a declared `maxcount: N` -- the case that lowers to the inline
 // sofab.FixedArray(T, N) (stack, allocation-free) instead of a heap slice.
 // Returns the element Zig type and N.
 //
@@ -240,7 +240,7 @@ func (g *gen) zigFieldDefault(f *ir.Field) string {
 		// stay the EMPTY slice -- which is what makes their dropping closer correct
 		// (§2).
 		//
-		// A declared `count: N` adds nothing here: it is a CAPACITY, never a length
+		// A declared `maxcount: N` adds nothing here: it is a CAPACITY, never a length
 		// (MESSAGE_SPEC §3), so a fresh count:N array is the EMPTY array -- not N
 		// element defaults -- and a `default` shorter than N stands for itself
 		// rather than being padded out to N.
@@ -289,13 +289,13 @@ func zigElemLit(elem ir.Kind, v any) string {
 	}
 }
 
-// zigFixedArrayDefault renders the initializer of a `count: N` native array,
+// zigFixedArrayDefault renders the initializer of a `maxcount: N` native array,
 // i.e. of a sofab.FixedArray(T, N).
 //
 // The VALUE is the declared `default` exactly as written, and its length is that
-// default's element count, never N. A declared `count: N` is a capacity, not a
+// default's element count, never N. A declared `maxcount: N` is a capacity, not a
 // length (MESSAGE_SPEC §3), so a short default stands for itself instead of
-// being padded out to N -- with `default: [1, 2]` on `count: 5` the field's
+// being padded out to N -- with `default: [1, 2]` on `maxcount: 5` the field's
 // value is the 2-element array [1, 2], which is also what its omit test compares
 // against and what an absent field decodes back to.
 //

@@ -25,6 +25,7 @@ A definition document has this top level (it must contain `$defs`, `messages`, o
 ```yaml
 version: 1            # const 1
 $defs:                # optional: reusable, $ref-able definitions
+  type:     { <Name>: { type: <type>, ... } }   # numbers, boolean, string, blob, array
   struct:   { <Name>: { <field>: {...} } }
   union:    { <Name>: { <option>: {...} } }
   enum:     { <Name>: { <KEY>: <int> | { value: <int>, description: "" } } }
@@ -67,18 +68,83 @@ rejected rather than ignored.
 | `boolean` | optional `default` |
 | `string` | optional `maxlen`, optional `default` |
 | `blob` | optional `maxlen`; `default` is base64, and `""` is the empty blob |
-| `array` | `items: { type, count?, ... }`; element `type` ∈ numeric primitives, `string`, `blob`, **`enum` / `boolean` / `bitfield`**, or the composites **`struct` / `union` / `array`** (nested, recursive). `count` is the capacity and is **optional** (required only by no-heap targets, like `maxlen`); composite/enum/bitfield elements carry their own `fields` / `oneof` / `items` / `enum` / `bits`. `items.maxlen` only for string/blob elements. Optional `unit` / `decimals` on the field itself, gated by the leaf element type (see below) |
+| `array` | `items` describes one element, optional `maxcount` says how many the array holds at most (required only by no-heap targets, like `maxlen`), optional `default`, optional `unit` / `decimals` (see below). See [Arrays](#arrays) |
 | `enum` | inline map or `{ $ref }`; values are **signed 32-bit** and may be negative (signed zig-zag varint on the wire — see below); `default` must match a value |
 | `bitfield` | inline `bits` map or `{ $ref }`; each flag has `pos` 0–63 + optional `default` |
 | `struct` | nested; `fields:` inline or `{ $ref }`; recursive |
 | `union` | `oneof:` inline or `{ $ref }`, at least one option; optional `default_id` — the option a fresh union holds; **omitted, it is the option with the lowest id**. A `string`/`blob`/`array` option takes no non-empty `default` (see [§7.1](#71-union-options)) |
 
-Besides types, a `$ref` may stand for a whole `payload` (`payload: { $ref:
-'#/$defs/struct/Motor' }` — the message carries that struct's fields) or for a
-single field (`on: { $ref: '#/$defs/struct/Motor/enabled' }` — a copy of that
-field definition, including its `id`, under the key `on`). Both are checked
-after dereferencing, like every `$ref`; the ids of the expanded fields must be
-unique in their scope.
+### Arrays
+
+`items` describes **one element**; `maxcount` stands beside it and belongs to the
+**array**. The array holds `0 .. maxcount` elements, and its length is what a
+message carries; without a `maxcount` it is unbounded.
+
+```yaml
+samples:              # up to 8 numbers
+  id: 0
+  type: array
+  maxcount: 8
+  items: { type: u16 }
+
+names:                # up to 4 strings of up to 16 bytes each
+  id: 1
+  type: array
+  maxcount: 4
+  items: { type: string, maxlen: 16 }
+
+matrix:               # up to 2 rows of up to 3 numbers each
+  id: 2
+  type: array
+  maxcount: 2         # rows
+  items:              # one row, which is an array itself
+    type: array
+    maxcount: 3       # numbers in a row
+    items: { type: fp32 }
+```
+
+The element `type` is a number, `boolean`, `string`, `blob`, `enum`, `bitfield`,
+`struct`, `union` or `array`. An element carries what its type needs, as a field
+does: `maxlen`, `enum`, `bits`, `fields`, `oneof` with `default_id`, or `maxcount`
+with `items`.
+
+### Shared definitions
+
+`$defs` holds what several fields or messages use. A `$ref` names one definition
+in it, in this file or in another one (`common.yaml#/$defs/struct/Point`).
+
+**Named types.** `$defs/type` names a number, a `boolean`, a `string`, a `blob` or
+an `array`, and a field or an array element uses it as its `type`:
+
+```yaml
+$defs:
+  type:
+    Temperature: { type: i16, unit: "°C" }
+    DeviceName:  { type: string, maxlen: 16 }
+messages:
+  HeaterStatus:
+    payload:
+      name:    { id: 0, type: { $ref: "#/$defs/type/DeviceName" } }
+      target:  { id: 1, type: { $ref: "#/$defs/type/Temperature" }, default: 20 }
+      current: { id: 2, type: { $ref: "#/$defs/type/Temperature" } }
+  HeaterSetTarget:
+    payload:
+      target:  { id: 0, type: { $ref: "#/$defs/type/Temperature" }, default: 20 }
+```
+
+- The **field** sets `id`, `default` and `deprecated`; a named type has none of
+  them. A `description` may stand in both, and the field's is used.
+- Everything else (`unit`, `decimals`, `maxlen`, `maxcount`, `items`) stands in the
+  type only.
+- The result is the same as with the type written out. The name does not appear in
+  the generated code.
+
+**The other types** are shared where their members stand: `fields: { $ref:
+"#/$defs/struct/Point" }`, `oneof: { $ref: ... }`, `enum: { $ref: ... }` and
+`bits: { $ref: ... }`. Each is one generated type, used wherever it is named.
+
+**A whole payload** may be a struct: with `payload: { $ref: "#/$defs/struct/Motor" }`
+the message carries that struct's fields.
 
 A `$defs` entry may itself be written as a `$ref` — an alias — and then carries
 the members of the definition it names: a struct's or union's fields, an enum's
@@ -92,15 +158,12 @@ or for a `$defs` struct/union entry written as a `$ref`, since both are id
 scopes of members. `type: union` with `oneof: { $ref: '#/$defs/struct/Vec2' }` is
 refused — a struct writes every non-default member where a union holds and
 writes exactly one option, so the two are different wire contracts and the
-declared one wins. A `$ref` to a single FIELD carries no category of its own:
-`{ $ref: '#/$defs/union/Shape/square' }` copies that option as a field, which is
-allowed in any id scope.
+declared one wins.
 
-A `$ref` is allowed only where this section names it: for `fields`, `oneof`,
-`enum` and `bits` (the last two must name a `$defs` type), for a whole `payload`,
-for a single field, and for a `$defs` entry. Anywhere else, such as in `items`,
-`count` or a `default`, `sofabgen` refuses it. This check runs on the document
-before dereferencing.
+A `$ref` is allowed only in the places this section names, and it must name a
+whole definition in `$defs`. Anywhere else, such as for a single field, in `items`
+or in `maxcount`, `sofabgen` refuses it. This check runs on the document before
+dereferencing.
 
 Common optional metadata on every field: `description`, `deprecated`. **`unit`
 is allowed only on the numeric types** (`u8…u64`, `i8…i64`, `fp32`, `fp64`);
@@ -119,8 +182,8 @@ require it** to size static storage — so such a backend rejects a `maxlen`-les
 applies element-wise to a `string`/`blob` **array** via `items.maxlen`: when it is
 present a fixed-storage target can size the elements inline, as a **2-D buffer**
 plus the length the wire carries (e.g. C `struct { uint8_t len; char
-data[count][maxlen+1]; }`) — `count` is the buffer's capacity, and the leading
-`len` is what lets the field hold `0 .. count` elements rather than only `count`.
+data[maxcount][maxlen+1]; }`): the leading `len` is what lets the field hold
+`0 .. maxcount` elements.
 
 Every field **requires `id`** (a uint in `0 .. 2147483647`) and `type`.
 
@@ -177,6 +240,11 @@ The POC dereferences every `$ref` (via `@apidevtools/json-schema-ref-parser`)
 shared `$defs/...` type stays a single shared generated type instead of being
 duplicated. Reproduce both halves:
 
+Before that, insert the named types: `type: { $ref: "#/$defs/type/X" }` is replaced
+by what `X` says, in the document itself. `unit` and `decimals` of a named element
+type go to the field, because an element has none of its own. No later step sees a
+named type.
+
 - validate the **resolved** document (a dangling `$ref` thus fails fast), and
 - generate from the **unresolved** document (preserve the shared-type graph).
 
@@ -189,7 +257,7 @@ these (or fails to compile them), silently dropping the checks. They are:
 | Where | Rule |
 |---|---|
 | `string` `default` | `length(default)` ≤ `maxlen` (when `maxlen` is present) |
-| `array` `default` | `length(default)` ≤ `items.count` (maxItems via `$data`; `count` is the optional capacity) |
+| `array` `default` | `length(default)` ≤ `maxcount` (maxItems via `$data`, when `maxcount` is present) |
 
 A Go/other reimplementation that can't run `$data` **must enforce these as
 explicit semantic checks** after structural validation.
@@ -259,8 +327,8 @@ ajv.addKeyword({
 > because the field is omitted at its default, which is why this is caught at
 > generate time and not by a decoder. Give the field a `default` naming one of
 > the constants, or give the enum a `0` constant. The rule binds a **field**: an
-> `array` of enum needs no counterpart, because `count` is a capacity and nothing
-> is padded to it — an array with no `default` initializes empty, never to a run
+> `array` of enum needs no counterpart, because nothing is padded to
+> `maxcount` — an array with no `default` initializes empty, never to a run
 > of zeros. A `bitfield` needs none either: its zero is the "no flags set"
 > combination and is always valid.
 
@@ -346,7 +414,7 @@ field, a union array element and a `$defs` union alike:
 |---|---|
 | `oneof: {}` | `a union holds exactly one option; "oneof" must declare at least one` |
 | `oneof: { s: { id: 1, type: string, default: "ab" } }` | `a union option of type string must not declare a non-empty default` |
-| `oneof: { a: { id: 1, type: array, items: { type: u8, count: 2 }, default: [0, 0] } }` | the same for `array` — all-zero is still not empty |
+| `oneof: { a: { id: 1, type: array, maxcount: 2, items: { type: u8 }, default: [0, 0] } }` | the same for `array` — all-zero is still not empty |
 
 Rule 2 is expressible in stock JSON Schema and the shipped schema carries it
 (`$defs/unionOption`); rule 1 is `minProperties: 1` on `$defs/union`. Both are
@@ -533,7 +601,7 @@ why it is written down here. A **YAML** reimplementation has to add it by hand, 
 every site above; there is no keyword that can carry it.
 
 Not covered, deliberately: `fp32`/`fp64` defaults (a float is the point), and
-schema *knobs* rather than defaults — `count`, `maxlen`, `decimals`, `pos`,
+schema *knobs* rather than defaults — `maxcount`, `maxlen`, `decimals`, `pos`,
 `default_id`, enum member values — which are coerced to an integer and never echoed
 into the emitted source, so their spelling cannot reach a compiler.
 
@@ -568,7 +636,7 @@ default. Measured on this tree, one generation per target, for all twelve:
   each output tree for `nonsense` and for `1e+06` finds nothing, while `docs`
   prints `[["nonsense", 1e+06]]` into `message.html`. `array<struct>` and
   `array<union>` behave identically.
-- `items: { type: string, count: 2, maxlen: 16 }, default: ["zzmarkerzz"]` and the
+- `maxcount: 2, items: { type: string, maxlen: 16 }, default: ["zzmarkerzz"]` and the
   `blob` twin — same result, and this is the half that looks like it should work,
   because a string element default *is* a plain scalar literal. It is not
   emitted either: cpp constructs `std::vector<std::string> strs = {}` (and the

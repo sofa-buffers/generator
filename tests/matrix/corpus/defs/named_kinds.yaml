@@ -110,8 +110,8 @@ $defs:
       num:   { id: 5, type: u8 }
       # arrays of both kinds as an option: bound through another path than a
       # field's array (a view over the option's storage on some targets)
-      e_arr: { id: 6, type: array, items: { type: enum, count: 2, enum: { $ref: '#/$defs/enum/Tiny' } } }
-      b_arr: { id: 7, type: array, items: { type: bitfield, count: 2, bits: { $ref: '#/$defs/bitfield/Bits64' } } }
+      e_arr: { id: 6, type: array, maxcount: 2, items: { type: enum, enum: { $ref: '#/$defs/enum/Tiny' } } }
+      b_arr: { id: 7, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Bits64' } } }
 messages:
   Widths:
     payload:
@@ -159,19 +159,19 @@ messages:
       # array elements: with a default (shorter than count, every edge) and
       # without one -- including an enum with no 0 constant, whose undefaulted
       # element still starts at 0
-      ea_dflt:   { id: 7,  type: array, items: { type: enum, count: 4, enum: { $ref: '#/$defs/enum/Tiny' } }, default: [-128, 127, 0] }
-      ea_wide:   { id: 8,  type: array, items: { type: enum, count: 2, enum: { $ref: '#/$defs/enum/Wide' } }, default: [-2147483648, 2147483647] }
-      ea_short:  { id: 9,  type: array, items: { type: enum, count: 3, enum: { $ref: '#/$defs/enum/Short' } } }
-      ea_in:     { id: 10, type: array, items: { type: enum, count: 3, enum: { L: -300, H: 300 } }, default: [300] }
-      ba_dflt:   { id: 11, type: array, items: { type: bitfield, count: 4, bits: { $ref: '#/$defs/bitfield/Bits64' } }, default: [0, 1, 4294967296, 9223372036854775808] }
-      ba_16:     { id: 12, type: array, items: { type: bitfield, count: 3, bits: { $ref: '#/$defs/bitfield/Bits16' } }, default: [256, 32768, 33024] }
-      ba_none:   { id: 13, type: array, items: { type: bitfield, count: 2, bits: { $ref: '#/$defs/bitfield/Nothing' } } }
-      ba_in:     { id: 14, type: array, items: { type: bitfield, count: 2, bits: { lo: { pos: 1 }, hi: { pos: 20 } } }, default: [1048578] }
+      ea_dflt:   { id: 7,  type: array, maxcount: 4, items: { type: enum, enum: { $ref: '#/$defs/enum/Tiny' } }, default: [-128, 127, 0] }
+      ea_wide:   { id: 8,  type: array, maxcount: 2, items: { type: enum, enum: { $ref: '#/$defs/enum/Wide' } }, default: [-2147483648, 2147483647] }
+      ea_short:  { id: 9,  type: array, maxcount: 3, items: { type: enum, enum: { $ref: '#/$defs/enum/Short' } } }
+      ea_in:     { id: 10, type: array, maxcount: 3, items: { type: enum, enum: { L: -300, H: 300 } }, default: [300] }
+      ba_dflt:   { id: 11, type: array, maxcount: 4, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Bits64' } }, default: [0, 1, 4294967296, 9223372036854775808] }
+      ba_16:     { id: 12, type: array, maxcount: 3, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Bits16' } }, default: [256, 32768, 33024] }
+      ba_none:   { id: 13, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Nothing' } } }
+      ba_in:     { id: 14, type: array, maxcount: 2, items: { type: bitfield, bits: { lo: { pos: 1 }, hi: { pos: 20 } } }, default: [1048578] }
       # rows: a matrix of each kind, and an inline enum three levels down
-      e_rows:    { id: 15, type: array, items: { type: array, count: 2, items: { type: enum, count: 2, enum: { $ref: '#/$defs/enum/Short' } } } }
-      b_rows:    { id: 16, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 2, bits: { $ref: '#/$defs/bitfield/Bits64' } } } }
-      e_cube:    { id: 17, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: enum, count: 2, enum: { U: -1, V: 1 } } } } }
-      b_cube:    { id: 28, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: bitfield, count: 2, bits: { lo: { pos: 0 }, hi: { pos: 9 } } } } } }
+      e_rows:    { id: 15, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: enum, enum: { $ref: '#/$defs/enum/Short' } } } }
+      b_rows:    { id: 16, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Bits64' } } } }
+      e_cube:    { id: 17, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: enum, enum: { U: -1, V: 1 } } } } }
+      b_cube:    { id: 28, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: bitfield, bits: { lo: { pos: 0 }, hi: { pos: 9 } } } } } }
       # struct members: a $defs struct (with inline types inside), an inline
       # struct carrying both kinds inline, and a struct-array element's member
       holder:    { id: 18, type: struct, fields: { $ref: '#/$defs/struct/Holder' } }
@@ -181,7 +181,7 @@ messages:
         fields:
           tone: { id: 0, type: enum, enum: { DARK: -2, LIGHT: 2 }, default: 2 }
           caps: { id: 1, type: bitfield, bits: { up: { pos: 15, default: true } } }
-      holders:   { id: 20, type: array, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/Holder' } } }
+      holders:   { id: 20, type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/Holder' } } }
       outer:     { id: 29, type: struct, fields: { $ref: '#/$defs/struct/Outer' } }
       # union options: the default option is a $defs enum, an inline enum and a
       # bitfield in turn (three split variants of Choice)
@@ -198,8 +198,8 @@ messages:
           inb: { id: 1, type: bitfield, bits: { t: { pos: 63, default: true } } }
           ine: { id: 2, type: enum, enum: { M: -7, N: 7 }, default: 7 }
       # a union inside an array, its default option an enum, then a bitfield
-      u_list:    { id: 25, type: array, items: { type: union, count: 2, default_id: 1, oneof: { $ref: '#/$defs/union/Choice' } } }
-      u_blist:   { id: 30, type: array, items: { type: union, count: 2, default_id: 4, oneof: { $ref: '#/$defs/union/Choice' } } }
+      u_list:    { id: 25, type: array, maxcount: 2, items: { type: union, default_id: 1, oneof: { $ref: '#/$defs/union/Choice' } } }
+      u_blist:   { id: 30, type: array, maxcount: 2, items: { type: union, default_id: 4, oneof: { $ref: '#/$defs/union/Choice' } } }
   Names:
     payload:
       # a field named exactly like the $defs type it carries
@@ -210,4 +210,4 @@ messages:
       # reserved constant and flag names
       word:  { id: 3, type: enum, enum: { $ref: '#/$defs/enum/Word' }, default: 4 }
       opts:  { id: 4, type: bitfield, bits: { $ref: '#/$defs/bitfield/Opts' } }
-      words: { id: 5, type: array, items: { type: enum, count: 2, enum: { $ref: '#/$defs/enum/Word' } }, default: [1, 2] }
+      words: { id: 5, type: array, maxcount: 2, items: { type: enum, enum: { $ref: '#/$defs/enum/Word' } }, default: [1, 2] }

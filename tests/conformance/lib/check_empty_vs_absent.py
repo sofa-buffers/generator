@@ -61,7 +61,7 @@ and a struct whose child is such an array. An array of string, blob, struct, uni
 or array takes no default at all (validator), so "empty != absent" is not
 observable for them on a plain field and they are not here.
 
-Every field is declared twice: bounded (`count:` / `maxlen:`) and, unless
+Every field is declared twice: bounded (`maxcount:` / `maxlen:`) and, unless
 `--bounded-only`, with its bound left open -- the unbounded form is a different
 container in most backends. `--bounded-only` is for a profile with no heap to hold
 one (C, C++ over the C corelib, Rust no_std without `allow_dynamic`).
@@ -171,23 +171,20 @@ def fields(kinds, bounded_only=False):
 
     variants = ((True, ""),) if bounded_only else ((True, ""), (False, "d_"))
     for bounded, pre in variants:
+        cap = f"maxcount: {CAP}, " if bounded else ""
         for k in kinds:
             items, default, wire = KINDS[k]
-            if bounded:
-                items = items[:-1].rstrip() + f", count: {CAP} }}"
             add(pre + "a_" + k,
-                f"type: array, items: {items}, default: {json.dumps(default)}",
+                f"type: array, {cap}items: {items}, default: {json.dumps(default)}",
                 default, [], lambda i, w=wire: empty_array_bytes(i, w), k in BYTE_KINDS)
-        cap = f", maxlen: {MAXLEN}" if bounded else ""
-        add(pre + "s", f'type: string{cap}, default: "{STR_DEFAULT}"',
+        maxlen = f", maxlen: {MAXLEN}" if bounded else ""
+        add(pre + "s", f'type: string{maxlen}, default: "{STR_DEFAULT}"',
             STR_DEFAULT, "", lambda i: header(i, WT_LENGTH) + bytes([LEN_STRING]))
-        add(pre + "bl", f'type: blob{cap}, default: "{BLOB_DEFAULT_B64}"',
+        add(pre + "bl", f'type: blob{maxlen}, default: "{BLOB_DEFAULT_B64}"',
             BLOB_DEFAULT, b"", lambda i: header(i, WT_LENGTH) + bytes([LEN_BLOB]), True)
         child = KINDS[STRUCT_CHILD][0]
-        if bounded:
-            child = child[:-1].rstrip() + f", count: {CAP} }}"
         add(pre + "st",
-            "type: struct, fields: { v: { id: 0, type: array, items: " + child
+            "type: struct, fields: { v: { id: 0, type: array, " + cap + "items: " + child
             + f", default: {json.dumps(STRUCT_CHILD_DEFAULT)} }} }}",
             {"v": STRUCT_CHILD_DEFAULT}, {"v": []},
             lambda i: header(i, WT_SEQ_BEGIN) + empty_array_bytes(0, "u") + bytes([SEQ_END]))

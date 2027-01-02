@@ -62,7 +62,7 @@ func cfgBoolDefault(cfg map[string]any, key string, dflt bool) bool {
 //
 // The bound is mandatory in BOTH storage modes: allow_dynamic chooses the
 // container a *bounded* field lives in, never whether a bound is needed. That is
-// what keeps one schema valid for every no_std target — same maxlen/count, same
+// what keeps one schema valid for every no_std target — same maxlen/maxcount, same
 // wire bytes, only the storage differs — so the switch can be flipped per device
 // without touching the schema.
 func (g *gen) checkBounded(s *ir.Schema) error {
@@ -92,7 +92,7 @@ func (g *gen) checkField(owner string, f *ir.Field, seen map[string]bool, walk f
 		}
 	case ir.KindArray:
 		if !f.HasCount {
-			return fmt.Errorf("rs-no-std: array field %q of %q has no count; add a count. The bound is required in both storage modes (use corelib: rs for genuinely unbounded fields)", f.Name, owner)
+			return fmt.Errorf("rs-no-std: array field %q of %q has no maxcount; add one. The bound is required in both storage modes (use corelib: rs for genuinely unbounded fields)", f.Name, owner)
 		}
 		if (f.Elem == ir.KindString || f.Elem == ir.KindBlob) && !f.ElemMaxHas {
 			return fmt.Errorf("rs-no-std: %s-array field %q of %q has no element maxlen; add items.maxlen. The bound is required in both storage modes (use corelib: rs for genuinely unbounded fields)", kindName(f.Elem), f.Name, owner)
@@ -153,9 +153,9 @@ func (g *gen) rustFieldDefault(f *ir.Field) string {
 		// A native scalar array is a leaf: materialize its schema default so an
 		// omitted default array reconstructs correctly.
 		//
-		// A declared `count: N` materializes NOTHING. It is a CAPACITY, not a
+		// A declared `maxcount: N` materializes NOTHING. It is a CAPACITY, not a
 		// length (MESSAGE_SPEC §3): it sizes the container's capacity and bounds
-		// the decode, but it never adds elements, so a fresh `count: N` array --
+		// the decode, but it never adds elements, so a fresh `maxcount: N` array --
 		// native or wrapper -- is the EMPTY array, and a declared `default`
 		// shorter than N stands exactly as written rather than being padded out
 		// to N. That is also what the field's omit test compares against, and
@@ -185,7 +185,7 @@ func (g *gen) rustFieldDefault(f *ir.Field) string {
 // list (comma-joined, no brackets); ("", false) when there is no default.
 // Element literals are unconstrained and infer to the field's element type.
 //
-// It is NOT padded out to a declared `count: N`: that is a capacity, not a
+// It is NOT padded out to a declared `maxcount: N`: that is a capacity, not a
 // length (MESSAGE_SPEC §3), so the default stands exactly as written -- and so
 // does the value it is compared against, which is what keeps a length-N all-zero
 // array distinct from the empty one.
@@ -363,7 +363,7 @@ func rustFloat(v any) string {
 	return s
 }
 
-// Native `count: N` arrays deliberately have NO inline `[T; N]` storage. `count`
+// Native `maxcount: N` arrays deliberately have NO inline `[T; N]` storage. `maxcount`
 // is a capacity, not a length (MESSAGE_SPEC §3): a field holds 0..N elements and
 // the wire count M IS its length, which a Rust array of exactly N cannot express
 // -- it would round-trip a 3-element message into a 5-element value. Every native

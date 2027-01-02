@@ -20,16 +20,16 @@ messages:
       s:   { id: 2, type: string, maxlen: 8, default: "dflt" }
       b:   { id: 3, type: blob, maxlen: 8 }
       bd:  { id: 4, type: blob, maxlen: 8, default: "AQI=" }
-      a:   { id: 6, type: array, items: { type: u16, count: 4 }, default: [1, 2] }
-      ae:  { id: 7, type: array, items: { type: u16, count: 4 }, default: [] }
-      an:  { id: 8, type: array, items: { type: i32, count: 4 } }
-      sa:  { id: 9, type: array, items: { type: string, count: 4, maxlen: 8 } }
+      a:   { id: 6, type: array, maxcount: 4, items: { type: u16 }, default: [1, 2] }
+      ae:  { id: 7, type: array, maxcount: 4, items: { type: u16 }, default: [] }
+      an:  { id: 8, type: array, maxcount: 4, items: { type: i32 } }
+      sa:  { id: 9, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
       st:
         id: 10
         type: struct
         fields:
           x: { id: 0, type: i32, default: -3 }
-          xs: { id: 1, type: array, items: { type: u8, count: 4 } }
+          xs: { id: 1, type: array, maxcount: 4, items: { type: u8 } }
       u:
         id: 11
         type: union
@@ -37,8 +37,8 @@ messages:
         oneof:
           p: { id: 0, type: u8 }
           q: { id: 1, type: blob, maxlen: 4 }
-          r: { id: 2, type: array, items: { type: u8, count: 4 } }
-          w: { id: 3, type: array, items: { type: string, count: 2, maxlen: 4 } }
+          r: { id: 2, type: array, maxcount: 4, items: { type: u8 } }
+          w: { id: 3, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
       e:   { id: 12, type: enum, enum: { A: 0, B: 1 }, default: 1 }
       old: { id: 13, type: u32, default: 9, deprecated: true }
 `

@@ -177,7 +177,7 @@ func (l limitSet) any() bool { return l.arrayHas || l.stringHas || l.blobHas }
 // schema bound of their kind, because the caps rode into the corelib as a
 // DecodeLimits that applies GLOBALLY per decode: corelib-ts measured every fixlen
 // length and every array count against them with no schema exemption, so a cap
-// below a sibling's `maxlen`/`count` would have rejected a field the schema
+// below a sibling's `maxlen`/`maxcount` would have rejected a field the schema
 // declares perfectly legal. Keeping those decodable cost every UNBOUNDED field in
 // the message exactly that much tightness -- §9.5 records it, #388 removed it.
 // Enforced per field, where the schema is known, no raise is needed anywhere: the
@@ -699,7 +699,7 @@ func (g *gen) emitEncode(f *tsfile, name string, fields []*ir.Field) {
 		f.line("   * Encode into a buffer this call allocates and owns.")
 		f.line("   *")
 		f.line("   * The buffer is exactly `MAX_SIZE` bytes, the schema's worst case, so every")
-		f.line("   * value the schema permits fits. A value PAST a declared count, maxlen or")
+		f.line("   * value the schema permits fits. A value PAST a declared maxcount, maxlen or")
 		f.line("   * width is refused before it is written: it throws `SofabError` (ARGUMENT)")
 		f.line("   * rather than coming back clamped or short, because partial output must")
 		f.line("   * never pass for a whole message.")
@@ -729,7 +729,7 @@ func (g *gen) emitEncode(f *tsfile, name string, fields []*ir.Field) {
 	f.line("   * A field of this class is unbounded, so there is no worst-case size to hand")
 	f.line("   * the encoder. It writes through a fixed %d-byte scratch buffer that is copied", tsScratchSize)
 	f.line("   * out each time it fills: the message may be any size, and `MAX_SIZE` never")
-	f.line("   * bounds it. A value PAST a declared count, maxlen or width is refused before")
+	f.line("   * bounds it. A value PAST a declared maxcount, maxlen or width is refused before")
 	f.line("   * it is written: it throws `SofabError` (ARGUMENT).")
 	f.line("   */")
 	f.line("  encode(): Uint8Array {")
@@ -917,7 +917,7 @@ func (g *gen) floatZeroCmp(fld *ir.Field, acc string, differs bool) (string, boo
 	return fmt.Sprintf("%s === 0 && 1 / %s %s 0", acc, acc, same), true
 }
 
-// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `count: N` is a
+// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `maxcount: N` is a
 // CAPACITY, never a length (MESSAGE_SPEC §3), so it takes no part in this test: the
 // value is compared against the declared default exactly as written, with no
 // padding to N on either side, and against the empty collection when none is
@@ -1167,7 +1167,7 @@ func (g *gen) emitMarshalArray(f *tsfile, ind string, fld *ir.Field, acc string,
 	// array is a wrapper sequence, opened lazily and closed with the dropping end
 	// at depth 0 (see marshalArray), so it too vanishes when no element is written.
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written — neither side padded to N —
 	// and against the empty collection when no default is declared.
@@ -1214,7 +1214,7 @@ func (g *gen) emitMarshalArray(f *tsfile, ind string, fld *ir.Field, acc string,
 // indistinguishable from an absent one, because the decoder restores an absent id
 // from that same default. Hence: interior sparse, last always written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length (§3),
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length (§3),
 // so it can never restore an elided tail — the same test applies with or without
 // one.
 // keepAlways is emitSeqEnd's "keep the frame, unconditionally" closer choice.

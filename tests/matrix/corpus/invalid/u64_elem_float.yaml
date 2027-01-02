@@ -1,2 +1,2 @@
 version: 1
-messages: { M: { payload: { a: { id: 0, type: array, items: { type: u64, count: 2 }, default: [1000000.0] } } } }
+messages: { M: { payload: { a: { id: 0, type: array, maxcount: 2, items: { type: u64 }, default: [1000000.0] } } } }

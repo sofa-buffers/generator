@@ -11,7 +11,7 @@ import (
 // Names is a generated SofaBuffers object.
 type Names struct {
 	sofab.VisitorBase
-	// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+	// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
 	Words     []Word     `json:"words"`
 	Mode      Mode       `json:"mode"`
 	Kind      Names_Kind `json:"kind"`
@@ -182,7 +182,7 @@ func Names__EncodeOptions() []sofab.Option {
 // Encode serializes the message into a buffer this call allocates and owns.
 //
 // The buffer is exactly Names__MaxSize bytes -- the schema's worst case -- so a
-// conformant value always fits. A value filled past a declared count/maxlen
+// conformant value always fits. A value filled past a declared maxcount/maxlen
 // is refused with sofab.ErrArgument before any byte is returned.
 func (m *Names) Encode() ([]byte, error) {
 	buf := make([]byte, Names__MaxSize)

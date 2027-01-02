@@ -168,9 +168,9 @@ func TestTSWireTypeGuard(t *testing.T) {
 // (issue #142 / MESSAGE_SPEC §5.1/§7). A dynamic array keeps every index.
 func TestTSOverIndexWrapperArray(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
-		"      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }\n" +
-		"      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
+		"      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }\n" +
+		"      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
 		"      ds: { id: 3, type: array, items: { type: string } }\n"
 	files, err := (&Backend{}).Generate(schema(t, src), map[string]any{})
 	if err != nil {
@@ -236,7 +236,7 @@ func TestTSOverIndexWrapperArray(t *testing.T) {
 // (MESSAGE_SPEC §7.1). Covers scalar fields and bounded wrapper-string elements;
 // an unbounded field keeps the bare read.
 // TestTSHeaderBoundReject verifies the generator#216 / F-0032 fix: the schema
-// count/maxlen is passed into the corelib reader (readUnsignedArray(N),
+// maxcount/maxlen is passed into the corelib reader (readUnsignedArray(N),
 // readString(N)…) so an over-bound field is rejected as INVALID at the header word
 // — before the reader's own truncated-field INCOMPLETE — making INVALID dominate a
 // subsequent truncation (MESSAGE_SPEC §5.2). A dynamic (count-less) array passes no
@@ -244,8 +244,8 @@ func TestTSOverIndexWrapperArray(t *testing.T) {
 // INVALID-vs-INCOMPLETE distinction is assertable in conformance.
 func TestTSHeaderBoundReject(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      ua: { id: 0, type: array, items: { type: u32,  count: 4 } }\n" +
-		"      fa: { id: 1, type: array, items: { type: fp32, count: 3 } }\n" +
+		"      ua: { id: 0, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      fa: { id: 1, type: array, maxcount: 3, items: { type: fp32 } }\n" +
 		"      da: { id: 2, type: array, items: { type: u32 } }\n" // dynamic: no bound
 	files, err := (&Backend{}).Generate(schema(t, src), map[string]any{"emit": "project"})
 	if err != nil {
@@ -646,10 +646,10 @@ version: 1
 messages:
   m:
     payload:
-      us:   { id: 0, type: array, items: { type: u64, count: 8 } }
-      is:   { id: 1, type: array, items: { type: i64, count: 8 } }
-      ud:   { id: 2, type: array, items: { type: u64, count: 2 }, default: [1, "18446744073709551615"] }
-      rows: { id: 3, type: array, items: { type: array, count: 2, items: { type: i64, count: 2 } } }
+      us:   { id: 0, type: array, maxcount: 8, items: { type: u64 } }
+      is:   { id: 1, type: array, maxcount: 8, items: { type: i64 } }
+      ud:   { id: 2, type: array, maxcount: 2, items: { type: u64 }, default: [1, "18446744073709551615"] }
+      rows: { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: i64 } } }
       u:    { id: 4, type: u64 }
       i:    { id: 5, type: i64, default: -7 }
 `
@@ -675,7 +675,7 @@ messages:
       constructor: { id: 0, type: i64 }
   arr:
     payload:
-      constructor: { id: 0, type: array, items: { type: u64, count: 4 } }
+      constructor: { id: 0, type: array, maxcount: 4, items: { type: u64 } }
 `
 	for _, mode := range []string{"bigint", "long", "number"} {
 		out := genTSWith(t, src, map[string]any{"int64": mode})
@@ -786,7 +786,7 @@ version: 1
 messages:
   M:
     payload:
-      rows: { id: 0, type: array, items: { type: array, count: 3, items: { type: u64, count: 4 } } }
+      rows: { id: 0, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u64 } } }
       dyn:  { id: 1, type: array, items: { type: array, items: { type: i64 } } }
 `
 	big := genTSWith(t, def, map[string]any{"int64": "bigint"})
@@ -851,7 +851,7 @@ version: 1
 messages:
   M:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
+      objs: { id: 0, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `, map[string]any{})
 	// Every array in this schema is schema-bounded, so no MAX_DYN_ARRAY_COUNT
 	// constant is emitted and the configured cap goes in as a literal -- it is
@@ -878,13 +878,13 @@ func TestTSInt64Long(t *testing.T) {
 		// No elementsEqual: every array here is Long-backed and compared by the
 		// corelib's longElementsEqual, whose comment merely names the other one.
 		`import { OStream, ArrayKind, DecodeStatus, Long, SofabError, SofabErrorCode, longElementsEqual, Visitor, ArrayTarget, IntegerArrayTarget, BulkMode, IStream, PayloadAcc, VisitorCache, FramedSeq, decode as _decode, tryDecode as _tryDecode } from "@sofa-buffers/corelib";`,
-		// Long[] backing field + accessor pair; setter converts once. `count: 8` is a
+		// Long[] backing field + accessor pair; setter converts once. `maxcount: 8` is a
 		// CAPACITY, not a length (§3), so a fresh us is the EMPTY array — not 8
 		// Long zeros.
 		"private _us: Long[] = [];",
 		"get us(): Long[] { return this._us; }",
 		"set us(vals: readonly (Long | bigint | number)[]) { this._us = vals.map(Long.fromValue); }",
-		// Nested array: Long[][] with a per-row setter conversion. `count: 2` adds no
+		// Nested array: Long[][] with a per-row setter conversion. `maxcount: 2` adds no
 		// rows either.
 		"private _rows: Long[][] = [];",
 		"set rows(vals: readonly (readonly (Long | bigint | number)[])[]) { this._rows = vals.map((_v0) => _v0.map(Long.fromValue)); }",
@@ -946,7 +946,7 @@ func TestTSInt64Long(t *testing.T) {
 		// Every integer field here is Long-backed, so nothing reads the number-first
 		// `v`: it keeps its place under the `_` name noUnusedParameters exempts.
 		"  unsigned(id: number, _v: number | bigint, lo: number, hi: number): void {",
-		// `count` is not read by a bulk arm, so the hook does not declare it.
+		// `maxcount` is not read by a bulk arm, so the hook does not declare it.
 		"  arrayBulk(id: number, kind: ArrayKind): ArrayTarget | null {",
 		"  sequenceBegin(id: number): boolean {",
 		// JSON keeps the decimal-string form, with the schema's signedness.
@@ -961,7 +961,7 @@ func TestTSInt64Long(t *testing.T) {
 	for _, gone := range []string{
 		"bigint[]", "writeUnsignedArray(0", "readUnsignedArray()",
 		// The trim/pad pair belonged to the superseded fixed-length reading of
-		// `count` and is gone with it (MESSAGE_SPEC af536c4).
+		// `maxcount` and is gone with it (MESSAGE_SPEC af536c4).
 		"_trimTailLong", "_trimTail", "_padTo",
 		// No bigint scalar survives anywhere in this mode: not as a declared type,
 		// not as a default, not on either decode path (generator#339).
@@ -999,14 +999,14 @@ $defs:
 messages:
   M:
     payload:
-      big:   { id: 0, type: array, items: { type: u32, count: 64 } }
+      big:   { id: 0, type: array, maxcount: 64, items: { type: u32 } }
       open:  { id: 1, type: array, items: { type: i16 } }
-      small: { id: 2, type: array, items: { type: u16, count: 4 } }
-      wide:  { id: 3, type: array, items: { type: u64, count: 64 } }
-      flags: { id: 4, type: array, items: { type: boolean, count: 64 } }
-      mode:  { id: 5, type: array, items: { type: enum, count: 64, enum: { $ref: "#/$defs/enum/Mode" } } }
-      fp:    { id: 6, type: array, items: { type: fp32, count: 64 } }
-      dbl:   { id: 7, type: array, items: { type: fp64, count: 64 } }
+      small: { id: 2, type: array, maxcount: 4, items: { type: u16 } }
+      wide:  { id: 3, type: array, maxcount: 64, items: { type: u64 } }
+      flags: { id: 4, type: array, maxcount: 64, items: { type: boolean } }
+      mode:  { id: 5, type: array, maxcount: 64, items: { type: enum, enum: { $ref: "#/$defs/enum/Mode" } } }
+      fp:    { id: 6, type: array, maxcount: 64, items: { type: fp32 } }
+      dbl:   { id: 7, type: array, maxcount: 64, items: { type: fp64 } }
 `, map[string]any{})
 
 	for _, want := range []string{
@@ -1066,7 +1066,7 @@ messages:
   N:
     payload:
       a: { id: 0, type: u32 }
-      b: { id: 1, type: array, items: { type: string, count: 4, maxlen: 8 } }
+      b: { id: 1, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 `, map[string]any{})
 	if strings.Contains(none, "arrayBulk") || strings.Contains(none, "ArrayTarget") {
 		t.Errorf("a schema with no native array must emit no bulk hook:\n%s", none)
@@ -1086,7 +1086,7 @@ messages:
   m:
     payload:
       u:  { id: 0, type: u64 }
-      a:  { id: 1, type: array, items: { type: u64, count: 4 } }
+      a:  { id: 1, type: array, maxcount: 4, items: { type: u64 } }
       n0: { id: 2, type: u8 }
       n1: { id: 3, type: i8 }
       n2: { id: 4, type: boolean }
@@ -1100,7 +1100,7 @@ messages:
   m:
     payload:
       u:  { id: 0, type: u64 }
-      a:  { id: 1, type: array, items: { type: u64, count: 4 } }
+      a:  { id: 1, type: array, maxcount: 4, items: { type: u64 } }
       n0: { id: 2, type: u8 }
       n1: { id: 3, type: i8 }
       n2: { id: 4, type: boolean }
@@ -1207,7 +1207,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 100000 } }
+      barr: { id: 2, type: array, maxcount: 100000, items: { type: i32 } }
 `
 	for _, mode := range []string{"bigint", "long", "number"} {
 		mod := genTSWith(t, src, map[string]any{
@@ -1260,7 +1260,7 @@ messages:
 	}
 }
 
-// fixedCountDef pairs a `count: N` field with a dynamic (count-less) one for
+// fixedCountDef pairs a `maxcount: N` field with a dynamic (count-less) one for
 // every native element kind, plus a nested array-of-array and a non-native
 // (string) element array.
 const fixedCountDef = `
@@ -1273,21 +1273,21 @@ $defs:
 messages:
   m:
     payload:
-      fu32:  { id: 0, type: array, items: { type: u32, count: 5 } }
+      fu32:  { id: 0, type: array, maxcount: 5, items: { type: u32 } }
       du32:  { id: 1, type: array, items: { type: u32 } }
-      fi16:  { id: 2, type: array, items: { type: i16, count: 3 } }
-      ffp32: { id: 3, type: array, items: { type: fp32, count: 3 } }
-      ffp64: { id: 4, type: array, items: { type: fp64, count: 3 } }
+      fi16:  { id: 2, type: array, maxcount: 3, items: { type: i16 } }
+      ffp32: { id: 3, type: array, maxcount: 3, items: { type: fp32 } }
+      ffp64: { id: 4, type: array, maxcount: 3, items: { type: fp64 } }
       dfp64: { id: 5, type: array, items: { type: fp64 } }
-      fbool: { id: 6, type: array, items: { type: boolean, count: 4 } }
+      fbool: { id: 6, type: array, maxcount: 4, items: { type: boolean } }
       dbool: { id: 7, type: array, items: { type: boolean } }
-      fenum: { id: 8, type: array, items: { type: enum, count: 2, enum: { $ref: "#/$defs/enum/Mode" } } }
-      fbits: { id: 9, type: array, items: { type: bitfield, count: 2, bits: { $ref: "#/$defs/bitfield/Flags" } } }
-      rows:  { id: 10, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      fstr:  { id: 11, type: array, items: { type: string, count: 2, maxlen: 8 } }
+      fenum: { id: 8, type: array, maxcount: 2, items: { type: enum, enum: { $ref: "#/$defs/enum/Mode" } } }
+      fbits: { id: 9, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Flags" } } }
+      rows:  { id: 10, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      fstr:  { id: 11, type: array, maxcount: 2, items: { type: string, maxlen: 8 } }
 `
 
-// TestTSCompactArrayKeepsItsTail: a `count: N` native array carries EVERY element
+// TestTSCompactArrayKeepsItsTail: a `maxcount: N` native array carries EVERY element
 // it holds, trailing defaults included, because the wire count M IS the array's
 // length (MESSAGE_SPEC §3, af536c4) — [1,2,0,0] and [1,2] are different values.
 // A count:N array is written and read exactly like the dynamic one beside it: the
@@ -1308,7 +1308,7 @@ func TestTSCompactArrayKeepsItsTail(t *testing.T) {
 		"os.writeUnsignedArray(9, this.fbits);",
 		// Decode: the M elements that arrived ARE the value, taken as they come --
 		// no fill-to-count on arrayEnd. The over-count reject stays and is taken at
-		// the count word, where `count` still bounds M (generator#100).
+		// the count word, where `maxcount` still bounds M (generator#100).
 		`case 0: { if (kind !== ArrayKind.Unsigned) break; if (count > 5) throw new SofabError(SofabErrorCode.InvalidMsg, "fu32: array count above schema capacity 5"); const _d = reuseU32(this._s0Fu32, count); this._s0Fu32 = null; this.o.fu32 = _d; this._a0Fu32 = _d; break; }`,
 		`case 4: { if (kind !== ArrayKind.Fp64) break; if (count > 3) throw new SofabError(SofabErrorCode.InvalidMsg, "ffp64: array count above schema capacity 3"); const _d = reuseFp64(this._s0Ffp64, count); this._s0Ffp64 = null; this.o.ffp64 = _d; this._a0Ffp64 = _d; break; }`,
 		// A boolean array is a `Uint8Array` holding §4.4's canonical 0/1, handed to
@@ -1337,7 +1337,7 @@ func TestTSCompactArrayKeepsItsTail(t *testing.T) {
 	}
 	for _, gone := range []string{
 		// The whole trim-on-encode / fill-on-decode pair is gone: it was correct only
-		// under the superseded reading of `count` as a length.
+		// under the superseded reading of `maxcount` as a length.
 		"_trimTail", "_trimTailLong", "_padTo",
 		"_trimStrs", "_trimBlobs", "_trimObjs", "_trimRows",
 	} {
@@ -1372,20 +1372,20 @@ $defs:
 messages:
   m:
     payload:
-      none:  { id: 0, type: array, items: { type: u32, count: 5 } }
-      short: { id: 1, type: array, items: { type: u32, count: 5 }, default: [1, 2] }
-      exact: { id: 2, type: array, items: { type: u32, count: 3 }, default: [1, 2, 3] }
+      none:  { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      short: { id: 1, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2] }
+      exact: { id: 2, type: array, maxcount: 3, items: { type: u32 }, default: [1, 2, 3] }
       dyn:   { id: 3, type: array, items: { type: u32 } }
       dynd:  { id: 4, type: array, items: { type: u32 }, default: [1, 2] }
-      fb:    { id: 5, type: array, items: { type: boolean, count: 3 }, default: [true] }
-      ff:    { id: 6, type: array, items: { type: fp64, count: 2 } }
-      fe:    { id: 7, type: array, items: { type: enum, count: 2, enum: { $ref: "#/$defs/enum/Mode" } } }
-      fu64:  { id: 8, type: array, items: { type: u64, count: 3 }, default: [1] }
-      strs:  { id: 9, type: array, items: { type: string, count: 2, maxlen: 8 } }
+      fb:    { id: 5, type: array, maxcount: 3, items: { type: boolean }, default: [true] }
+      ff:    { id: 6, type: array, maxcount: 2, items: { type: fp64 } }
+      fe:    { id: 7, type: array, maxcount: 2, items: { type: enum, enum: { $ref: "#/$defs/enum/Mode" } } }
+      fu64:  { id: 8, type: array, maxcount: 3, items: { type: u64 }, default: [1] }
+      strs:  { id: 9, type: array, maxcount: 2, items: { type: string, maxlen: 8 } }
       dstrs: { id: 10, type: array, items: { type: string, maxlen: 8 } }
 `
 
-// TestTSCountIsACapacityNotADefaultLength: a `count: N` array's declared default
+// TestTSCountIsACapacityNotADefaultLength: a `maxcount: N` array's declared default
 // is whatever the schema wrote and nothing more (MESSAGE_SPEC §3, af536c4). N is a
 // CAPACITY: it never reaches the wire, so it can neither manufacture a default nor
 // pad a short one out to N — a fresh count:N array is the EMPTY array, exactly like
@@ -1541,7 +1541,7 @@ func TestTSFixlenSubtypeImportMatchesUse(t *testing.T) {
 }
 
 // TestTSNoTrimOrPadHelpers: the trim-on-encode / fill-on-decode helper family
-// implemented the superseded fixed-length reading of `count` and is gone from
+// implemented the superseded fixed-length reading of `maxcount` and is gone from
 // every module (MESSAGE_SPEC af536c4), counted arrays included. The corelib still
 // ships its equivalents; the generator simply never calls them.
 func TestTSNoTrimOrPadHelpers(t *testing.T) {
@@ -1552,10 +1552,10 @@ messages:
     payload:
       a: { id: 0, type: array, items: { type: u32 } }
       s: { id: 1, type: string }
-      f: { id: 2, type: array, items: { type: u32, count: 4 } }
-      w: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
-      o: { id: 4, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
-      r: { id: 5, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      f: { id: 2, type: array, maxcount: 4, items: { type: u32 } }
+      w: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
+      o: { id: 4, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      r: { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
 `
 	for _, mode := range []string{"bigint", "long", "number"} {
 		mod := genTSWith(t, src, map[string]any{"int64": mode})
@@ -1627,7 +1627,7 @@ func TestTSInt64Default(t *testing.T) {
 		mod := genTSWith(t, int64Def, cfg)
 		for _, want := range []string{
 			`import { OStream, ArrayKind, DecodeStatus, SofabError, SofabErrorCode, elementsEqual, Visitor, ArrayTarget, IntegerArrayTarget, BulkMode, IStream, PayloadAcc, VisitorCache, ElementSeq, reuseU64, reuseI64, decode as _decode, tryDecode as _tryDecode } from "@sofa-buffers/corelib";`,
-			// count: 8 is a CAPACITY, so a fresh array is empty (§3, af536c4).
+			// maxcount: 8 is a CAPACITY, so a fresh array is empty (§3, af536c4).
 			"us: BigUint64Array = _E_BigUint64Array;",
 			// ...and the value goes out whole, the wire count being its length.
 			"os.writeUnsignedArray(0, this.us);",
@@ -1665,7 +1665,7 @@ messages:
     payload:
       s: { id: 0, type: struct, fields: { a: { id: 0, type: u8 }, b: { id: 1, type: u8 } } }
       u: { id: 1, type: union, default_id: 0, oneof: { o1: { id: 0, type: u8 }, o2: { id: 1, type: u8 } } }
-      e: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u8 } } } }
+      e: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u8 } } } }
 `, map[string]any{})
 	for _, want := range []string{
 		// Entering a nested struct/union scope CLEARS NOTHING: the fields decode
@@ -1709,7 +1709,7 @@ messages:
 
 // TestTSArrayElementSparsityIsPositional is the codegen statement of MESSAGE_SPEC
 // §2's ONE element rule (af536c4), the same for both element kinds and the same
-// with or without a declared `count`: an element before the last one that equals
+// with or without a declared `maxcount`: an element before the last one that equals
 // its element default is omitted, leaving an id GAP — a string/blob leaf simply not
 // written, a struct/union/nested-array element not framed either — while the LAST
 // element is always written, as its value or as an empty frame.
@@ -1717,7 +1717,7 @@ messages:
 // The choice is made from the position in the VALUE, at run time. That is what the
 // superseded reading could not express: it picked the closer statically from the
 // schema (sequence elements were framed unconditionally, the trailing all-default
-// run was narrowed off before the loop), which is why `count: N` had to be a
+// run was narrowed off before the loop), which is why `maxcount: N` had to be a
 // length. It is a capacity, so the run-time test is the only thing left.
 //
 // Byte targets, verified against corelib-ts through a built project — every hex is
@@ -1735,18 +1735,18 @@ version: 1
 messages:
   vec:
     payload:
-      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fblobs:  { id: 3, type: array, items: { type: blob, count: 2, maxlen: 4 } }
-      rows:    { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fblobs:  { id: 3, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
+      rows:    { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
 `, map[string]any{})
 
 	for _, want := range []string{
 		// A sequence-form ELEMENT takes the positional closer: keep the frame at the
 		// last index (its presence fixes the length), drop it in the interior (an
 		// all-default element vanishes into an id gap). Counted and dynamic alike —
-		// `count: 5` buys the fixed array no exemption.
+		// `maxcount: 5` buys the fixed array no exemption.
 		"    os.writeSequenceBeginLazy(0);\n    _Vec_Fixed__Write(os, this.fixed);\n    os.writeSequenceEnd();\n",
 		"    os.writeSequenceBeginLazy(1);\n    _Vec_Dynamic__Write(os, this.dynamic);\n    os.writeSequenceEnd();\n",
 		// A leaf element gets the same rule as an unconditional `|| last` disjunct,
@@ -1807,11 +1807,11 @@ version: 1
 messages:
   vec:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: u32 } } } }
+      objs: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dyn:  { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      strs: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      rows: { id: 3, type: array, items: { type: array, count: 3, items: { type: u32, count: 3 } } }
-      wrows: { id: 4, type: array, items: { type: array, count: 3, items: { type: string, maxlen: 8 } } }
+      strs: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      rows: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      wrows: { id: 4, type: array, maxcount: 3, items: { type: array, items: { type: string, maxlen: 8 } } }
 `, map[string]any{})
 
 	for _, want := range []string{
@@ -1858,7 +1858,7 @@ messages:
 			t.Errorf("elements must not be appended id-blind (%q):\n%s", bad, mod)
 		}
 	}
-	// `count: N` never ADDS an element: the decoded length is highest present id + 1,
+	// `maxcount: N` never ADDS an element: the decoded length is highest present id + 1,
 	// exactly as for a count-less array, because the last element is always on the
 	// wire. The fill-to-N that the superseded fixed-length reading needed is gone.
 	for _, gone := range []string{
@@ -1877,7 +1877,7 @@ messages:
 	}
 }
 
-// A `count: N` array constructs EMPTY, of every element kind — native and wrapper
+// A `maxcount: N` array constructs EMPTY, of every element kind — native and wrapper
 // alike (MESSAGE_SPEC §3, af536c4). N is a capacity, so it never manufactures
 // elements the value does not have; the field's declared default is the empty
 // collection, an absent field decodes back to it, and a fresh message still
@@ -1891,11 +1891,11 @@ version: 1
 messages:
   vec:
     payload:
-      strs:   { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      nums:   { id: 1, type: array, items: { type: u32, count: 3 } }
-      blobs:  { id: 2, type: array, items: { type: blob, count: 2, maxlen: 4 } }
-      objs:   { id: 3, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
-      rows:   { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      strs:   { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      nums:   { id: 1, type: array, maxcount: 3, items: { type: u32 } }
+      blobs:  { id: 2, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
+      objs:   { id: 3, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      rows:   { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
       dstrs:  { id: 5, type: array, items: { type: string, maxlen: 8 } }
       dobjs:  { id: 6, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `, map[string]any{})
@@ -1945,7 +1945,7 @@ messages:
       s:    { id: 1, type: string, default: "hi" }
       b:    { id: 2, type: blob, maxlen: 4 }
       sub:  { id: 3, type: struct, fields: { x: { id: 0, type: i32 } } }
-      nat:  { id: 4, type: array, items: { type: i32, count: 3 }, default: [1, 2, 3] }
+      nat:  { id: 4, type: array, maxcount: 3, items: { type: i32 }, default: [1, 2, 3] }
       dynn: { id: 5, type: array, items: { type: u8 } }
 `, map[string]any{})
 	for _, want := range []string{
@@ -1973,7 +1973,7 @@ messages:
 }
 
 // The LAST element of a wrapper array is always written, whatever its value, and a
-// declared `count` changes nothing about that (MESSAGE_SPEC §2, af536c4). Such an
+// declared `maxcount` changes nothing about that (MESSAGE_SPEC §2, af536c4). Such an
 // array recovers its length as highest-present-id + 1 (§5.1), so the element at
 // the highest index is the only one whose PRESENCE carries the length: dropping a
 // trailing default leaf would encode ["a", ""] exactly like ["a"] and decode one
@@ -1990,8 +1990,8 @@ messages:
     payload:
       dynstr:    { id: 0, type: array, items: { type: string, maxlen: 8 } }
       dynblob:   { id: 1, type: array, items: { type: blob, maxlen: 8 } }
-      fixedstr:  { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fixedblob: { id: 3, type: array, items: { type: blob, count: 3, maxlen: 8 } }
+      fixedstr:  { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fixedblob: { id: 3, type: array, maxcount: 3, items: { type: blob, maxlen: 8 } }
 `, map[string]any{})
 
 	for _, want := range []string{
@@ -2053,12 +2053,12 @@ $defs:
 messages:
   NestedRows:
     payload:
-      strrows:    { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
-      blobrows:   { id: 1, type: array, items: { type: array, count: 2, items: { type: blob, count: 2, maxlen: 4 } } }
-      structrows: { id: 2, type: array, items: { type: array, count: 2, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/Point' } } } }
-      strcube:    { id: 3, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } } }
-      numrows:    { id: 4, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      boundrows:  { id: 5, type: array, items: { type: array, count: 5, items: { type: array, count: 2, items: { type: u32, count: 3 } } } }
+      strrows:    { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
+      blobrows:   { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 4 } } }
+      structrows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/Point' } } } }
+      strcube:    { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } } }
+      numrows:    { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      boundrows:  { id: 5, type: array, maxcount: 5, items: { type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } } }
 `, map[string]any{})
 
 	// The FIELD is declared with the member's type; the ROW built inside its scope
@@ -2150,11 +2150,11 @@ messages:
     payload:
       f32:  { id: 0, type: fp32 }
       f32d: { id: 1, type: fp32, default: 1.5 }
-      fa:   { id: 2, type: array, items: { type: fp32, count: 3 } }
+      fa:   { id: 2, type: array, maxcount: 3, items: { type: fp32 } }
       da:   { id: 3, type: array, items: { type: fp32 } }
       f64:  { id: 4, type: fp64 }
-      d64:  { id: 5, type: array, items: { type: fp64, count: 3 } }
-      st:   { id: 6, type: struct, fields: { inner: { id: 0, type: fp32 }, innera: { id: 1, type: array, items: { type: fp32, count: 2 } } } }
+      d64:  { id: 5, type: array, maxcount: 3, items: { type: fp64 } }
+      st:   { id: 6, type: struct, fields: { inner: { id: 0, type: fp32 }, innera: { id: 1, type: array, maxcount: 2, items: { type: fp32 } } } }
 `
 
 // TestTSFp32IsAPlainNumber: an fp32 is stored and written as the number it is, at
@@ -2192,7 +2192,7 @@ func TestTSFp32IsAPlainNumber(t *testing.T) {
 // MESSAGE_SPEC §7.1 + documentation#32 (issue #266, Crucible F-0033 / G-0026):
 // the declared integer width is a normative VALIDITY bound. A decoded integer
 // lives in a JS `number`, so nothing masked it — the defect was that it was KEPT
-// — and the throw uses the same InvalidMsg channel as the maxlen/count rejects.
+// — and the throw uses the same InvalidMsg channel as the maxlen/maxcount rejects.
 func TestTSDeclaredWidthIsAValidityBound(t *testing.T) {
 	const src = `
 version: 1
@@ -2205,7 +2205,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `
 	got := genTSWith(t, src, map[string]any{})
 	for _, want := range []string{
@@ -2256,8 +2256,8 @@ version: 1
 messages:
   vec:
     payload:
-      a: { id: 0, type: array, items: { type: fp32, count: 4 } }
-      b: { id: 1, type: array, items: { type: fp64, count: 4 } }
+      a: { id: 0, type: array, maxcount: 4, items: { type: fp32 } }
+      b: { id: 1, type: array, maxcount: 4, items: { type: fp64 } }
 `, map[string]any{})
 
 	// The member holds the words...
@@ -2295,8 +2295,8 @@ version: 1
 messages:
   vec:
     payload:
-      sa: { id: 0, type: array, items: { type: string, count: 4, maxlen: 6 } }
-      ba: { id: 1, type: array, items: { type: blob, count: 4, maxlen: 5 } }
+      sa: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 6 } }
+      ba: { id: 1, type: array, maxcount: 4, items: { type: blob, maxlen: 5 } }
       s:  { id: 2, type: string, maxlen: 8 }
 `, map[string]any{})
 
@@ -2422,7 +2422,7 @@ func TestTSDecodedBlobOwnsItsBytes(t *testing.T) {
 	mod := genTSWith(t, "version: 1\nmessages:\n  M:\n    payload:\n"+
 		"      bb: { id: 0, type: blob, maxlen: 8 }\n"+
 		"      bu: { id: 1, type: blob }\n"+
-		"      ab: { id: 2, type: array, items: { type: blob, count: 3, maxlen: 4 } }\n"+
+		"      ab: { id: 2, type: array, maxcount: 3, items: { type: blob, maxlen: 4 } }\n"+
 		"      au: { id: 3, type: array, items: { type: blob } }\n", map[string]any{})
 	for _, want := range []string{
 		// bounded + unbounded scalar: the accumulator's own buffer, taken whole
@@ -2461,9 +2461,9 @@ version: 1
 messages:
   M:
     payload:
-      urows: { id: 0, type: array, items: { type: array, count: 2, items: { type: u8, count: 3 } } }
-      irows: { id: 1, type: array, items: { type: array, count: 2, items: { type: i8, count: 3 } } }
-      wrows: { id: 2, type: array, items: { type: array, count: 2, items: { type: u64, count: 3 } } }
+      urows: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u8 } } }
+      irows: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i8 } } }
+      wrows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u64 } } }
 `
 	got := genTSWith(t, src, map[string]any{})
 	for _, want := range []string{
@@ -2594,7 +2594,7 @@ messages:
       bs:   { id: 1, type: string, maxlen: 8 }
       b:    { id: 2, type: blob }
       arr:  { id: 3, type: array, items: { type: u32 } }
-      barr: { id: 4, type: array, items: { type: u32, count: 100000 } }
+      barr: { id: 4, type: array, maxcount: 100000, items: { type: u32 } }
       mat:  { id: 5, type: array, items: { type: array, items: { type: u32 } } }
 `
 	mod := genTSWith(t, src, map[string]any{"max_dyn_array_count": 64, "max_dyn_string_len": 32})
@@ -2707,8 +2707,8 @@ version: 1
 messages:
   M:
     payload:
-      w: { id: 0, type: array, items: { type: string, count: 4, maxlen: 8 } }
-      b: { id: 1, type: array, items: { type: blob, count: 2, maxlen: 9 } }
+      w: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
+      b: { id: 1, type: array, maxcount: 2, items: { type: blob, maxlen: 9 } }
 `, map[string]any{})
 
 	for _, want := range []string{
@@ -2742,8 +2742,8 @@ messages:
     payload:
       w:  { id: 0, type: bitfield, bits: { $ref: "#/$defs/bitfield/Wide" } }
       n:  { id: 1, type: bitfield, bits: { $ref: "#/$defs/bitfield/Narrow" } }
-      wa: { id: 2, type: array, items: { type: bitfield, count: 2, bits: { $ref: "#/$defs/bitfield/Wide" } } }
-      na: { id: 3, type: array, items: { type: bitfield, count: 2, bits: { $ref: "#/$defs/bitfield/Narrow" } } }
+      wa: { id: 2, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Wide" } } }
+      na: { id: 3, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Narrow" } } }
       e:  { id: 4, type: bitfield, bits: { $ref: "#/$defs/bitfield/Edge" } }
 `
 
@@ -2849,8 +2849,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -2860,9 +2860,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -2873,8 +2873,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -3052,11 +3052,11 @@ func TestTSWidthAdmitsUndeclaredValues(t *testing.T) {
 // gives the Long[] one (bigint makes 64-bit arrays typed).
 func TestTSBulkTargetsStateTheirDestination(t *testing.T) {
 	src := "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      w: { id: 0, type: array, items: { type: u64, count: 2 } }\n" +
-		"      f: { id: 1, type: array, items: { type: fp64, count: 2 } }\n" +
-		"      g: { id: 2, type: array, items: { type: fp32, count: 2 } }\n" +
-		"      b: { id: 3, type: array, items: { type: boolean, count: 2 } }\n" +
-		"      u: { id: 4, type: array, items: { type: u16, count: 2 } }\n"
+		"      w: { id: 0, type: array, maxcount: 2, items: { type: u64 } }\n" +
+		"      f: { id: 1, type: array, maxcount: 2, items: { type: fp64 } }\n" +
+		"      g: { id: 2, type: array, maxcount: 2, items: { type: fp32 } }\n" +
+		"      b: { id: 3, type: array, maxcount: 2, items: { type: boolean } }\n" +
+		"      u: { id: 4, type: array, maxcount: 2, items: { type: u16 } }\n"
 	mod := genTSWith(t, src, map[string]any{"int64": "long"})
 	for _, want := range []string{
 		"  private readonly _tt: IntegerArrayTarget = { mode: BulkMode.Typed, typed: _E_Uint8Array, minLo: 0, minHi: 0, maxLo: 0, maxHi: 0 };",
@@ -3094,15 +3094,15 @@ version: 1
 messages:
   m:
     payload:
-      b:  { id: 0, type: array, items: { type: u8, count: 4 } }
+      b:  { id: 0, type: array, maxcount: 4, items: { type: u8 } }
       w:  { id: 1, type: array, items: { type: u16 } }
-      f:  { id: 2, type: array, items: { type: fp32, count: 4 } }
-      d:  { id: 3, type: array, items: { type: fp64, count: 4 } }
-      q:  { id: 4, type: array, items: { type: boolean, count: 4 } }
-      e:  { id: 5, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1 } } }
-      u:  { id: 6, type: array, items: { type: u64, count: 4 } }
-      r:  { id: 7, type: array, items: { type: array, count: 3, items: { type: u32, count: 3 } } }
-      dd: { id: 8, type: array, items: { type: u16, count: 2 }, default: [1, 2] }
+      f:  { id: 2, type: array, maxcount: 4, items: { type: fp32 } }
+      d:  { id: 3, type: array, maxcount: 4, items: { type: fp64 } }
+      q:  { id: 4, type: array, maxcount: 4, items: { type: boolean } }
+      e:  { id: 5, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1 } } }
+      u:  { id: 6, type: array, maxcount: 4, items: { type: u64 } }
+      r:  { id: 7, type: array, maxcount: 3, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      dd: { id: 8, type: array, maxcount: 2, items: { type: u16 }, default: [1, 2] }
 `, map[string]any{})
 
 	used := []string{"Uint8Array", "Int8Array", "Uint16Array", "Uint32Array", "BigUint64Array", "Float32Array", "Float64Array"}
@@ -3309,7 +3309,7 @@ version: 1
 messages:
   m:
     payload:
-      ud: { id: 0, type: array, items: { type: u64, count: 2 }, default: [1, 2] }
+      ud: { id: 0, type: array, maxcount: 2, items: { type: u64 }, default: [1, 2] }
 `, map[string]any{"int64": "long"})
 	imp, _, _ := strings.Cut(mod[strings.Index(mod, "import {"):], "\n")
 	if strings.Contains(imp, "elementsEqual") && !strings.Contains(codeOnly(mod), "elementsEqual(") {
@@ -3362,11 +3362,12 @@ version: 1
 messages:
   m:
     payload:
-      a: { id: 0, type: struct, fields: { names: { id: 4, type: array, items: { type: string, count: 2, maxlen: 8 } } } }
+      a: { id: 0, type: struct, fields: { names: { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 8 } } } }
       list:
         id: 1
         type: array
-        items: { type: struct, count: 2, fields: { names: { id: 4, type: array, items: { type: string, count: 2, maxlen: 8 } } } }
+        maxcount: 2
+        items: { type: struct, fields: { names: { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 8 } } } }
 `
 	m := genTSWith(t, src, map[string]any{})
 	for _, want := range []string{"this.o.a.names = _t;", "this.o.list[this._ix"} {

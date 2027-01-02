@@ -8,11 +8,13 @@ import (
 // checkRefs refuses a $ref at a place the model does not follow. Resolve
 // replaces a $ref anywhere, so validation would accept one in `items` or
 // `count`, while the model reads the unresolved document and would build an
-// element without a type or an array without a bound. Allowed places:
+// element without a type or an array without a bound. A $ref stands for a
+// definition in $defs, as:
 //
-//   - a struct's `fields` and a union's `oneof`;
-//   - `enum` and `bits`, naming a $defs type;
-//   - a whole message `payload`, a single field, and a $defs entry.
+//   - a struct's `fields`, a union's `oneof`, an enum's `enum`, a bitfield's `bits`;
+//   - a whole message `payload`;
+//   - the `type` of a field or an array element, naming a $defs/type entry;
+//   - a $defs entry.
 func checkRefs(root any) Errors {
 	c := &refChecker{}
 	doc, ok := root.(map[string]any)
@@ -47,8 +49,32 @@ func loneRef(node any) (string, bool) {
 
 func (c *refChecker) refuse(ref, loc string) {
 	c.errs = append(c.errs, Error{Loc: loc, Msg: fmt.Sprintf(
-		"$ref %q is not allowed here; a $ref may stand for the \"fields\", \"oneof\", \"enum\" or \"bits\" of a type, "+
-			"for a whole payload, for a single field, or for a $defs entry", ref)})
+		"$ref %q is not allowed here; a $ref may stand for \"fields\", \"oneof\", \"enum\", \"bits\" or \"type\", "+
+			"for a whole payload, or for a $defs entry", ref)})
+}
+
+// inDefs refuses a $ref that does not name a whole definition in $defs: one under
+// $defs/type where named is set, one of the other categories where it is not. It
+// reports whether node is a $ref.
+func (c *refChecker) inDefs(node any, loc string, named bool) bool {
+	ref, ok := loneRef(node)
+	if !ok {
+		return false
+	}
+	parts := strings.Split(ref, "/")
+	msg := ""
+	switch {
+	case len(parts) != 4 || parts[0] != "#" || parts[1] != "$defs":
+		msg = "must name a definition in $defs; move the definition there to share it"
+	case named && parts[2] != "type":
+		msg = "must name a definition in $defs/type"
+	case !named && parts[2] == "type":
+		msg = "names a type for \"type\"; write type: { $ref: ... } on the field that uses it"
+	default:
+		return true
+	}
+	c.errs = append(c.errs, Error{Loc: loc, Msg: fmt.Sprintf("$ref %q %s", ref, msg)})
+	return true
 }
 
 // none refuses every $ref in node.
@@ -86,6 +112,8 @@ func (c *refChecker) defs(node any, loc string) {
 			entry = c.scope
 		} else if cat == "enum" || cat == "bitfield" {
 			entry = c.values
+		} else if cat == "type" {
+			entry = c.named
 		}
 		if ref, ok := loneRef(groups[cat]); ok {
 			c.refuse(ref, loc+"/"+cat)
@@ -116,23 +144,34 @@ func (c *refChecker) messages(node any, loc string) {
 	})
 }
 
-// scope checks a payload, a struct body or a union's options. It may be a $ref,
-// and so may each field in it.
+// scope checks a payload, a struct body or a union's options. It may be a $ref;
+// a single field may not, because that would take over the field's id as well.
 func (c *refChecker) scope(node any, loc string) {
-	if _, ok := loneRef(node); ok {
+	if c.inDefs(node, loc, false) {
 		return
 	}
 	c.each(node, loc, func(fld any, floc string) {
-		if _, ok := loneRef(fld); !ok {
-			c.field(fld, floc)
+		if ref, ok := loneRef(fld); ok {
+			c.errs = append(c.errs, Error{Loc: floc, Msg: fmt.Sprintf(
+				"$ref %q cannot stand for a field, which needs its own id; write { id: ..., type: { $ref: \"#/$defs/type/<Name>\" } } "+
+					"and define the shared type there", ref)})
+			return
 		}
+		c.field(fld, floc)
 	})
+}
+
+// named checks a $defs/type entry.
+func (c *refChecker) named(node any, loc string) {
+	if !c.inDefs(node, loc, true) {
+		c.field(node, loc)
+	}
 }
 
 // values checks the body of an enum or a bitfield. It may be a $ref, its
 // constants and flags may not.
 func (c *refChecker) values(node any, loc string) {
-	if _, ok := loneRef(node); !ok {
+	if !c.inDefs(node, loc, false) {
 		c.none(node, loc)
 	}
 }
@@ -150,12 +189,11 @@ func (c *refChecker) field(node any, loc string) {
 		case "fields", "oneof":
 			c.scope(m[k], kloc)
 		case "enum", "bits":
-			if ref, ok := loneRef(m[k]); ok && !strings.HasPrefix(ref, "#/$defs/") {
-				c.errs = append(c.errs, Error{Loc: kloc, Msg: fmt.Sprintf(
-					"$ref %q must name a type in $defs; move the definition there to share it", ref)})
-				continue
-			}
 			c.values(m[k], kloc)
+		case "type":
+			if !c.inDefs(m[k], kloc, true) {
+				c.none(m[k], kloc)
+			}
 		case "items":
 			if ref, ok := loneRef(m[k]); ok {
 				c.refuse(ref, kloc)

@@ -326,7 +326,7 @@ This is **distinct from the wire-format version** (the schema `version: 1` and t
 
 ### 5.5 Maximum serialized size constant (default buffer size)
 
-Every generated message type **MUST expose a compile-time constant** holding the **theoretical maximum serialized length** of that message — the worst case where every field is present, every `string`/`blob`/`array` is at its declared `maxlen`/`count`, and every varint is at its maximum width.
+Every generated message type **MUST expose a compile-time constant** holding the **theoretical maximum serialized length** of that message — the worst case where every field is present, every `string`/`blob`/`array` is at its declared `maxlen`/`maxcount`, and every varint is at its maximum width.
 
 - **Realized per language:** C++ `static constexpr std::size_t _maxSize` (already used by `OStreamInline<_maxSize>`); C `#define <PREFIX>_<MSG>_MAX_SIZE`; Rust `pub const MAX_SIZE: usize`; Go `const <Msg>MaxSize`; Java `public static final int MAX_SIZE`; C# `public const int MaxSize`; Python class attr `MAX_SIZE`; TS `static readonly MAX_SIZE`.
 - **It is the default buffer size** for every message buffer the generated code allocates, stack or heap — this is what `buffer.size: auto` (§7.3) resolves to. A buffer of this size guarantees a single `serialize` call always fits with no reallocation and no flush needed.
@@ -397,7 +397,7 @@ There are really only **two optimization axes**, and every backend sits on one o
 - **Resolve everything at generation time.** Field ids, type mappings, enum backing widths, array element kinds/counts, and string/blob `maxlen` are all known statically — bake them in as constants/literals so nothing is computed at runtime.
 - **No reflection / no runtime schema.** All dispatch is concrete generated code; there is no descriptor interpretation at runtime (except C, which deliberately uses a static descriptor table — see below).
 - **Pick the narrowest correct type.** Map each integer to its exact width. Enum values are **signed 32-bit** and encoded as **signed** (zig-zag varint) on the wire, so back each enum with the smallest **signed** integer width (`i8`/`i16`/`i32`) that covers its value range. Avoid widening on the hot path.
-- **Validate cheaply or not at all on the hot path.** Bounds checks (`maxlen`, array `count`) are generated as `debug`-only assertions (or an opt-in `--validate` mode), so release builds pay nothing.
+- **Validate cheaply or not at all on the hot path.** Bounds checks (`maxlen`, array `maxcount`) are generated as `debug`-only assertions (or an opt-in `--validate` mode), so release builds pay nothing.
 - **Honor defaults & `deprecated` without branches** where possible: initialize members to schema defaults at construction; emit deprecated fields behind a generation flag.
 
 ### 6.2 Embedded / minimal-footprint backends
@@ -407,7 +407,7 @@ There are really only **two optimization axes**, and every backend sits on one o
 **C (`corelib-c-cpp`, `object.h`):**
 - **Use the `object.h` API exclusively** — the static descriptor table + object encode/decode API — for *every* construct, including **unions** and **variable sequences of structs**. The `corelib-c-cpp` repo ships **examples and unit-tests covering exactly these cases**; treat them as the reference shape for the generated C code. There is no separate hand-rolled `ostream`/`istream` path to maintain.
 - Emit a `struct` + a **static `const` descriptor table** (`SOFAB_OBJECT_FIELD*` macros) per object; descriptors live in flash/`.rodata`, not RAM.
-- **No heap, no recursion on data**: nested structs via the `nested_list` index; fixed arrays sized from `count`; strings/blobs into caller-provided fixed buffers sized from `maxlen`.
+- **No heap, no recursion on data**: nested structs via the `nested_list` index; fixed arrays sized from `maxcount`; strings/blobs into caller-provided fixed buffers sized from `maxlen`.
 - Generate `#if` guards / respect `SOFAB_DISABLE_{FIXLEN,ARRAY,SEQUENCE,FP64,INT64}_SUPPORT` so unused wire paths compile out — pay only for types a message actually uses.
 - Select the smallest descriptor profile (`SMALL`/`MEDIUM`/`BIG`) that fits the message's ids/offsets/sizes to shrink the tables.
 
@@ -868,7 +868,7 @@ Auto-generate / hand-curate a broad set of `.yaml` definitions covering each sch
 
 - **Scalars:** every integer width (`u8…u64`, `i8…i64`) at its type minimum, maximum, 0, and `default`, signed/unsigned boundary values; `fp32`/`fp64` incl. 0, ±max, subnormals, NaN/±Inf, `decimals`; `boolean` true/false/default.
 - **Strings/blobs:** empty, length 1, `maxlen`, multibyte UTF-8; blob with base64 default.
-- **Arrays:** every numeric element type at `count` 1 and large; **array-of-`string`** (the sequence-of-strings special case, §5).
+- **Arrays:** every numeric element type at `maxcount` 1 and large; **array-of-`string`** (the sequence-of-strings special case, §5).
 - **Enums:** contiguous, non-contiguous, **negative** values, explicit vs shorthand, `default`, and `$ref` to `$defs`.
 - **Bitfields:** flags at `pos` 0 and 63, defaults true/false, `$ref`.
 - **Structs:** flat, nested, **nesting depth 1, 2, … up to the 255-sequence cap and one past it (must fail)**; `$ref` and shared/reused structs; recursive references.

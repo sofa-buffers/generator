@@ -11,15 +11,15 @@ messages:
   m:
     payload:
       f: { id: 0, type: fp32 }
-      a: { id: 1, type: array, items: { type: fp32, count: 4 } }
+      a: { id: 1, type: array, maxcount: 4, items: { type: fp32 } }
       d: { id: 2, type: array, items: { type: fp64 } }
-      rows: { id: 3, type: array, items: { type: array, count: 2, items: { type: fp32, count: 3 } } }
+      rows: { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: fp32 } } }
       u:
         id: 4
         type: union
         oneof:
           n: { id: 0, type: u32 }
-          v: { id: 1, type: array, items: { type: fp64, count: 2 } }
+          v: { id: 1, type: array, maxcount: 2, items: { type: fp64 } }
 `
 
 // corelib-rs hands float array elements over in runs of wire bytes. The run
@@ -58,7 +58,7 @@ func TestRustFloatArraysTakeRuns(t *testing.T) {
 
 // corelib-rs-no-std has no run callback and keeps the per-element delivery.
 func TestRustNoStdFloatArraysStayPerElement(t *testing.T) {
-	src := strings.Replace(floatRunsSrc, "items: { type: fp64 }", "items: { type: fp64, count: 4 }", 1)
+	src := strings.Replace(floatRunsSrc, "items: { type: fp64 }", "maxcount: 4, items: { type: fp64 }", 1)
 	m := moduleFromYAML(t, src, map[string]any{"corelib": "rs-no-std"})
 	for _, bad := range []string{"_run(", "sofab::arrays"} {
 		if strings.Contains(m, bad) {

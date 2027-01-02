@@ -60,9 +60,9 @@ func exampleModule(t *testing.T) string {
 // and emits no index compare of its own.
 func TestCsOverIndexWrapperArray(t *testing.T) {
 	src := []byte("version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
-		"      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }\n" +
-		"      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
+		"      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }\n" +
+		"      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
 		"      ds: { id: 3, type: array, items: { type: string } }\n")
 	m := buildModule(t, src, "in.yaml", map[string]any{"namespace": "S"})
 	for _, want := range []string{
@@ -162,10 +162,10 @@ func TestCsArrayAtScalarSkip(t *testing.T) {
 	src := []byte("version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      u:  { id: 0, type: u8 }\n" +
 		"      i:  { id: 1, type: i8 }\n" +
-		"      ua: { id: 2, type: array, items: { type: u32, count: 4 } }\n" +
+		"      ua: { id: 2, type: array, maxcount: 4, items: { type: u32 } }\n" +
 		"      ia: { id: 3, type: array, items: { type: i32 } }\n" +
-		"      fa: { id: 4, type: array, items: { type: fp32, count: 2 } }\n" +
-		"      na: { id: 5, type: array, items: { type: array, items: { type: u16, count: 2 }, count: 2 } }\n")
+		"      fa: { id: 4, type: array, maxcount: 2, items: { type: fp32 } }\n" +
+		"      na: { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: u16 } } }\n")
 	m := buildModule(t, src, "in.yaml", map[string]any{"namespace": "S"})
 	for _, want := range []string{
 		// The discard clause heads every callback a scalar shares.
@@ -248,11 +248,11 @@ $defs:
 messages:
   M:
     payload:
-      ua: { id: 0, type: array, items: { type: u8, count: 5 } }
-      ia: { id: 1, type: array, items: { type: i8, count: 5 } }
-      fa: { id: 2, type: array, items: { type: fp32, count: 3 } }
-      ba: { id: 3, type: array, items: { type: boolean, count: 2 } }
-      ea: { id: 4, type: array, items: { type: enum, count: 2, enum: { $ref: "#/$defs/enum/E" } } }
+      ua: { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+      ia: { id: 1, type: array, maxcount: 5, items: { type: i8 } }
+      fa: { id: 2, type: array, maxcount: 3, items: { type: fp32 } }
+      ba: { id: 3, type: array, maxcount: 2, items: { type: boolean } }
+      ea: { id: 4, type: array, maxcount: 2, items: { type: enum, enum: { $ref: "#/$defs/enum/E" } } }
       da: { id: 5, type: array, items: { type: u16 } }
 `)
 	m := buildModule(t, src, "in.yaml", map[string]any{"namespace": "S"})
@@ -299,7 +299,7 @@ messages:
 //
 //   - an fp64 header at the fp32-declared id fails the arm's kind test, so the
 //     declared float[] is never sized, cleared or allocated from it;
-//   - the schema `count` bound sits BEHIND that kind test, so an OVER-COUNT
+//   - the schema `maxcount` bound sits BEHIND that kind test, so an OVER-COUNT
 //     fp64 header at the fp32 slot is skipped (MESSAGE_SPEC §7.3) instead of
 //     rejected as a false InvalidMessage — a skipped field's element count is
 //     not this array's count and no schema bound may be applied to it;
@@ -311,8 +311,8 @@ version: 1
 messages:
   M:
     payload:
-      f32: { id: 0, type: array, items: { type: fp32, count: 4 } }
-      f64: { id: 1, type: array, items: { type: fp64, count: 2 } }
+      f32: { id: 0, type: array, maxcount: 4, items: { type: fp32 } }
+      f64: { id: 1, type: array, maxcount: 2, items: { type: fp64 } }
       dyn: { id: 2, type: array, items: { type: fp32 } }
 `
 	m := buildModule(t, []byte(src), "fixlen.yaml", map[string]any{"namespace": "S"})
@@ -548,7 +548,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 100000 } }
+      barr: { id: 2, type: array, maxcount: 100000, items: { type: i32 } }
 `
 	m := buildModule(t, []byte(src), "dyn.yaml", map[string]any{
 		"max_dyn_array_count": 65536,
@@ -563,7 +563,7 @@ messages:
 		"case (Root, 1): if (kind != global::sofab.ArrayKind.Unsigned) break; if (count > MaxDynArrayCount) throw new global::sofab.SofabException(global::sofab.SofabError.LimitExceeded, \"arr: array count above configured limit 65536\"); m.arr = new ulong[count]; break;",
 		"m.arr[ai++] = (ulong)value;",
 		// Bounded array: only the #100 schema-capacity guard, and an alloc at the
-		// WIRE count -- `count: N` is a capacity, so M is the length (§3) and the
+		// WIRE count -- `maxcount: N` is a capacity, so M is the length (§3) and the
 		// guard is what still bounds the untrusted count.
 		"case (Root, 2): if (kind != global::sofab.ArrayKind.Signed) break; if (count > 100000) throw new global::sofab.SofabException(global::sofab.SofabError.InvalidMessage, \"barr: array count above schema capacity 100000\"); m.barr = new int[count]; break;",
 		// Unbounded string: the cap travels into PayloadAcc, which compares
@@ -610,7 +610,7 @@ messages:
 	}
 }
 
-// `count: N` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches the
+// `maxcount: N` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches the
 // wire, the wire count M IS the array's length, and nothing that carries that
 // length may be elided. So the whole trim-on-encode / fill-on-decode pair is gone
 // — from both array forms — and a count:N array is generated exactly like a
@@ -626,18 +626,18 @@ $defs:
 messages:
   m:
     payload:
-      fx:   { id: 0, type: array, items: { type: u32, count: 5 } }
+      fx:   { id: 0, type: array, maxcount: 5, items: { type: u32 } }
       dyn:  { id: 1, type: array, items: { type: u32 } }
-      ffs:  { id: 2, type: array, items: { type: i16, count: 3 } }
-      ff32: { id: 3, type: array, items: { type: fp32, count: 4 }, default: [1.5] }
-      ff64: { id: 4, type: array, items: { type: fp64, count: 2 } }
-      fb:   { id: 5, type: array, items: { type: boolean, count: 3 } }
-      fe:   { id: 6, type: array, items: { type: enum, count: 3, enum: { $ref: "#/$defs/enum/Color" } }, default: [2] }
-      fp:   { id: 7, type: array, items: { type: bitfield, count: 2, bits: { $ref: "#/$defs/bitfield/Perm" } } }
-      fxd:  { id: 8, type: array, items: { type: u32, count: 5 }, default: [1, 2] }
-      strs: { id: 9, type: array, items: { type: string, count: 2, maxlen: 8 } }
-      big:  { id: 10, type: array, items: { type: string, count: 65, maxlen: 8 } }
-      edge: { id: 11, type: array, items: { type: string, count: 64, maxlen: 8 } }
+      ffs:  { id: 2, type: array, maxcount: 3, items: { type: i16 } }
+      ff32: { id: 3, type: array, maxcount: 4, items: { type: fp32 }, default: [1.5] }
+      ff64: { id: 4, type: array, maxcount: 2, items: { type: fp64 } }
+      fb:   { id: 5, type: array, maxcount: 3, items: { type: boolean } }
+      fe:   { id: 6, type: array, maxcount: 3, items: { type: enum, enum: { $ref: "#/$defs/enum/Color" } }, default: [2] }
+      fp:   { id: 7, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Perm" } } }
+      fxd:  { id: 8, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2] }
+      strs: { id: 9, type: array, maxcount: 2, items: { type: string, maxlen: 8 } }
+      big:  { id: 10, type: array, maxcount: 65, items: { type: string, maxlen: 8 } }
+      edge: { id: 11, type: array, maxcount: 64, items: { type: string, maxlen: 8 } }
       free: { id: 12, type: array, items: { type: string, maxlen: 8 } }
 `
 	m := buildModule(t, []byte(src), "capacity.yaml", map[string]any{})
@@ -647,7 +647,7 @@ messages:
 	// still shortens a value.
 	for _, gone := range []string{"SofabFixedArray", "TrimTail", "TrimTailF32", "TrimTailF64", "TrimStrs", "TrimBlobs", "TrimRows", "Filled<"} {
 		if strings.Contains(m, gone) {
-			t.Errorf("`count` is a capacity: %q must not be emitted:\n%s", gone, m)
+			t.Errorf("`maxcount` is a capacity: %q must not be emitted:\n%s", gone, m)
 		}
 	}
 
@@ -733,7 +733,7 @@ messages:
 // interior gap is restored from the element default and is therefore free.
 //
 // The choice is made from the position in the VALUE, at run time; the schema
-// cannot answer it. This holds with or without a declared `count`: a capacity can
+// cannot answer it. This holds with or without a declared `maxcount`: a capacity can
 // never restore an elided tail.
 func TestCsElementSparsityIsPositional(t *testing.T) {
 	const src = `
@@ -743,10 +743,10 @@ messages:
     payload:
       dynstr:   { id: 0, type: array, items: { type: string, maxlen: 8 } }
       dynblob:  { id: 1, type: array, items: { type: blob, maxlen: 8 } }
-      fixedstr: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fixedobj: { id: 3, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixedstr: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fixedobj: { id: 3, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynobj:   { id: 4, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      rows:     { id: 5, type: array, items: { type: array, count: 2, items: { type: u32 } } }
+      rows:     { id: 5, type: array, maxcount: 2, items: { type: array, items: { type: u32 } } }
       srows:    { id: 6, type: array, items: { type: array, items: { type: string, maxlen: 8 } } }
 `
 	m := buildModule(t, []byte(src), "vec.yaml", map[string]any{})
@@ -893,7 +893,7 @@ messages:
 // second element instead of merging into the first (§7.4).
 //
 // The decoded length is highest present id + 1, exact because the last element is
-// never elided. Nothing is filled in beyond it: a schema `count` is a capacity, so
+// never elided. Nothing is filled in beyond it: a schema `maxcount` is a capacity, so
 // it bounds the id but never adds an element the wire did not carry.
 //
 // The matrix/nested-row collectors were the one place still appending id-blind.
@@ -906,10 +906,10 @@ version: 1
 messages:
   vec:
     payload:
-      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      rows:    { id: 3, type: array, items: { type: array, count: 2, items: { type: u32 } } }
+      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      rows:    { id: 3, type: array, maxcount: 2, items: { type: array, items: { type: u32 } } }
       srows:   { id: 4, type: array, items: { type: array, items: { type: string, maxlen: 8 } } }
 `
 	m := buildModule(t, []byte(src), "m.yaml", map[string]any{})
@@ -963,7 +963,7 @@ messages:
 			t.Errorf("a row must not be collected id-blind: %q:\n%s", bad, m)
 		}
 	}
-	// And nothing is filled in past the highest id: `count` adds no elements.
+	// And nothing is filled in past the highest id: `maxcount` adds no elements.
 	for _, bad := range []string{
 		"while (m.@fixed.Count < 5)",
 		"while (m.fstrs.Count < 3)",
@@ -998,7 +998,7 @@ messages:
         type: struct
         fields:
           t: { id: 2, type: string, maxlen: 8 }
-      sa: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+      sa: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 `), "skip.yaml", map[string]any{})
 	fn := csMethod(t, m, "    public void String(int id,")
 
@@ -1061,7 +1061,7 @@ messages:
         type: struct
         fields:
           t: { id: 4, type: blob, maxlen: 8 }
-      ba: { id: 5, type: array, items: { type: blob, count: 4, maxlen: 8 } }
+      ba: { id: 5, type: array, maxcount: 4, items: { type: blob, maxlen: 8 } }
 `), "skipblob.yaml", map[string]any{})
 	fn := csMethod(t, m, "    public void Blob(int id,")
 
@@ -1226,7 +1226,7 @@ version: 1
 messages:
   m:
     payload:
-      a: { id: 0, type: array, items: { type: u32, count: 4 } }
+      a: { id: 0, type: array, maxcount: 4, items: { type: u32 } }
 `), "prim.yaml", map[string]any{})
 	for _, want := range []string{"private int ai ", "        ai = 0;", "[ai++]", "private int afill ", "afill = kind switch"} {
 		if !strings.Contains(m, want) {
@@ -1242,7 +1242,7 @@ version: 1
 messages:
   m:
     payload:
-      mx: { id: 0, type: array, items: { type: array, count: 3, items: { type: fp32, count: 2 } } }
+      mx: { id: 0, type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: fp32 } } }
 `), "rows.yaml", map[string]any{})
 	for _, want := range []string{"private int afill ", "afill = kind switch", "if (afill == 0) break;"} {
 		if !strings.Contains(m, want) {
@@ -1260,7 +1260,7 @@ version: 1
 messages:
   m:
     payload:
-      b: { id: 0, type: array, items: { type: boolean, count: 4 } }
+      b: { id: 0, type: array, maxcount: 4, items: { type: boolean } }
 `), "bools.yaml", map[string]any{})
 	for _, want := range []string{"private int afill ", "afill = kind switch", "(Root, 0) => count,", "case (Root, 0): if (afill == 0) break; afill--; m.b.Add(value != 0);"} {
 		if !strings.Contains(m, want) {
@@ -1281,13 +1281,13 @@ version: 1
 messages:
   m:
     payload:
-      f: { id: 0, type: array, items: { type: fp32, count: 4 } }
+      f: { id: 0, type: array, maxcount: 4, items: { type: fp32 } }
       d: { id: 1, type: array, items: { type: fp64 } }
-      u: { id: 2, type: array, items: { type: u32, count: 4 } }
-      n: { id: 3, type: struct, fields: { g: { id: 7, type: array, items: { type: fp32, count: 2 } } } }
-      r: { id: 4, type: array, items: { type: struct, count: 2, fields: { h: { id: 1, type: array, items: { type: fp64, count: 2 } } } } }
-      o: { id: 5, type: union, oneof: { w: { id: 6, type: array, items: { type: fp32, count: 2 } } } }
-      x: { id: 6, type: array, items: { type: array, count: 3, items: { type: fp32, count: 2 } } }
+      u: { id: 2, type: array, maxcount: 4, items: { type: u32 } }
+      n: { id: 3, type: struct, fields: { g: { id: 7, type: array, maxcount: 2, items: { type: fp32 } } } }
+      r: { id: 4, type: array, maxcount: 2, items: { type: struct, fields: { h: { id: 1, type: array, maxcount: 2, items: { type: fp64 } } } } }
+      o: { id: 5, type: union, oneof: { w: { id: 6, type: array, maxcount: 2, items: { type: fp32 } } } }
+      x: { id: 6, type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: fp32 } } }
 `), "offer.yaml", map[string]any{})
 	for head, want := range map[string][]string{
 		"    public float[] Fp32Array(int id, int count) {": {
@@ -1317,7 +1317,7 @@ messages:
   m:
     payload:
       f: { id: 0, type: fp32 }
-      u: { id: 2, type: array, items: { type: u32, count: 4 } }
+      u: { id: 2, type: array, maxcount: 4, items: { type: u32 } }
 `), "nooffer.yaml", map[string]any{})
 	if strings.Contains(m, "Fp32Array") || strings.Contains(m, "Fp64Array") {
 		t.Errorf("a message without a float array must not emit the hook:\n%s", m)
@@ -1371,7 +1371,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `
 	got := buildModule(t, []byte(src), "w.yaml", map[string]any{})
 	for _, want := range []string{
@@ -1411,7 +1411,7 @@ messages:
     payload:
       a:            { id: 3, type: i16 }
       known:        { id: 10, type: struct, fields: { k: { id: 0, type: u32 } } }
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
 `
 	got := buildModule(t, []byte(src), "probe.yaml", map[string]any{})
 	for _, want := range []string{
@@ -1437,7 +1437,7 @@ messages:
     payload:
       s:  { id: 0, type: string, maxlen: 8 }
       b:  { id: 1, type: blob, maxlen: 4 }
-      sa: { id: 2, type: array, items: { type: string, count: 3, maxlen: 6 } }
+      sa: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 6 } }
 `), "b.yaml", map[string]any{})
 
 	if !strings.Contains(m, "public void FixlenBegin(int id, global::sofab.FixlenType subtype, int total)") {
@@ -1483,9 +1483,9 @@ messages:
   M:
     payload:
       dyn: { id: 0, type: array, items: { type: u32 } }
-      bnd: { id: 1, type: array, items: { type: u32, count: 8 } }
+      bnd: { id: 1, type: array, maxcount: 8, items: { type: u32 } }
       fps: { id: 2, type: array, items: { type: fp32 } }
-      mat: { id: 3, type: array, items: { type: array, count: 3, items: { type: u32, count: 4 } } }
+      mat: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `
 	m := buildModule(t, []byte(src), "m.yaml", map[string]any{})
 
@@ -1524,7 +1524,7 @@ messages:
       dblbs: { id: 1, type: array, items: { type: blob } }
       dobjs: { id: 2, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
       dmat:  { id: 3, type: array, items: { type: array, items: { type: u32 } } }
-      bstrs: { id: 4, type: array, items: { type: string, count: 4 } }
+      bstrs: { id: 4, type: array, maxcount: 4, items: { type: string } }
 `
 	m := buildModule(t, []byte(src), "m.yaml", map[string]any{})
 
@@ -1644,7 +1644,7 @@ messages:
   M:
     payload:
       da:  { id: 0, type: array, items: { type: u32 } }
-      ba:  { id: 1, type: array, items: { type: u32, count: 4 } }
+      ba:  { id: 1, type: array, maxcount: 4, items: { type: u32 } }
       mat: { id: 2, type: array, items: { type: array, items: { type: u32 } } }
 `
 	m := buildModule(t, []byte(src), "m.yaml", map[string]any{"max_dyn_array_count": 8})
@@ -1752,8 +1752,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -1763,9 +1763,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -1776,8 +1776,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -1884,17 +1884,17 @@ version: 1
 messages:
   m:
     payload:
-      e8:   { id: 0, type: array, items: { type: enum, count: 4, enum: { A: 0, Z: 127 } } }
-      e8n:  { id: 1, type: array, items: { type: enum, count: 4, enum: { A: 0, N: -128 } } }
-      e16:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, Z: 128 } } }
-      e32:  { id: 3, type: array, items: { type: enum, count: 4, enum: { A: 0, Z: 32768 } } }
-      b8:   { id: 4, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, D: { pos: 7 } } } }
-      b16:  { id: 5, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, D: { pos: 8 } } } }
-      b32:  { id: 6, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, D: { pos: 16 } } } }
-      b64:  { id: 7, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, D: { pos: 32 } } } }
-      bl:   { id: 8, type: array, items: { type: boolean, count: 4 } }
-      ed:   { id: 9, type: array, items: { type: enum, count: 4, enum: { A: 0, N: -200, Z: 200 } }, default: [-200, 200] }
-      mat:  { id: 10, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, Z: 10 } } } }
+      e8:   { id: 0, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, Z: 127 } } }
+      e8n:  { id: 1, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, N: -128 } } }
+      e16:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, Z: 128 } } }
+      e32:  { id: 3, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, Z: 32768 } } }
+      b8:   { id: 4, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, D: { pos: 7 } } } }
+      b16:  { id: 5, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, D: { pos: 8 } } } }
+      b32:  { id: 6, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, D: { pos: 16 } } } }
+      b64:  { id: 7, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, D: { pos: 32 } } } }
+      bl:   { id: 8, type: array, maxcount: 4, items: { type: boolean } }
+      ed:   { id: 9, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, N: -200, Z: 200 } }, default: [-200, 200] }
+      mat:  { id: 10, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, Z: 10 } } } }
 `
 	m := buildModule(t, []byte(src), "primwidth.yaml", map[string]any{})
 	for _, want := range []string{
@@ -2154,18 +2154,18 @@ messages:
       s: { id: 0, type: string, maxlen: 4 }
       b: { id: 1, type: blob, maxlen: 5 }
       bd: { id: 2, type: blob, maxlen: 6, default: "AQI=" }
-      au: { id: 3, type: array, items: { type: u32, count: 3 } }
-      as: { id: 4, type: array, items: { type: string, count: 7, maxlen: 8 } }
-      ab: { id: 5, type: array, items: { type: blob, count: 2, maxlen: 9 } }
-      mx: { id: 6, type: array, items: { type: array, count: 2, items: { type: i16, count: 11 } } }
-      bl: { id: 7, type: array, items: { type: boolean, count: 12 } }
+      au: { id: 3, type: array, maxcount: 3, items: { type: u32 } }
+      as: { id: 4, type: array, maxcount: 7, items: { type: string, maxlen: 8 } }
+      ab: { id: 5, type: array, maxcount: 2, items: { type: blob, maxlen: 9 } }
+      mx: { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 11, items: { type: i16 } } }
+      bl: { id: 7, type: array, maxcount: 12, items: { type: boolean } }
       u8: { id: 8, type: u8 }
       i16: { id: 9, type: i16 }
       us: { id: 10, type: string }
       ub: { id: 11, type: blob }
       ua: { id: 12, type: array, items: { type: u32 } }
       uas: { id: 13, type: array, items: { type: string } }
-      deep: { id: 14, type: array, items: { type: array, count: 2, items: { type: array, count: 3, items: { type: blob, count: 2, maxlen: 2 } } } }
+      deep: { id: 14, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 2 } } } }
 `)
 	got := buildModule(t, src, "bounds.yaml", map[string]any{"namespace": "T"})
 	arg := "throw new global::sofab.SofabException(global::sofab.SofabError.Argument, "

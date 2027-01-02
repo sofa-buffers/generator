@@ -33,7 +33,7 @@ namespace sofabgen {
  *
  * The view forwards `resize()`/`size()` to the member and exposes `data()`
  * as the wire element type, which is all `IStreamImpl::readArray` needs: it
- * keeps the tag check, the schema-count check, the reset and the bind, in
+ * keeps the tag check, the maxcount check, the reset and the bind, in
  * that order. The view itself is never used after readArray returns -- only
  * the member's storage stays bound.
  *
@@ -72,7 +72,7 @@ enum class Names_Kind : std::int8_t {
 };
 
 struct Names : sofab::Message {
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     sofab::InlineVector<Word, 2> words = {Word::Name, Word::Values};
     Mode mode = static_cast<Mode>(0);
     Names_Kind kind = static_cast<Names_Kind>(0);
@@ -194,7 +194,7 @@ struct Names : sofab::Message {
      * The exact negation of @ref serialize: an object is default when
      * serialize would write nothing at all for it, tested per field and
      * recursively. Used to find the last non-default element of an array
-     * declared with a `count`, whose encoding stops one past it.
+     * declared with a `maxcount`, whose encoding stops one past it.
      */
     bool _isDefault() const noexcept {
         if (!(mode == static_cast<Mode>(0))) { return false; }
@@ -213,7 +213,7 @@ struct Names : sofab::Message {
      * stream you own. Fields equal to their default are omitted.
      *
      * A value past its schema bound in a growable member -- a std::string or
-     * std::vector longer than its `maxlen` or `count` -- is refused: the
+     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the
      * stream latches InvalidArgument (@c ok() turns false) and this returns
      * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)
      * carries its bound as its capacity and clamps on assignment instead.

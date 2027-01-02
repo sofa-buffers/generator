@@ -52,7 +52,7 @@ messages:
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
-  vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
+  vecsa: { payload: { a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } } } }
 YAML
 # The decode-side message (generator#444). Printed by the driver that asserts
 # against it, so the ids it declares and the ids that driver expects to read
@@ -178,7 +178,7 @@ check_maxsize_fill_decode dart/stream fill_decode streamdecode
 # it were complete. So the encode must FAIL and write nothing -- Encoder.
 # encodeToBytes used to grow past the bound and hand back a message every
 # conformant receiver then rejects as INVALID (MESSAGE_SPEC §7.1). This is also
-# the only encode-side bound this backend has: it emits no maxlen/count
+# the only encode-side bound this backend has: it emits no maxlen/maxcount
 # validation of its own.
 echo "==> an over-filled bounded value must be refused, not truncated (§5.1)"
 check_maxsize_overfill dart fill_encode
@@ -201,7 +201,7 @@ danalyze "$WORK/ex"
     || { echo "FAIL: a decoded field aliased the buffer it was decoded from"; exit 1; }
 echo "==> decode ownership OK"
 
-# Over-count scalar array (generator#100): someuintarray declares count: 4
+# Over-count scalar array (generator#100): someuintarray declares maxcount: 4
 # (id 15 -> header 0x7b). 5 wire elements MUST be INVALID (MESSAGE_SPEC 3+7);
 # exactly 4 still decode.
 echo "==> over-count scalar array must reject (generator#100)"
@@ -215,8 +215,8 @@ echo "==> over-count reject OK"
 
 # Fixlen-array element subtype decides BEFORE the schema count bound
 # (CORELIB_PLAN S4.8, generator#259 / Crucible F-0042). somefloatarray declares
-# fp32 with count: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
-# array carries a fixlen_word after its count: 20 = 4-byte elements (fp32),
+# fp32 with maxcount: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
+# array carries a fixlen_word after its maxcount: 20 = 4-byte elements (fp32),
 # 41 = 8-byte elements (fp64).
 #
 #   fp64 header, count 5 at the fp32-declared id: the subtype contradicts the
@@ -345,7 +345,7 @@ ST=$(printf '\173\004\001\002' | "$H" trydecode myfirstmessage | sed -n 1p)
 [ "$ST" = "INCOMPLETE" ] || { echo "FAIL: in-bound(4==4)+truncated -> $ST (want INCOMPLETE)"; exit 1; }
 echo "==> over-count/truncation ordering OK"
 
-# Over-index wrapper array (generator#142): somestringarray declares count: 5
+# Over-index wrapper array (generator#142): somestringarray declares maxcount: 5
 # (id 18). A string element with a wire index >= 5 is INVALID (MESSAGE_SPEC
 # S5.1/S7), never grown-into. Wire: 96 01 (seq begin id 18) 2a (string id 5) 0a 78
 # ("x") 07 (seq end); control puts it at id 4.
@@ -667,7 +667,7 @@ python3 "$ROOT/tests/conformance/lib/check_terminal_refusal.py" "dart" \
 # INVALID: the bytes are well formed and the same message decodes under a looser
 # cap (CORELIB_PLAN S6.2.1/S6.3), which the default-cap build proves.
 #
-# The number must arrive UNRAISED. `b` declares count: 100 in the same schema, so
+# The number must arrive UNRAISED. `b` declares maxcount: 100 in the same schema, so
 # the per-decode DecoderLimits is lifted to 100 or it would reject b's own
 # schema-bounded elements -- and before this the wrapper index inherited that 100,
 # silently ignoring the configured 4. rcap needs no raise: it is only consulted
@@ -679,13 +679,13 @@ messages:
   wrap:
     payload:
       w: { id: 0, type: array, items: { type: string } }
-      b: { id: 1, type: array, items: { type: string, count: 100 } }
+      b: { id: 1, type: array, maxcount: 100, items: { type: string } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --format=off --config "$WORK/cfg-limit.yaml" --lang dart --in "$WORK/wrap.yaml" --out "$WORK/wraplim" )
 grep -q 'rcap: maxDynArrayCount' "$WORK/wraplim/lib/message.dart" \
     || { echo "FAIL: the wrapper index cap must reach the collector"; exit 1; }
 grep -q 'const int maxDynArrayCount = 4;' "$WORK/wraplim/lib/message.dart" \
-    || { echo "FAIL: the cap must be the CONFIGURED 4, never raised to a sibling's count: 100"; exit 1; }
+    || { echo "FAIL: the cap must be the CONFIGURED 4, never raised to a sibling's maxcount: 100"; exit 1; }
 grep -q 'maxDynWrapperIndex' "$WORK/wraplim/lib/message.dart" \
     && { echo "FAIL: the second, unraised constant is gone with the raise"; exit 1; }
 sed -i "s#\${SOFAB_DART_CORELIB}#$CORELIB#" "$WORK/wraplim/pubspec.yaml"
@@ -718,13 +718,13 @@ messages:
   dyn:
     payload:
       a: { id: 0, type: array, items: { type: u64 } }
-      b: { id: 1, type: array, items: { type: i32, count: 100000 } }
+      b: { id: 1, type: array, maxcount: 100000, items: { type: i32 } }
       w: { id: 2, type: array, items: { type: string } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --format=off --config "$WORK/cfg-limit.yaml" --lang dart --in "$WORK/excl.yaml" --out "$WORK/excl" )
 sed -i "s#\${SOFAB_DART_CORELIB}#$CORELIB#" "$WORK/excl/pubspec.yaml"
 compile_project "$WORK/excl"
-# b (id 1, signed array, count 6) is bounded by its own `count: 100000`, so the
+# b (id 1, signed array, count 6) is bounded by its own `maxcount: 100000`, so the
 # cap of 4 must not touch it. Under the raise this decoded only because the cap
 # had been lifted to 100000 for EVERY field, `a` included.
 printf '\014\006\002\002\002\002\002\002' > "$WORK/bounded6.bin"
@@ -813,7 +813,7 @@ python3 "$ROOT/tests/conformance/lib/check_invalid_utf8.py" "$TABLES" "dart" \
     --invalid-pattern 'decode failed: invalid' -- "$WORK/tables/harness"
 echo "==> header enforcement point OK"
 
-# A native matrix ROW's own element count. The outer `count:` bounds the row ID;
+# A native matrix ROW's own element count. The outer `maxcount:` bounds the row ID;
 # the row's count header was bounded by nothing generated code passed on -- it
 # rode on the decoder-wide cap, and with that gone the row bound has to travel to
 # the collector as rowCount/rowCap.
@@ -823,14 +823,14 @@ version: 1
 messages:
   mat:
     payload:
-      m: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 2 } } }
+      m: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: u32 } } }
 YAML
 build "$WORK/mat.yaml" "$WORK/mat"
 printf '\006\003\002\001\002\007' > "$WORK/row_ok.bin"       # row 0: 2 elements == count 2
 printf '\006\003\003\001\002\003\007' > "$WORK/row_over.bin" # row 0: 3 elements > count 2
 "$WORK/mat/harness" decode mat < "$WORK/row_ok.bin" >/dev/null \
     || { echo "FAIL: an at-count matrix row must decode"; exit 1; }
-# INVALID and not LIMITEXCEEDED: the row's `count: 2` is a bound the SCHEMA
+# INVALID and not LIMITEXCEEDED: the row's `maxcount: 2` is a bound the SCHEMA
 # declares, and S6.3 forbids the cap category for a field the schema bounds --
 # the mirror of the four assertions above (generator#416).
 ST=$("$WORK/mat/harness" trydecode mat < "$WORK/row_over.bin" | sed -n 1p)
@@ -1103,7 +1103,7 @@ python3 "$ROOT/tests/conformance/lib/check_union.py" "Dart" --int64-json string 
     -- "$WORK/union/harness"
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.
@@ -1198,7 +1198,7 @@ for surface in decode streamdecode; do
 done
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-# string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 echo "==> an over-bound value is refused at encode (generator#656)"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --self-test

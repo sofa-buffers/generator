@@ -21,7 +21,7 @@ package ir
 // children are summed, a union is charged its largest option (structWireMax).
 //
 // A field with no schema bound — a string/blob without `maxlen`, an array
-// without `count` — has NO worst case, and this walk says so by returning
+// without `maxcount` — has NO worst case, and this walk says so by returning
 // bounded == false. It never substitutes a number of its own: the caller decides
 // what to do (see the `max_message_size` config key), because a fabricated bound
 // that looks computed is worse than an admitted absence. Receiver-side decode
@@ -220,7 +220,7 @@ func structWireMax(ref *TypeRef, seen map[string]bool, m mode) (int64, bool) {
 
 // arrayWireMax returns an array's payload cost, excluding the field's own header.
 //
-// An array with no `count` is unbounded whatever its element type — the single
+// An array with no `maxcount` is unbounded whatever its element type — the single
 // check that belongs at the top, not repeated per element kind (it was once
 // missing from exactly one of four branches in one backend, which sized an
 // unbounded array at zero bytes).
@@ -237,7 +237,7 @@ func arrayWireMax(elem Kind, ref *TypeRef, items *ArrayElem, count int64,
 	if count <= 0 {
 		c, ok := caps.arrayCount()
 		if !ok {
-			return 0, false // no `count` -> unbounded
+			return 0, false // no `maxcount` -> unbounded
 		}
 		count = c
 	}

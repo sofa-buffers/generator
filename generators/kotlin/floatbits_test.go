@@ -34,8 +34,8 @@ messages:
     payload:
       f: { id: 0, type: fp32 }
       fFp32Bits: { id: 1, type: u8 }
-      a: { id: 2, type: array, items: { type: fp32, count: 4 } }
-      rows: { id: 3, type: array, items: { type: array, count: 2, items: { type: fp32, count: 3 } } }
+      a: { id: 2, type: array, maxcount: 4, items: { type: fp32 } }
+      rows: { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: fp32 } } }
 `, map[string]any{})
 	src := out["src/main/kotlin/message/M.kt"]
 	if src == "" {

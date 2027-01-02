@@ -33,4 +33,4 @@ messages:
       pt_a:   { id: 6, type: struct, fields: { $ref: '#/$defs/struct/PointA' } }
       sh:     { id: 7, type: union, default_id: 0, oneof: { $ref: '#/$defs/union/Shape' } }
       sh_a:   { id: 8, type: union, default_id: 0, oneof: { $ref: '#/$defs/union/ShapeA' } }
-      wide:   { id: 9, type: array, items: { type: enum, count: 3, enum: { $ref: '#/$defs/enum/HueA' } } }
+      wide:   { id: 9, type: array, maxcount: 3, items: { type: enum, enum: { $ref: '#/$defs/enum/HueA' } } }

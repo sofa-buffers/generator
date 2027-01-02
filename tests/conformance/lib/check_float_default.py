@@ -120,7 +120,7 @@ def emit_schema() -> int:
     print("      a:")
     print("        id: 4")
     print("        type: array")
-    print("        items: { type: fp32, count: 3 }")
+    print("        maxcount: 3\n        items: { type: fp32 }")
     print("        default: [0.0, 1.5]")
     return 0
 

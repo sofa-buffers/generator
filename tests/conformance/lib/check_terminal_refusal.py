@@ -93,7 +93,7 @@ def emit_schema(bounded) -> int:
     print("  %s:" % MESSAGE)
     print("    payload:")
     print("      scalar: { id: %d, type: u32 }" % SCALAR_ID)
-    print("      bndarr: { id: %d, type: array, items: { type: u32, count: %d } }"
+    print("      bndarr: { id: %d, type: array, maxcount: %d, items: { type: u32 } }"
           % (BNDARR_ID, BNDARR_COUNT))
     if not bounded:
         print("      dynarr: { id: %d, type: array, items: { type: u32 } }" % DYNARR_ID)

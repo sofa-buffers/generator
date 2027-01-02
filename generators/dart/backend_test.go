@@ -196,7 +196,7 @@ func TestResetRestoresDefaults(t *testing.T) {
 		"    somestruct.reset();",
 		"    someunion.reset();",
 		// Wrapper-sequence arrays (string/blob/struct/union/nested) reset to EMPTY,
-		// their declared `count: N` notwithstanding: N is a capacity, not a length
+		// their declared `maxcount: N` notwithstanding: N is a capacity, not a length
 		// (§3), so a fresh array holds no elements -- which is also what an absent
 		// field decodes back to.
 		"    somestringarray.clear();",
@@ -204,7 +204,7 @@ func TestResetRestoresDefaults(t *testing.T) {
 		"    somematrix.clear();",
 		// A native array with a declared default is refilled from a const literal,
 		// in place. The literal is the default EXACTLY as written, never padded out
-		// to N -- someenumarray declares count: 4 with a 3-element default. An fp32
+		// to N -- someenumarray declares maxcount: 4 with a 3-element default. An fp32
 		// array is no exception any more: its storage is the destination's own.
 		"    someuintarray.assign(_someuintarrayDefault);",
 		"  static final Int64List _someuintarrayDefault = Int64List.fromList(const <int>[0, 1, 1000, 4294967295]);",
@@ -234,8 +234,8 @@ func TestResetRestoresDefaults(t *testing.T) {
 func TestResetIsInPlaceForReuse(t *testing.T) {
 	def := filepath.Join(t.TempDir(), "reuse.yaml")
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      names: { id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }\n" +
-		"      nums: { id: 1, type: array, items: { type: u32, count: 3 }, default: [1, 2, 3] }\n" +
+		"      names: { id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }\n" +
+		"      nums: { id: 1, type: array, maxcount: 3, items: { type: u32 }, default: [1, 2, 3] }\n" +
 		"      dyn: { id: 2, type: array, items: { type: i16 } }\n"
 	if err := os.WriteFile(def, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
@@ -244,7 +244,7 @@ func TestResetIsInPlaceForReuse(t *testing.T) {
 	body := out[strings.Index(out, "  void reset() {"):]
 	body = body[:strings.Index(body, "\n  }")]
 	for _, want := range []string{
-		// `names` is count:2 with no declared default, so it resets EMPTY -- a
+		// `names` is maxcount:2 with no declared default, so it resets EMPTY -- a
 		// capacity adds no elements (§3). `nums` refills from its declared default,
 		// in place. `dyn` is count-less and has none: its length goes back to 0.
 		"    names.clear();",
@@ -267,7 +267,7 @@ func TestResetIsInPlaceForReuse(t *testing.T) {
 func TestNestedRowClosesPositionally(t *testing.T) {
 	def := filepath.Join(t.TempDir(), "matrix.yaml")
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      rows: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }\n"
+		"      rows: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }\n"
 	if err := os.WriteFile(def, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestDartArrayElemBound(t *testing.T) {
 // (corelib-dart#88: "the numbers and the allocation are not the codec's").
 func TestDecodeLimitsPlumbing(t *testing.T) {
 	// no_maxlen.yaml has an unbounded string `s`, an unbounded blob `b`, and a
-	// `count: 2` string array `names`.
+	// `maxcount: 2` string array `names`.
 	out := genFor(t, "../../tests/matrix/corpus/defs/no_maxlen.yaml", map[string]any{"max_dyn_string_len": 8})
 	if strings.Contains(out, "sofab.DecoderLimits") || strings.Contains(out, "limits: _limits") {
 		t.Errorf("the corelib must be handed no receiver cap:\n%s", out)
@@ -482,18 +482,18 @@ func TestDecodeLimitsPlumbing(t *testing.T) {
 		t.Errorf("a cap must not be reported as INVALID:\n%s", out)
 	}
 	if strings.Contains(out, "count > maxDynArrayCount") {
-		t.Errorf("a `count: 2` array must not be judged against a cap:\n%s", out)
+		t.Errorf("a `maxcount: 2` array must not be judged against a cap:\n%s", out)
 	}
 }
 
 // A cap must not reach a field the schema bounds, and the two must be able to
-// disagree: max_dyn_array_count 4 beside a sibling's count: 100000 is exactly
+// disagree: max_dyn_array_count 4 beside a sibling's maxcount: 100000 is exactly
 // what a per-decode DecoderLimits could not express, and the raise that made it
 // decodable loosened the cap for the unbounded field too.
 func TestDartCapsTravelAsConfigured(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      a: { id: 0, type: array, items: { type: u64 } }\n" +
-		"      b: { id: 1, type: array, items: { type: i32, count: 100000 } }\n"
+		"      b: { id: 1, type: array, maxcount: 100000, items: { type: i32 } }\n"
 	out := genFor(t, writeDef(t, src), map[string]any{"max_dyn_array_count": 4})
 	if !strings.Contains(out, "const int maxDynArrayCount = 4;") {
 		t.Errorf("the cap must be emitted AS CONFIGURED, unraised:\n%s", out)
@@ -517,11 +517,11 @@ func TestDartCapsTravelAsConfigured(t *testing.T) {
 // accepted (ARCHITECTURE §9.5: allocated once, never grown element by element).
 func TestDartDestinationSizing(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      small: { id: 0, type: array, items: { type: u8, count: 128 } }\n" +
-		"      big:   { id: 1, type: array, items: { type: u8, count: 129 } }\n" +
+		"      small: { id: 0, type: array, maxcount: 128, items: { type: u8 } }\n" +
+		"      big:   { id: 1, type: array, maxcount: 129, items: { type: u8 } }\n" +
 		"      s1k:   { id: 2, type: string, maxlen: 1024 }\n" +
 		"      s1k1:  { id: 3, type: blob, maxlen: 1025 }\n" +
-		"      f32:   { id: 4, type: array, items: { type: fp32, count: 256 } }\n"
+		"      f32:   { id: 4, type: array, maxcount: 256, items: { type: fp32 } }\n"
 	out := genFor(t, writeDef(t, src), map[string]any{})
 	for _, want := range []string{
 		"final sofab.InlineInt64Array small = sofab.InlineInt64Array(128, range: const sofab.ElemRange(0, 255));",
@@ -585,21 +585,21 @@ func writeDef(t *testing.T, src string) string {
 	return def
 }
 
-// capDef exercises every array shape the `count`-is-a-capacity rule touches:
+// capDef exercises every array shape the `maxcount`-is-a-capacity rule touches:
 // a count:N and a count-less struct array, count:N string/blob wrapper arrays, a
 // count:N native array with and without a declared default, a native matrix and a
 // wrapper-row matrix.
 const capDef = "version: 1\nmessages:\n  vec:\n    payload:\n" +
-	"      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }\n" +
+	"      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }\n" +
 	"      dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }\n" +
-	"      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }\n" +
-	"      fblobs:  { id: 3, type: array, items: { type: blob, count: 4, maxlen: 8 } }\n" +
-	"      fnums:   { id: 4, type: array, items: { type: u32, count: 4 } }\n" +
-	"      withdef: { id: 5, type: array, items: { type: u32, count: 4 }, default: [1, 2] }\n" +
-	"      rows:    { id: 6, type: array, items: { type: array, count: 3, items: { type: u32, count: 3 } } }\n" +
-	"      srows:   { id: 7, type: array, items: { type: array, count: 3, items: { type: string, maxlen: 4 } } }\n"
+	"      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }\n" +
+	"      fblobs:  { id: 3, type: array, maxcount: 4, items: { type: blob, maxlen: 8 } }\n" +
+	"      fnums:   { id: 4, type: array, maxcount: 4, items: { type: u32 } }\n" +
+	"      withdef: { id: 5, type: array, maxcount: 4, items: { type: u32 }, default: [1, 2] }\n" +
+	"      rows:    { id: 6, type: array, maxcount: 3, items: { type: array, maxcount: 3, items: { type: u32 } } }\n" +
+	"      srows:   { id: 7, type: array, maxcount: 3, items: { type: array, items: { type: string, maxlen: 4 } } }\n"
 
-// A schema `count: N` is a CAPACITY, never a length (MESSAGE_SPEC §3, af536c4):
+// A schema `maxcount: N` is a CAPACITY, never a length (MESSAGE_SPEC §3, af536c4):
 // it never reaches the wire, it bounds the array, and it never adds an element the
 // value does not hold. So a count:N array starts and resets EMPTY unless a default
 // is declared, a short declared default stands exactly as written, and the field's
@@ -617,7 +617,7 @@ func TestDartCountIsACapacityNotALength(t *testing.T) {
 		"  List<sofab.InlineString> fstrs = <sofab.InlineString>[];",
 		"  List<sofab.InlineBytes> fblobs = <sofab.InlineBytes>[];",
 		"  final sofab.InlineInt64Array fnums = sofab.InlineInt64Array(4, range: const sofab.ElemRange(0, 4294967295));",
-		// A declared default is materialized EXACTLY as written -- count: 4 with a
+		// A declared default is materialized EXACTLY as written -- maxcount: 4 with a
 		// 2-element default stays 2 elements long.
 		"  final sofab.InlineInt64Array withdef = sofab.InlineInt64Array(4, range: const sofab.ElemRange(0, 4294967295))..assign(_withdefDefault);",
 		"  static final Int64List _withdefDefault = Int64List.fromList(const <int>[1, 2]);",
@@ -629,8 +629,8 @@ func TestDartCountIsACapacityNotALength(t *testing.T) {
 		"    withdef.assign(_withdefDefault);",
 		// The field omit test: emptiness, or an exact compare against the declared
 		// default -- neither side padded to N, and only the `length` in use read.
-		"    if (fnums.length != 0) { if (fnums.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'fnums: over count 4'); e.writeUnsignedArrayInRange(4, fnums.storage, fnums.length, 0, 4294967295); }",
-		"    if (!_prefixEq(withdef.storage, withdef.length, _withdefDefault)) { if (withdef.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'withdef: over count 4'); e.writeUnsignedArrayInRange(5, withdef.storage, withdef.length, 0, 4294967295); }",
+		"    if (fnums.length != 0) { if (fnums.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'fnums: over maxcount 4'); e.writeUnsignedArrayInRange(4, fnums.storage, fnums.length, 0, 4294967295); }",
+		"    if (!_prefixEq(withdef.storage, withdef.length, _withdefDefault)) { if (withdef.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'withdef: over maxcount 4'); e.writeUnsignedArrayInRange(5, withdef.storage, withdef.length, 0, 4294967295); }",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("generated Dart missing %q:\n%s", want, out)
@@ -650,7 +650,7 @@ func TestDartCountIsACapacityNotALength(t *testing.T) {
 		"void onSequenceEnd()",
 	} {
 		if strings.Contains(out, notWant) {
-			t.Errorf("`count` is a capacity: %q must not be generated:\n%s", notWant, out)
+			t.Errorf("`maxcount` is a capacity: %q must not be generated:\n%s", notWant, out)
 		}
 	}
 }
@@ -748,7 +748,7 @@ func TestDartCollectorsPlaceByIDAndAreBounded(t *testing.T) {
 		"sofab.StringSeq(o.fstrs, 3, 8, rcap: maxDynArrayCount, relemMax: 262144)",
 		"sofab.BlobSeq(o.fblobs, 4, 8, rcap: maxDynArrayCount, relemMax: 1048576)",
 		// A matrix has two axes and four bounds: cap/rcap on the ROW ID, and
-		// rowCount/rowCap on the row's OWN element count -- the inner `count: 3`,
+		// rowCount/rowCap on the row's OWN element count -- the inner `maxcount: 3`,
 		// which this backend used to drop on the floor, leaving the row's count
 		// header bounded by nothing but the decoder-wide cap that is now gone.
 		"sofab.IntMatrixSeq(o.rows, 3, false, 0, 4294967295, rcap: maxDynArrayCount, rowCount: 3, rowCap: maxDynArrayCount)",
@@ -775,21 +775,21 @@ func TestDartCollectorsPlaceByIDAndAreBounded(t *testing.T) {
 }
 
 // An fp32/fp64 array decodes into its own destination, and its LENGTH is the
-// WIRE count -- the codec sets it at the header. A `count: N` sizes the storage
-// (a capacity) and never the length (§3): a fresh count:3 array is empty. Pinned
+// WIRE count -- the codec sets it at the header. A `maxcount: N` sizes the storage
+// (a capacity) and never the length (§3): a fresh maxcount:3 array is empty. Pinned
 // separately because the fp32 path once passed the schema N as the length, which
 // was the fill-to-N in disguise.
 func TestDartFp32ArrayTakesTheWireLength(t *testing.T) {
 	src := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      f32s: { id: 0, type: array, items: { type: fp32, count: 3 } }\n" +
-		"      f64s: { id: 1, type: array, items: { type: fp64, count: 3 } }\n"
+		"      f32s: { id: 0, type: array, maxcount: 3, items: { type: fp32 } }\n" +
+		"      f64s: { id: 1, type: array, maxcount: 3, items: { type: fp64 } }\n"
 	out := genFor(t, writeDef(t, src), map[string]any{})
 	for _, want := range []string{
 		"  final sofab.InlineFloat32Array f32s = sofab.InlineFloat32Array(3);",
 		"  final sofab.InlineFloat64Array f64s = sofab.InlineFloat64Array(3);",
 		"      case 0:\n        if (count > 3) invalidate();\n        return o.f32s;",
 		"      case 1:\n        if (count > 3) invalidate();\n        return o.f64s;",
-		"    if (f32s.length != 0) { if (f32s.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'f32s: over count 3'); e.writeFp32Array(0, f32s.storage, f32s.length); }",
+		"    if (f32s.length != 0) { if (f32s.length > 3) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'f32s: over maxcount 3'); e.writeFp32Array(0, f32s.storage, f32s.length); }",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("generated Dart missing %q:\n%s", want, out)
@@ -800,13 +800,13 @@ func TestDartFp32ArrayTakesTheWireLength(t *testing.T) {
 	}
 }
 
-// The schema `count` bound is keyed by the field's DECLARED element kind
+// The schema `maxcount` bound is keyed by the field's DECLARED element kind
 // (generator#259 / Crucible F-0042, CORELIB_PLAN §4.8).
 //
 // An array whose element kind contradicts the declaration was never this field's
 // value (MESSAGE_SPEC §7.3). It is a skipped field, so its element count is not
 // this field's count and must not be measured against N -- the driver: an fp64
-// array announcing 8 elements arriving at `f32s`, declared `count: 3`, must be
+// array announcing 8 elements arriving at `f32s`, declared `maxcount: 3`, must be
 // SKIPPED and the message ACCEPTED.
 //
 // corelib-dart makes that structural: it asks for a destination through a
@@ -817,10 +817,10 @@ func TestDartFp32ArrayTakesTheWireLength(t *testing.T) {
 // leaving any correctly typed earlier occurrence of the same id intact (§7.4).
 func TestDartArrayHeaderBoundIsKeyedByElementKind(t *testing.T) {
 	src := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      f32s: { id: 0, type: array, items: { type: fp32, count: 3 } }\n" +
-		"      f64s: { id: 1, type: array, items: { type: fp64, count: 5 } }\n" +
-		"      us:   { id: 2, type: array, items: { type: u32, count: 7 } }\n" +
-		"      ss:   { id: 3, type: array, items: { type: i32, count: 9 } }\n"
+		"      f32s: { id: 0, type: array, maxcount: 3, items: { type: fp32 } }\n" +
+		"      f64s: { id: 1, type: array, maxcount: 5, items: { type: fp64 } }\n" +
+		"      us:   { id: 2, type: array, maxcount: 7, items: { type: u32 } }\n" +
+		"      ss:   { id: 3, type: array, maxcount: 9, items: { type: i32 } }\n"
 	out := genFor(t, writeDef(t, src), map[string]any{})
 
 	calls := []struct{ sig, arm string }{
@@ -861,7 +861,7 @@ func TestDartSkippedStringIsNotValidated(t *testing.T) {
 		"      s:  { id: 0, type: string, maxlen: 8 }\n" +
 		"      u:  { id: 1, type: string }\n" +
 		"      b:  { id: 2, type: blob, maxlen: 8 }\n" +
-		"      sa: { id: 3, type: array, items: { type: string, count: 4 } }\n"
+		"      sa: { id: 3, type: array, maxcount: 4, items: { type: string } }\n"
 	out := genFor(t, writeDef(t, src), map[string]any{})
 
 	body := methodBody(out, "class _M__Visitor", "sofab.InlineString? onString(int id, int length) {")
@@ -901,9 +901,9 @@ func TestDartStringFreeScopeSkipsStrings(t *testing.T) {
 		"      a:  { id: 0, type: u32 }\n" +
 		"      b:  { id: 1, type: blob, maxlen: 8 }\n" +
 		"      n:  { id: 2, type: struct, fields: { k: { id: 0, type: u32 } } }\n" +
-		"      ba: { id: 3, type: array, items: { type: blob, count: 4, maxlen: 8 } }\n" +
-		"      sa: { id: 4, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }\n" +
-		"      m:  { id: 5, type: array, items: { type: array, count: 2, items: { type: u32, count: 2 } } }\n"
+		"      ba: { id: 3, type: array, maxcount: 4, items: { type: blob, maxlen: 8 } }\n" +
+		"      sa: { id: 4, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }\n" +
+		"      m:  { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: u32 } } }\n"
 	out := genFor(t, writeDef(t, src), map[string]any{})
 
 	for _, decl := range []string{
@@ -949,7 +949,7 @@ func TestDartNoConvertImport(t *testing.T) {
 			"      b: { id: 1, type: blob, maxlen: 8 }\n",
 		"version: 1\nmessages:\n  M:\n    payload:\n" +
 			"      s:  { id: 0, type: string, maxlen: 8 }\n" +
-			"      sa: { id: 1, type: array, items: { type: string, count: 4 } }\n",
+			"      sa: { id: 1, type: array, maxcount: 4, items: { type: string } }\n",
 	} {
 		out := genFor(t, writeDef(t, src), map[string]any{})
 		if strings.Contains(out, "import 'dart:convert'") {
@@ -977,7 +977,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `), map[string]any{})
 	for _, want := range []string{
 		"case 0:\n        if (value < 0 || value > 255) { invalidate(); return; }\n        o.a_u8 = value;",
@@ -1018,9 +1018,9 @@ version: 1
 messages:
   Probe:
     payload:
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
-      blob_array:   { id: 201, type: array, items: { type: blob,   count: 5, maxlen: 64 } }
-      obj_array:    { id: 202, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
+      blob_array:   { id: 201, type: array, maxcount: 5, items: { type: blob,   maxlen: 64 } }
+      obj_array:    { id: 202, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `), map[string]any{})
 	// The only generated visitor is the message's own, and it overrides
 	// onSequenceStart with arms for its declared sequences and `return null` for
@@ -1139,9 +1139,9 @@ version: 1
 messages:
   M:
     payload:
-      urows: { id: 1, type: array, items: { type: array, count: 2, items: { type: u8,  count: 3 } } }
-      srows: { id: 2, type: array, items: { type: array, count: 2, items: { type: i16, count: 3 } } }
-      wide:  { id: 3, type: array, items: { type: array, count: 2, items: { type: u64, count: 3 } } }
+      urows: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u8 } } }
+      srows: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i16 } } }
+      wide:  { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u64 } } }
 `), map[string]any{})
 	for _, want := range []string{
 		// The scan itself is sofab.IntMatrixSeq's (corelib-dart#74, tested there
@@ -1182,8 +1182,8 @@ messages:
   M:
     payload:
       scalar: { id: 0, type: u64 }
-      arr:    { id: 1, type: array, items: { type: u64, count: 4 } }
-      rows:   { id: 2, type: array, items: { type: array, count: 2, items: { type: u64, count: 3 } } }
+      arr:    { id: 1, type: array, maxcount: 4, items: { type: u64 } }
+      rows:   { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u64 } } }
 `), map[string]any{"emit": "project"})
 
 	// The scalar reads a map index: no promotion, so the cast stays.
@@ -1214,11 +1214,11 @@ messages:
 // unbounded varint index and the list is grown to fit — so the index IS the
 // length and the index is what bounds the allocation. corelib-dart's collectors
 // take that bound as `rcap`, consulted only where the schema declared no
-// `count:`.
+// `maxcount:`.
 //
 // The two numbers used to differ on purpose: `maxDynArrayCount` reached a
 // DecoderLimits, which applies per decode to every field alike, so it had to
-// clear the largest schema `count:` in the message or it rejected a
+// clear the largest schema `maxcount:` in the message or it rejected a
 // schema-bounded field CORELIB_PLAN §6.2.1 forbids it to touch — and the wrapper
 // index cap, which cannot reach a bounded field at all, needed a second,
 // unraised constant of its own. With EVERY cap enforced per field, nothing needs
@@ -1230,12 +1230,12 @@ messages:
   M:
     payload:
       w: { id: 0, type: array, items: { type: string } }
-      b: { id: 1, type: array, items: { type: string, count: 100 } }
+      b: { id: 1, type: array, maxcount: 100, items: { type: string } }
 `
 	out := genFor(t, writeDef(t, src), map[string]any{"max_dyn_array_count": 4})
 
 	for _, want := range []string{
-		// One constant, AS CONFIGURED, below b's count: 100.
+		// One constant, AS CONFIGURED, below b's maxcount: 100.
 		"const int maxDynArrayCount = 4;",
 		// The unbounded array is governed by it...
 		"sofab.StringSeq(o.w, -1, -1, rcap: maxDynArrayCount,",
@@ -1311,8 +1311,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -1322,9 +1322,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -1335,8 +1335,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -1453,7 +1453,7 @@ func TestDartEnumBitfieldWidthElisions(t *testing.T) {
 func TestDartBitfieldSpanningBit63IsUnguarded(t *testing.T) {
 	got := genFor(t, writeDef(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
 		"      g:  { id: 0, type: bitfield, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } }\n"+
-		"      ga: { id: 1, type: array, items: { type: bitfield, count: 2, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } } }\n"),
+		"      ga: { id: 1, type: array, maxcount: 2, items: { type: bitfield, bits: { LOW: { pos: 0 }, HIGH: { pos: 63 } } } }\n"),
 		map[string]any{})
 	for _, want := range []string{
 		"      case 0:\n        o.g = value;",

@@ -33,9 +33,9 @@ func TestCSharpFloatArrayComparesBitsThroughCorelib(t *testing.T) {
 messages:
   M:
     payload:
-      a: { id: 0, type: array, items: { type: fp32, count: 2 }, default: [0.0, 1.5] }
-      d: { id: 1, type: array, items: { type: fp64, count: 2 }, default: [0.0, 1.5] }
-      n: { id: 2, type: array, items: { type: u16, count: 2 }, default: [1, 2] }
+      a: { id: 0, type: array, maxcount: 2, items: { type: fp32 }, default: [0.0, 1.5] }
+      d: { id: 1, type: array, maxcount: 2, items: { type: fp64 }, default: [0.0, 1.5] }
+      n: { id: 2, type: array, maxcount: 2, items: { type: u16 }, default: [1, 2] }
 `
 	var all strings.Builder
 	for _, c := range genCs(t, src) {

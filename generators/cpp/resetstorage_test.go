@@ -28,8 +28,8 @@ messages:
   M:
     payload:
       name:     { id: 0, type: string, maxlen: 16 }
-      counts:   { id: 1, type: array, items: { type: u32, count: 4 } }
-      warnings: { id: 2, type: array, items: { type: string, maxlen: 24, count: 4 } }
+      counts:   { id: 1, type: array, maxcount: 4, items: { type: u32 } }
+      warnings: { id: 2, type: array, maxcount: 4, items: { type: string, maxlen: 24 } }
 `
 	h := headerFromYAML(t, src, "m.hpp")
 	if !strings.Contains(h, resetKeptClaim) {
@@ -52,7 +52,7 @@ messages:
   M:
     payload:
       name:   { id: 0, type: string, maxlen: 16 }
-      counts: { id: 1, type: array, items: { type: u32, count: 4 } }
+      counts: { id: 1, type: array, maxcount: 4, items: { type: u32 } }
       flag:   { id: 2, type: boolean }
 `
 	h := headerFromYAML(t, src, "m.hpp")
@@ -74,8 +74,8 @@ messages:
   M:
     payload:
       name:     { id: 0, type: string, maxlen: 16 }
-      warnings: { id: 1, type: array, items: { type: string, maxlen: 24, count: 4 } }
-      matrix:   { id: 2, type: array, items: { type: array, count: 2, items: { type: u16, count: 8 } } }
+      warnings: { id: 1, type: array, maxcount: 4, items: { type: string, maxlen: 24 } }
+      matrix:   { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 8, items: { type: u16 } } }
 `
 	h, err := fixedHeader(t, src, "m.hpp", nil)
 	if err != nil {
@@ -100,14 +100,14 @@ $defs:
 messages:
   M:
     payload:
-      codes: { id: 0, type: array, items: { type: struct, count: 4, fields: { $ref: '#/$defs/struct/Code' } } }
+      codes: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { $ref: '#/$defs/struct/Code' } } }
 `},
 		{"matrix row", `
 version: 1
 messages:
   M:
     payload:
-      cells: { id: 0, type: array, items: { type: array, count: 4, items: { type: u16, count: 8 } } }
+      cells: { id: 0, type: array, maxcount: 4, items: { type: array, maxcount: 8, items: { type: u16 } } }
 `},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -127,7 +127,7 @@ version: 1
 $defs:
   struct:
     Inner:
-      tags: { id: 0, type: array, items: { type: string, maxlen: 8, count: 4 } }
+      tags: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 messages:
   M:
     payload:
@@ -147,7 +147,7 @@ version: 1
 messages:
   M:
     payload:
-      warnings: { id: 0, type: array, items: { type: string, maxlen: 24, count: 4 } }
+      warnings: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 24 } }
 `
 	h := headerFromYAML(t, src, "m.hpp")
 	if strings.Contains(h, "without giving its buffers back") {
@@ -168,7 +168,7 @@ version: 1
 messages:
   M:
     payload:
-      warnings: { id: 0, type: array, items: { type: string, maxlen: 24, count: 4 } }
+      warnings: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 24 } }
 `
 	h, err := genHeader(t, src, "m.hpp", map[string]any{
 		"namespace": "sofabuffers", "corelib": "c-cpp", "allow_dynamic": true,
@@ -224,7 +224,7 @@ messages:
   M:
     payload:
       one:  { id: 0, type: struct, fields: { $ref: '#/$defs/struct/Code' } }
-      many: { id: 1, type: array, items: { type: struct, count: 4, fields: { $ref: '#/$defs/struct/Code' } } }
+      many: { id: 1, type: array, maxcount: 4, items: { type: struct, fields: { $ref: '#/$defs/struct/Code' } } }
 `
 	h := headerFromYAML(t, src, "m.hpp")
 	if !strings.Contains(h, resetLostClaim) {

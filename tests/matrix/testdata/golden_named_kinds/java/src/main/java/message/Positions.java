@@ -44,80 +44,80 @@ public class Positions {
     @Deprecated
     public long b_in_old = 0x1000L;
     /**
-     * Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Tiny
      */
     public byte[] ea_dflt = new byte[]{(byte) -128, (byte) 127, (byte) 0};
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Wide
      */
     public int[] ea_wide = new int[]{-2147483648, 2147483647};
     /**
-     * Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Short
      */
     public short[] ea_short = Seq.EMPTY_SHORTS;
     /**
-     * Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Positions_EaIn
      */
     public short[] ea_in = new short[]{(short) 300};
     /**
-     * Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Bits64
      */
     public long[] ba_dflt = new long[]{0x0L, 0x1L, 0x100000000L, 0x8000000000000000L};
     /**
-     * Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Bits16
      */
     public short[] ba_16 = new short[]{(short) 256, (short) -32768, (short) -32512};
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Nothing
      */
     public byte[] ba_none = Seq.EMPTY_BYTES;
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Positions_BaIn
      */
     public int[] ba_in = new int[]{1048578};
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Short
      */
     public List<short[]> e_rows = new ArrayList<>();
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Bits64
      */
     public List<long[]> b_rows = new ArrayList<>();
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Positions_ECube
      */
     public List<List<byte[]>> e_cube = new ArrayList<>();
     public Holder holder = new Holder();
     public Positions_InlineS inline_s = new Positions_InlineS();
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public List<Holder> holders = new ArrayList<>();
     public Choice__DefaultTiny u_tiny = new Choice__DefaultTiny();
     public Choice__DefaultPick u_pick = new Choice__DefaultPick();
     public Choice__DefaultFlags u_flags = new Choice__DefaultFlags();
     public Positions_UInline u_inline = new Positions_UInline();
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public List<Choice__DefaultShort> u_list = new ArrayList<>();
     /**
      * described, not deprecated
@@ -132,13 +132,13 @@ public class Positions {
      */
     public long b_doc;
     /**
-     * Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+     * Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
      *
      * @see Positions_BCube
      */
     public List<List<short[]>> b_cube = new ArrayList<>();
     public Outer outer = new Outer();
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public List<Choice__DefaultFlags> u_blist = new ArrayList<>();
     private static final byte[] _arrdef_ea_dflt = new byte[]{(byte) -128, (byte) 127, (byte) 0};
     private static final int[] _arrdef_ea_wide = new int[]{-2147483648, 2147483647};
@@ -152,7 +152,7 @@ public class Positions {
      *
      * @throws SofabException with {@code ARGUMENT} when a field holds a value
      *         past its schema bound (a string or blob over its maxlen in
-     *         UTF-8 bytes, an array over its count, an integer, enum or
+     *         UTF-8 bytes, an array over its maxcount, an integer, enum or
      *         bitfield outside its declared width); the value is never
      *         written, clamped or masked
      * @throws IOException on buffer overflow or sink failure

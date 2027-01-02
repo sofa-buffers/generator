@@ -263,7 +263,7 @@ class Holder:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -368,7 +368,7 @@ class Outer:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -533,7 +533,7 @@ class Choice__DefaultTiny:
 
     @property
     def e_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Tiny`.
         """
         return self._value if self._which == 6 else []
@@ -554,7 +554,7 @@ class Choice__DefaultTiny:
 
     @property
     def b_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Bits64`.
         """
         return self._value if self._which == 7 else []
@@ -647,7 +647,7 @@ class Choice__DefaultTiny:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -802,7 +802,7 @@ class Choice__DefaultShort:
 
     @property
     def e_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Tiny`.
         """
         return self._value if self._which == 6 else []
@@ -823,7 +823,7 @@ class Choice__DefaultShort:
 
     @property
     def b_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Bits64`.
         """
         return self._value if self._which == 7 else []
@@ -916,7 +916,7 @@ class Choice__DefaultShort:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -1071,7 +1071,7 @@ class Choice__DefaultPick:
 
     @property
     def e_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Tiny`.
         """
         return self._value if self._which == 6 else []
@@ -1092,7 +1092,7 @@ class Choice__DefaultPick:
 
     @property
     def b_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Bits64`.
         """
         return self._value if self._which == 7 else []
@@ -1185,7 +1185,7 @@ class Choice__DefaultPick:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -1340,7 +1340,7 @@ class Choice__DefaultFlags:
 
     @property
     def e_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Tiny`.
         """
         return self._value if self._which == 6 else []
@@ -1361,7 +1361,7 @@ class Choice__DefaultFlags:
 
     @property
     def b_arr(self) -> list[int]:
-        """Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+        """Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
         Constants: :class:`Bits64`.
         """
         return self._value if self._which == 7 else []
@@ -1454,7 +1454,7 @@ class Choice__DefaultFlags:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -1549,7 +1549,7 @@ class Positions_InlineS:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -1703,7 +1703,7 @@ class Positions_UInline:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -1765,7 +1765,7 @@ class Names:
     word: int = 4
     #: Constants: :class:`Opts`.
     opts: int = 0
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Word`.
     words: list[int] = field(default_factory=lambda: [1, 2])
 
@@ -1835,7 +1835,7 @@ class Names:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -1925,48 +1925,48 @@ class Positions:
     #: .. deprecated::
     #:    Deprecated and retained only for backward compatibility; do not use in new code.
     b_in_old: int = 4096
-    #: Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Tiny`.
     ea_dflt: list[int] = field(default_factory=lambda: [-128, 127, 0])
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Wide`.
     ea_wide: list[int] = field(default_factory=lambda: [-2147483648, 2147483647])
-    #: Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Short`.
     ea_short: list[int] = field(default_factory=list)
-    #: Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Positions_EaIn`.
     ea_in: list[int] = field(default_factory=lambda: [300])
-    #: Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Bits64`.
     ba_dflt: list[int] = field(default_factory=lambda: [0, 1, 4294967296, 9223372036854775808])
-    #: Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Bits16`.
     ba_16: list[int] = field(default_factory=lambda: [256, 32768, 33024])
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Nothing`.
     ba_none: list[int] = field(default_factory=list)
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Positions_BaIn`.
     ba_in: list[int] = field(default_factory=lambda: [1048578])
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Short`.
     e_rows: list[list[int]] = field(default_factory=list)
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Bits64`.
     b_rows: list[list[int]] = field(default_factory=list)
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Positions_ECube`.
     e_cube: list[list[list[int]]] = field(default_factory=list)
     holder: Holder = field(default_factory=lambda: Holder())
     inline_s: Positions_InlineS = field(default_factory=lambda: Positions_InlineS())
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     holders: list[Holder] = field(default_factory=list)
     u_tiny: Choice__DefaultTiny = field(default_factory=lambda: Choice__DefaultTiny())
     u_pick: Choice__DefaultPick = field(default_factory=lambda: Choice__DefaultPick())
     u_flags: Choice__DefaultFlags = field(default_factory=lambda: Choice__DefaultFlags())
     u_inline: Positions_UInline = field(default_factory=lambda: Positions_UInline())
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     u_list: list[Choice__DefaultShort] = field(default_factory=list)
     #: described, not deprecated
     #: Constants: :class:`Level`.
@@ -1974,11 +1974,11 @@ class Positions:
     #: described, not deprecated
     #: Constants: :class:`Bits8`.
     b_doc: int = 0
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #: Constants: :class:`Positions_BCube`.
     b_cube: list[list[list[int]]] = field(default_factory=list)
     outer: Outer = field(default_factory=lambda: Outer())
-    #: Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    #: Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     u_blist: list[Choice__DefaultFlags] = field(default_factory=list)
 
     # Worst-case encoded size, derived from the schema: no value of this
@@ -2084,7 +2084,7 @@ class Positions:
             e.write_u32_array(14, self.ba_in, 2)
         _n0 = len(self.e_rows)
         if _n0 > 2:
-            raise _SofaArgumentError("e_rows: array over count 2")
+            raise _SofaArgumentError("e_rows: array over maxcount 2")
         e.write_sequence_begin_lazy(15)
         for _i0, _e0 in enumerate(self.e_rows):
             if len(_e0) != 0 or _i0 == _n0 - 1:
@@ -2092,7 +2092,7 @@ class Positions:
         e.write_sequence_end()
         _n0 = len(self.b_rows)
         if _n0 > 2:
-            raise _SofaArgumentError("b_rows: array over count 2")
+            raise _SofaArgumentError("b_rows: array over maxcount 2")
         e.write_sequence_begin_lazy(16)
         for _i0, _e0 in enumerate(self.b_rows):
             if len(_e0) != 0 or _i0 == _n0 - 1:
@@ -2100,12 +2100,12 @@ class Positions:
         e.write_sequence_end()
         _n0 = len(self.e_cube)
         if _n0 > 2:
-            raise _SofaArgumentError("e_cube: array over count 2")
+            raise _SofaArgumentError("e_cube: array over maxcount 2")
         e.write_sequence_begin_lazy(17)
         for _i0, _e0 in enumerate(self.e_cube):
             _n1 = len(_e0)
             if _n1 > 2:
-                raise _SofaArgumentError(f"e_cube[{_i0}]: array over count 2")
+                raise _SofaArgumentError(f"e_cube[{_i0}]: array over maxcount 2")
             e.write_sequence_begin_lazy(_i0)
             for _i1, _e1 in enumerate(_e0):
                 if len(_e1) != 0 or _i1 == _n1 - 1:
@@ -2123,7 +2123,7 @@ class Positions:
         e.write_sequence_end()
         _n0 = len(self.holders)
         if _n0 > 2:
-            raise _SofaArgumentError("holders: array over count 2")
+            raise _SofaArgumentError("holders: array over maxcount 2")
         e.write_sequence_begin_lazy(20)
         for _i0, _e0 in enumerate(self.holders):
             e.write_sequence_begin_lazy(_i0)
@@ -2147,7 +2147,7 @@ class Positions:
         e.write_sequence_end()
         _n0 = len(self.u_list)
         if _n0 > 2:
-            raise _SofaArgumentError("u_list: array over count 2")
+            raise _SofaArgumentError("u_list: array over maxcount 2")
         e.write_sequence_begin_lazy(25)
         for _i0, _e0 in enumerate(self.u_list):
             e.write_sequence_begin_lazy(_i0)
@@ -2163,12 +2163,12 @@ class Positions:
             e.write_u8(27, self.b_doc)
         _n0 = len(self.b_cube)
         if _n0 > 2:
-            raise _SofaArgumentError("b_cube: array over count 2")
+            raise _SofaArgumentError("b_cube: array over maxcount 2")
         e.write_sequence_begin_lazy(28)
         for _i0, _e0 in enumerate(self.b_cube):
             _n1 = len(_e0)
             if _n1 > 2:
-                raise _SofaArgumentError(f"b_cube[{_i0}]: array over count 2")
+                raise _SofaArgumentError(f"b_cube[{_i0}]: array over maxcount 2")
             e.write_sequence_begin_lazy(_i0)
             for _i1, _e1 in enumerate(_e0):
                 if len(_e1) != 0 or _i1 == _n1 - 1:
@@ -2183,7 +2183,7 @@ class Positions:
         e.write_sequence_end()
         _n0 = len(self.u_blist)
         if _n0 > 2:
-            raise _SofaArgumentError("u_blist: array over count 2")
+            raise _SofaArgumentError("u_blist: array over maxcount 2")
         e.write_sequence_begin_lazy(30)
         for _i0, _e0 in enumerate(self.u_blist):
             e.write_sequence_begin_lazy(_i0)
@@ -2301,7 +2301,7 @@ class Positions:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,
@@ -2604,7 +2604,7 @@ class Widths:
 
         The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --
         so any conformant value fits. A value past its declared bound -- a
-        string or blob over ``maxlen``, an array over ``count``, an integer,
+        string or blob over ``maxlen``, an array over ``maxcount``, an integer,
         enum or bitfield (a field or an array element) outside its declared
         width -- raises :class:`sofab.SofaArgumentError` instead of being
         truncated, and nothing is returned. Should a value still not fit,

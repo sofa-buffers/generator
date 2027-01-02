@@ -210,7 +210,7 @@ func (g *gen) module(s *ir.Schema) []byte {
 	if g.limits.any() {
 		f.line("// Receiver-side decode limits, baked from the sofabgen config")
 		f.line("// (max_dyn_*): they govern only schema-unbounded fields (an array without")
-		f.line("// `count`, a string/blob without `maxlen`) and are checked at the count or")
+		f.line("// `maxcount`, a string/blob without `maxlen`) and are checked at the count or")
 		f.line("// length header, before the field's storage is allocated. Exceeding a cap")
 		f.line("// fails decode() with error.LimitExceeded -- a policy rejection, never a clamp.")
 		if g.limits.arrayHas {
@@ -356,7 +356,7 @@ func (g *gen) emitStruct(f *zfile, name, vis string, fields []*ir.Field, isMessa
 			f.line("    /// Encode into a fresh buffer allocated from `alloc`, sized to MAX_SIZE and")
 			if bounded {
 				f.line("    /// trimmed to the bytes written. A value past its schema bound (a string or")
-				f.line("    /// blob over maxlen, an array over count) is refused with")
+				f.line("    /// blob over maxlen, an array over maxcount) is refused with")
 				f.line("    /// error.InvalidArgument, nothing returned.")
 			} else {
 				f.line("    /// trimmed to the bytes written.")
@@ -370,7 +370,7 @@ func (g *gen) emitStruct(f *zfile, name, vis string, fields []*ir.Field, isMessa
 		} else {
 			if bounded {
 				f.line("    /// Encode into a fresh buffer allocated from `alloc`. A value past its schema")
-				f.line("    /// bound (a string or blob over maxlen, an array over count) is refused with")
+				f.line("    /// bound (a string or blob over maxlen, an array over maxcount) is refused with")
 				f.line("    /// error.InvalidArgument, nothing returned.")
 			} else {
 				f.line("    /// Encode into a fresh buffer allocated from `alloc`.")
@@ -462,7 +462,7 @@ func (g *gen) fieldNeExpr(fld *ir.Field, acc string) string {
 // default", shared by emitMarshalArray and emitIsDefault so the write guard and
 // the predicate are ONE expression.
 //
-// A declared `count: N` takes no part in the test. `count` is a CAPACITY, never
+// A declared `maxcount: N` takes no part in the test. `maxcount` is a CAPACITY, never
 // a length (MESSAGE_SPEC §3), so the value is compared against the declared
 // default exactly as written -- neither side padded to N -- and against the
 // empty collection when no default is declared. A count:N array is therefore
@@ -495,7 +495,7 @@ func (g *gen) arrayNeExpr(fld *ir.Field, acc string) string {
 
 // arrayValExpr is the array field's VALUE as a slice expression. A dynamic array
 // is already one; a count:N native array is inline sofab.FixedArray(T, N) storage,
-// whose value is its first `.len` elements -- `count` is a capacity, so the
+// whose value is its first `.len` elements -- `maxcount` is a capacity, so the
 // spare tail is not part of the value and never reaches the wire (§3).
 func (g *gen) arrayValExpr(fld *ir.Field, acc string) string {
 	if _, _, ok := g.fixedNativeArray(fld); ok {
@@ -573,14 +573,14 @@ func (g *gen) emitMarshalArray(f *zfile, ind string, fld *ir.Field, acc string, 
 	// dynamic-element array is a wrapper sequence, opened lazily: writing no
 	// element drops the frame, so an empty array is omitted (MESSAGE_SPEC §2).
 	//
-	// A declared `count: N` takes no part in either test, and nothing is elided
-	// from either form: `count` is a capacity, never a length (§3), so the wire
+	// A declared `maxcount: N` takes no part in either test, and nothing is elided
+	// from either form: `maxcount` is a capacity, never a length (§3), so the wire
 	// count IS the array's length.
 	//
 	// A forced union option (see emitMarshalAt) drops the guard of the native
 	// form -- an empty one is written as count 0 -- and keeps the wrapper frame.
 	//
-	// A native array with a `count` is sofab.FixedArray(T, N): its type cannot
+	// A native array with a `maxcount` is sofab.FixedArray(T, N): its type cannot
 	// hold more than N elements (set() keeps the first N, a documented clamp at
 	// assignment), so no count guard is emitted for it. Every other bounded
 	// array is a slice and gets one (see marshalArray).
@@ -602,7 +602,7 @@ func (g *gen) emitMarshalArray(f *zfile, ind string, fld *ir.Field, acc string, 
 	// absence then reconstructs the field's default. That is correct because a
 	// wrapper array's declared `default` is not materialized today -- the
 	// generated field initializer is the empty collection with or without a
-	// `count` -- so absent and explicitly-empty denote the same value. If that gap
+	// `maxcount` -- so absent and explicitly-empty denote the same value. If that gap
 	// is ever closed, this call needs a guard -- `if (value != default) { ...
 	// writeSequenceEndKeep(); }` -- so that a value differing from a non-empty
 	// default still reaches the wire as the empty wrapper, the only encoding of
@@ -681,7 +681,7 @@ const keepAlways = "true"
 // an absent id from that same default. Hence: interior sparse, last always
 // written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length
 // (§3), so it can never restore an elided tail -- the same test applies with or
 // without one.
 //

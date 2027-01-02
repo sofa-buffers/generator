@@ -25,7 +25,8 @@ messages:
       rows:
         id: 2
         type: array
-        items: { type: struct, count: 2, fields: { x: { id: 0, type: u8 } } }
+        maxcount: 2
+        items: { type: struct, fields: { x: { id: 0, type: u8 } } }
 `
 
 const pushDecodeUnbounded = `version: 1

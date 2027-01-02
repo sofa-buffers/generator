@@ -62,18 +62,18 @@ messages:
       n:  { id: 0, type: u32, default: 5 }
       b:  { id: 1, type: blob, maxlen: 16 }
       bd: { id: 2, type: blob, maxlen: 8, default: "AQI=" }
-      a:  { id: 3, type: array, items: { type: u16, count: 8 }, default: [1, 2] }
-      fa: { id: 4, type: array, items: { type: fp32, count: 4 } }
-      ba: { id: 5, type: array, items: { type: blob, count: 4, maxlen: 8 } }
-      ra: { id: 6, type: array, items: { type: struct, count: 4, fields: { z: { id: 0, type: u8, default: 2 } } } }
-      mx: { id: 7, type: array, items: { type: array, count: 3, items: { type: u8, count: 4 } } }
-      nb: { id: 8, type: array, items: { type: array, count: 2, items: { type: blob, count: 2, maxlen: 4 } } }
+      a:  { id: 3, type: array, maxcount: 8, items: { type: u16 }, default: [1, 2] }
+      fa: { id: 4, type: array, maxcount: 4, items: { type: fp32 } }
+      ba: { id: 5, type: array, maxcount: 4, items: { type: blob, maxlen: 8 } }
+      ra: { id: 6, type: array, maxcount: 4, items: { type: struct, fields: { z: { id: 0, type: u8, default: 2 } } } }
+      mx: { id: 7, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u8 } } }
+      nb: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 4 } } }
       st:
         id: 9
         type: struct
         fields:
           x:  { id: 0, type: i32, default: -3 }
-          xs: { id: 1, type: array, items: { type: u8, count: 4 } }
+          xs: { id: 1, type: array, maxcount: 4, items: { type: u8 } }
           xb: { id: 2, type: blob, maxlen: 4 }
       u:
         id: 10
@@ -82,7 +82,7 @@ messages:
         oneof:
           p: { id: 0, type: u8 }
           q: { id: 1, type: u16 }
-          w: { id: 2, type: array, items: { type: blob, count: 2, maxlen: 4 } }
+          w: { id: 2, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
 `
 
 const goReuseDriver = `package rt

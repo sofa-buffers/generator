@@ -15,7 +15,7 @@ public class Scalars {
     public var f32: Float = 3.14f
     public var f64: Double = -2.5
     public var flag: Boolean = true
-    /** Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it. */
     public var flags: BooleanArray = Seq.EMPTY_BOOLEANS
 
     /** Write this object's fields into [os]. Streaming out: nothing is flushed -- see [encodeTo]. */
@@ -29,7 +29,7 @@ public class Scalars {
         if (this.f64.toRawBits() != -4610560118520545280L) os.writeFp64(6, this.f64)
         if (this.flag != true) os.writeBoolean(7, this.flag)
         if (this.flags.isNotEmpty()) {
-            if (this.flags.size > 4) throw SofabException(SofabError.ARGUMENT, "flags: more than count 4 elements")
+            if (this.flags.size > 4) throw SofabException(SofabError.ARGUMENT, "flags: more than maxcount 4 elements")
             os.writeArrayUnsigned(8, Seq.boolsToBytes(this.flags))
         }
     }
@@ -68,7 +68,7 @@ public class Scalars {
      * and no flush can occur.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */
@@ -87,7 +87,7 @@ public class Scalars {
      * than the message.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */

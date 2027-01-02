@@ -23,8 +23,8 @@ messages:
           num:  { id: 0, type: u16, default: 5 }
           s:    { id: 1, type: string, maxlen: 8 }
           pt:   { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 } } }
-          arr:  { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs: { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:  { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs: { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           bl:   { id: 5, type: blob, maxlen: 4 }
       w: { id: 1, type: u8 }
 `
@@ -274,7 +274,7 @@ version: 1
 messages:
   m:
     payload:
-      v: { id: 0, type: array, items: { type: union, count: 2, oneof: { a: { id: 0, type: u8 } } } }
+      v: { id: 0, type: array, maxcount: 2, items: { type: union, oneof: { a: { id: 0, type: u8 } } } }
 `)["m_sofab.h"]
 	if !strings.Contains(elem, guard) {
 		t.Errorf("an array of unions must refuse SOFAB_DISABLE_SEQUENCE_SUPPORT:\n%s", elem)
@@ -325,7 +325,7 @@ func TestUnionCompilesOnEveryProfile(t *testing.T) {
 	src := unionShapeYAML + `
       q: { id: 2, type: union, default_id: 1, oneof: { big: { id: 0, type: u64 }, sig: { id: 1, type: i64, default: -3 } } }
       f: { id: 3, type: union, oneof: { d: { id: 0, type: fp64, default: 1.5 }, b: { id: 1, type: u8 } } }
-      v: { id: 4, type: array, items: { type: union, count: 2, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
+      v: { id: 4, type: array, maxcount: 2, items: { type: union, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
 `
 	for path, content := range genCFromYAML(t, src) {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0o644); err != nil {
@@ -447,7 +447,7 @@ messages:
           s:  { id: 0, type: string, maxlen: 8 }
           bl: { id: 1, type: blob, maxlen: 6 }
           pt: { id: 2, type: struct, fields: { n: { id: 0, type: u8 }, raw: { id: 1, type: blob, maxlen: 3 } } }
-      v: { id: 1, type: array, items: { type: union, count: 2, oneof: { i: { id: 0, type: u8 }, b: { id: 1, type: blob, maxlen: 2 } } } }
+      v: { id: 1, type: array, maxcount: 2, items: { type: union, oneof: { i: { id: 0, type: u8 }, b: { id: 1, type: blob, maxlen: 2 } } } }
 `
 
 // TestUnionBlobOptionIsSized: corelib-c-cpp forbids a capacity-only BLOB option

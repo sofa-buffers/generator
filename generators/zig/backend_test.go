@@ -72,7 +72,7 @@ func TestZigStructural(t *testing.T) {
 		"someu64: u64 = 18446744073709551615,",                                           // schema default in the declaration
 		"someuintarray: sofab.FixedArray(u32, 4) = .init(&.{ 0, 1, 1000, 4294967295 }),", // count:N native array: the corelib storage, value and length together
 		"somefloatarray: sofab.FixedArray(f32, 3) =",                                     // count:N fp array
-		// a 3-element default is 3 long: `count` is a capacity, never padded to (§3)
+		// a 3-element default is 3 long: `maxcount` is a capacity, never padded to (§3)
 		"someboolarray: sofab.FixedArray(bool, 8) = .init(&.{ true, true, false }),",
 		"somestring: []const u8 = \"\",",                                                     // slice storage: the bytes are the message's, allocated by decode
 		"someblob: []const u8 = &.{ 72, 101, 108, 108, 111 },",                               // blob default bytes
@@ -206,9 +206,9 @@ version: 1
 messages:
   m:
     payload:
-      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }
-      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }
-      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }
+      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }
+      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }
+      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
       ds: { id: 3, type: array, items: { type: string } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
@@ -326,7 +326,7 @@ messages:
 	}
 }
 
-// TestZigNativeArrayCarriesItsLength: `count: N` is a CAPACITY, never a length
+// TestZigNativeArrayCarriesItsLength: `maxcount: N` is a CAPACITY, never a length
 // (MESSAGE_SPEC §3, documentation af536c4). The wire count M IS a compact array's
 // length, so nothing that carries the length may be elided: the trailing-default
 // run stays on the wire for every native element kind, with or without a
@@ -342,17 +342,17 @@ version: 1
 messages:
   m:
     payload:
-      fu:    { id: 1, type: array, items: { type: u32, count: 5 } }
-      fi:    { id: 2, type: array, items: { type: i32, count: 5 } }
-      ff:    { id: 3, type: array, items: { type: fp32, count: 3 } }
-      fd:    { id: 4, type: array, items: { type: fp64, count: 3 } }
-      fb:    { id: 5, type: array, items: { type: boolean, count: 4 } }
-      fe:    { id: 6, type: array, items: { type: enum, count: 3, enum: { RED: 0, GREEN: 1 } } }
-      fbf:   { id: 7, type: array, items: { type: bitfield, count: 3, bits: { a: { pos: 0 }, b: { pos: 1 } } } }
+      fu:    { id: 1, type: array, maxcount: 5, items: { type: u32 } }
+      fi:    { id: 2, type: array, maxcount: 5, items: { type: i32 } }
+      ff:    { id: 3, type: array, maxcount: 3, items: { type: fp32 } }
+      fd:    { id: 4, type: array, maxcount: 3, items: { type: fp64 } }
+      fb:    { id: 5, type: array, maxcount: 4, items: { type: boolean } }
+      fe:    { id: 6, type: array, maxcount: 3, items: { type: enum, enum: { RED: 0, GREEN: 1 } } }
+      fbf:   { id: 7, type: array, maxcount: 3, items: { type: bitfield, bits: { a: { pos: 0 }, b: { pos: 1 } } } }
       dyn:   { id: 8, type: array, items: { type: u32 } }
       dynf:  { id: 9, type: array, items: { type: fp32 } }
-      nest:  { id: 10, type: array, items: { type: array, count: 2, items: { type: u32, count: 4 } } }
-      strs:  { id: 11, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      nest:  { id: 10, type: array, maxcount: 2, items: { type: array, maxcount: 4, items: { type: u32 } } }
+      strs:  { id: 11, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -405,7 +405,7 @@ messages:
 	}
 }
 
-// TestZigCountIsCapacityStorage: `count: N` is a capacity, so a count:N native
+// TestZigCountIsCapacityStorage: `maxcount: N` is a capacity, so a count:N native
 // array is sofab.FixedArray(T, N) -- N of inline storage plus the length -- and
 // its declared `default` stands exactly as written, never padded out to N.
 //
@@ -421,11 +421,11 @@ version: 1
 messages:
   m:
     payload:
-      d:     { id: 1, type: array, items: { type: u32, count: 5 }, default: [1, 2, 3] }
-      zeros: { id: 2, type: array, items: { type: u32, count: 5 }, default: [0, 0] }
-      plain: { id: 3, type: array, items: { type: u32, count: 5 } }
-      f:     { id: 4, type: array, items: { type: fp32, count: 3 }, default: [1.5] }
-      e:     { id: 5, type: array, items: { type: i16, count: 2 } }
+      d:     { id: 1, type: array, maxcount: 5, items: { type: u32 }, default: [1, 2, 3] }
+      zeros: { id: 2, type: array, maxcount: 5, items: { type: u32 }, default: [0, 0] }
+      plain: { id: 3, type: array, maxcount: 5, items: { type: u32 } }
+      f:     { id: 4, type: array, maxcount: 3, items: { type: fp32 }, default: [1.5] }
+      e:     { id: 5, type: array, maxcount: 2, items: { type: i16 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -435,7 +435,7 @@ messages:
 
 	for _, want := range []string{
 		// The declared default is the VALUE, elements and length together, and only
-		// the inline storage behind it is N wide. A 3-element default on count:5 is
+		// the inline storage behind it is N wide. A 3-element default on maxcount:5 is
 		// a 3-element array, not a 5-element one.
 		"d: sofab.FixedArray(u32, 5) = .init(&.{ 1, 2, 3 }),",
 		"f: sofab.FixedArray(f32, 3) = .init(&.{1.5}),",
@@ -472,7 +472,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 100000 } }
+      barr: { id: 2, type: array, maxcount: 100000, items: { type: i32 } }
 `
 	doc, err := parser.Parse([]byte(src), "dyn.yaml")
 	if err != nil {
@@ -867,9 +867,9 @@ messages:
     payload:
       u:  { id: 0, type: u8 }
       i:  { id: 1, type: i32 }
-      ua: { id: 2, type: array, items: { type: u32, count: 4 } }
-      ia: { id: 3, type: array, items: { type: i32, count: 4 } }
-      fa: { id: 4, type: array, items: { type: fp32, count: 4 } }
+      ua: { id: 2, type: array, maxcount: 4, items: { type: u32 } }
+      ia: { id: 3, type: array, maxcount: 4, items: { type: i32 } }
+      fa: { id: 4, type: array, maxcount: 4, items: { type: fp32 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -940,9 +940,9 @@ messages:
     payload:
       s32: { id: 0, type: fp32 }
       s64: { id: 1, type: fp64 }
-      a32: { id: 2, type: array, items: { type: fp32, count: 5 } }
-      a64: { id: 3, type: array, items: { type: fp64, count: 7 } }
-      au:  { id: 4, type: array, items: { type: u32, count: 3 } }
+      a32: { id: 2, type: array, maxcount: 5, items: { type: fp32 } }
+      a64: { id: 3, type: array, maxcount: 7, items: { type: fp64 } }
+      au:  { id: 4, type: array, maxcount: 3, items: { type: u32 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1070,7 +1070,7 @@ messages:
       st:   { id: 3, type: array, items: { type: struct, fields: { a: { id: 0, type: u8 } } } }
       nest: { id: 4, type: array, items: { type: array, items: { type: string } } }
       nst:  { id: 5, type: array, items: { type: array, items: { type: struct, fields: { a: { id: 0, type: u8 } } } } }
-      mat:  { id: 6, type: array, items: { type: array, count: 4, items: { type: u32, count: 4 } } }
+      mat:  { id: 6, type: array, maxcount: 4, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1145,7 +1145,7 @@ messages:
 	}
 }
 
-// One sparse rule for both element kinds, with or without a declared `count`
+// One sparse rule for both element kinds, with or without a declared `maxcount`
 // (MESSAGE_SPEC §2, documentation af536c4): the element loop runs over every
 // element the value holds -- no trailing run is narrowed away, because the
 // highest wrapper id IS the array's last index (§5.1) -- and what the INTERIOR
@@ -1156,9 +1156,9 @@ version: 1
 messages:
   vec:
     payload:
-      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1166,7 +1166,7 @@ messages:
 	}
 	m := string(files[0].Content)
 
-	// Both arrays loop over the value itself: a `count: N` is a capacity, so it
+	// Both arrays loop over the value itself: a `maxcount: N` is a capacity, so it
 	// narrows nothing.
 	for _, want := range []string{
 		"for (self.fixed, 0..) |*_e0, _i0| {",
@@ -1214,7 +1214,7 @@ messages:
 // string/blob path next to it (sofab.arrays.setElem) always got this right.
 //
 // Nothing is filled in on the way out: the highest present id + 1 IS the decoded
-// length (§5.1), and a declared `count: N` is a capacity that bounds the ids and
+// length (§5.1), and a declared `maxcount: N` is a capacity that bounds the ids and
 // adds no elements (§3).
 // generator#523: a repeated WRAPPER ROW id REPLACES the row (MESSAGE_SPEC §7.4).
 //
@@ -1242,8 +1242,8 @@ version: 1
 messages:
   vec:
     payload:
-      matstr: { id: 0, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
-      objs:   { id: 1, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
+      matstr: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
+      objs:   { id: 1, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1279,7 +1279,7 @@ version: 1
 messages:
   vec:
     payload:
-      objs: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: u32 } } } }
+      objs: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dyn:  { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
@@ -1309,7 +1309,7 @@ messages:
 	if containsCode(m, "self.m.objs.len + 1") || containsCode(m, "sofab.arrays.last(self.m.objs)") {
 		t.Errorf("a wrapper element must not be appended id-blind:\n%s", m)
 	}
-	// No fill-to-N survives, for either kind: `count` never adds elements.
+	// No fill-to-N survives, for either kind: `maxcount` never adds elements.
 	if containsCode(m, "&(self.m.objs), 4") || containsCode(m, "=> _ = sofab.arrays.reserveElem") {
 		t.Errorf("a count:N wrapper array must not be default-filled to N:\n%s", m)
 	}
@@ -1320,14 +1320,14 @@ messages:
 // ignored the element id. That was unreachable while every row was framed; §2's
 // interior-sparse rule makes an omitted all-default (empty) row reachable, and an
 // appending collector then shifts every later row down by one. Rows are placed at
-// out[id] like every other element kind, bounded by the outer array's `count`.
+// out[id] like every other element kind, bounded by the outer array's `maxcount`.
 func TestZigMatrixRowsArePlacedByID(t *testing.T) {
 	s := buildSchema(t, `
 version: 1
 messages:
   vec:
     payload:
-      mat: { id: 0, type: array, items: { type: array, count: 4, items: { type: u32, count: 4 } } }
+      mat: { id: 0, type: array, maxcount: 4, items: { type: array, maxcount: 4, items: { type: u32 } } }
       dyn: { id: 1, type: array, items: { type: array, items: { type: fp32 } } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
@@ -1363,21 +1363,21 @@ messages:
 	}
 }
 
-// A `count: N` array is not materialized to N elements anywhere: `count` is a
+// A `maxcount: N` array is not materialized to N elements anywhere: `maxcount` is a
 // capacity, not a length (MESSAGE_SPEC §3), so a fresh one -- native or wrapper
 // -- is the EMPTY array. It used to be N element defaults, to match a
-// fixed-length reading of `count` that the spec no longer takes.
+// fixed-length reading of `maxcount` that the spec no longer takes.
 func TestZigCountNArrayIsNotMaterialized(t *testing.T) {
 	s := buildSchema(t, `
 version: 1
 messages:
   vec:
     payload:
-      strs:  { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      blobs: { id: 1, type: array, items: { type: blob, count: 2, maxlen: 4 } }
-      objs:  { id: 2, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
-      rows:  { id: 3, type: array, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }
-      nums:  { id: 4, type: array, items: { type: u32, count: 3 } }
+      strs:  { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      blobs: { id: 1, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
+      objs:  { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
+      rows:  { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }
+      nums:  { id: 4, type: array, maxcount: 3, items: { type: u32 } }
       dstrs: { id: 5, type: array, items: { type: string, maxlen: 8 } }
       dobjs: { id: 6, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
 `)
@@ -1421,11 +1421,11 @@ messages:
 }
 
 // The LAST element of a wrapper array is always written, whatever its value, and
-// with or without a declared `count` (MESSAGE_SPEC §2, documentation af536c4).
+// with or without a declared `maxcount` (MESSAGE_SPEC §2, documentation af536c4).
 // An array recovers its length as highest-present-id + 1 (§5.1), so the element
 // at the highest index is the only one whose PRESENCE carries the length:
 // dropping it encodes ["a", ""] exactly like ["a"] and decodes one element short.
-// A `count: N` is no exemption -- N is a capacity and can never restore an
+// A `maxcount: N` is no exemption -- N is a capacity and can never restore an
 // elided tail.
 func TestZigArrayAlwaysWritesLastElement(t *testing.T) {
 	s := buildSchema(t, `
@@ -1435,7 +1435,7 @@ messages:
     payload:
       dynstr:   { id: 0, type: array, items: { type: string, maxlen: 8 } }
       dynblob:  { id: 1, type: array, items: { type: blob, maxlen: 8 } }
-      fixedstr: { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      fixedstr: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1483,7 +1483,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1528,8 +1528,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -1539,9 +1539,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -1552,8 +1552,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // generator#516 + #517 are one missing guard seen from two sides. MESSAGE_SPEC
@@ -1712,9 +1712,9 @@ messages:
         id: 100
         type: struct
         fields:
-          u8s: { id: 0, type: array, items: { type: u8, count: 5 } }
-          i8s: { id: 1, type: array, items: { type: i8, count: 5 } }
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
+          u8s: { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+          i8s: { id: 1, type: array, maxcount: 5, items: { type: i8 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1789,7 +1789,7 @@ messages:
     payload:
       s:  { id: 0, type: string, maxlen: 8 }
       b:  { id: 1, type: blob, maxlen: 4 }
-      sa: { id: 2, type: array, items: { type: string, count: 3, maxlen: 6 } }
+      sa: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 6 } }
 `)
 	files, err := (&Backend{}).Generate(sch, map[string]any{})
 	if err != nil {
@@ -1846,7 +1846,7 @@ messages:
 // the need for it -- a count checked against a finite bound before the allocation
 // can be allocated exactly.
 //
-// A `count: N` field is inline storage and was never growing, so it must come out
+// A `maxcount: N` field is inline storage and was never growing, so it must come out
 // of this unchanged: its store is still the capacity-checked push.
 func TestZigAShapeCheckThenAllocate(t *testing.T) {
 	s := buildSchema(t, `
@@ -1855,9 +1855,9 @@ messages:
   m:
     payload:
       dyn: { id: 0, type: array, items: { type: u32 } }
-      bnd: { id: 1, type: array, items: { type: u32, count: 8 } }
+      bnd: { id: 1, type: array, maxcount: 8, items: { type: u32 } }
       fps: { id: 2, type: array, items: { type: fp32 } }
-      mat: { id: 3, type: array, items: { type: array, count: 3, items: { type: u32, count: 4 } } }
+      mat: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -1926,7 +1926,7 @@ messages:
       dblbs: { id: 1, type: array, items: { type: blob } }
       dobjs: { id: 2, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
       dmat:  { id: 3, type: array, items: { type: array, items: { type: u32 } } }
-      bstrs: { id: 4, type: array, items: { type: string, count: 4 } }
+      bstrs: { id: 4, type: array, maxcount: 4, items: { type: string } }
 `)
 	files, err := (&Backend{}).Generate(s, map[string]any{})
 	if err != nil {
@@ -2267,11 +2267,11 @@ messages:
   m:
     payload:
       s: { id: 0, type: string, maxlen: 4 }
-      ws: { id: 1, type: array, items: { type: blob, count: 5, maxlen: 9 } }
-      st: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: u8 } } } }
-      rows: { id: 3, type: array, items: { type: array, count: 3, items: { type: u16, count: 4 } } }
-      srows: { id: 4, type: array, items: { type: array, items: { type: string, count: 2, maxlen: 3 } } }
-      nat: { id: 5, type: array, items: { type: u32, count: 13 } }
+      ws: { id: 1, type: array, maxcount: 5, items: { type: blob, maxlen: 9 } }
+      st: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: u8 } } } }
+      rows: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u16 } } }
+      srows: { id: 4, type: array, items: { type: array, maxcount: 2, items: { type: string, maxlen: 3 } } }
+      nat: { id: 5, type: array, maxcount: 13, items: { type: u32 } }
       us: { id: 6, type: string }
       ua: { id: 7, type: array, items: { type: u32 } }
       un:
@@ -2327,7 +2327,7 @@ messages:
   m:
     payload:
       s: { id: 0, type: string }
-      a: { id: 1, type: array, items: { type: u8, count: 4 } }
+      a: { id: 1, type: array, maxcount: 4, items: { type: u8 } }
 `), map[string]any{})
 	if err != nil {
 		t.Fatalf("generate: %v", err)

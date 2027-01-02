@@ -151,9 +151,9 @@ SCHEMA = f"""\
       s:  {{ id: {S}, type: string, maxlen: 16, default: "dflt" }}
       b:  {{ id: {B}, type: blob, maxlen: 8 }}
       bd: {{ id: {BD}, type: blob, maxlen: 8, default: "AQI=" }}
-      a:  {{ id: {A}, type: array, items: {{ type: u16, count: 8 }}, default: [1, 2] }}
-      fa: {{ id: {FA}, type: array, items: {{ type: fp32, count: 4 }} }}
-      sa: {{ id: {SA}, type: array, items: {{ type: string, count: 4, maxlen: 8 }} }}
+      a:  {{ id: {A}, type: array, maxcount: 8, items: {{ type: u16 }}, default: [1, 2] }}
+      fa: {{ id: {FA}, type: array, maxcount: 4, items: {{ type: fp32 }} }}
+      sa: {{ id: {SA}, type: array, maxcount: 4, items: {{ type: string, maxlen: 8 }} }}
       st:
         id: {ST}
         type: struct
@@ -168,7 +168,7 @@ SCHEMA = f"""\
           p: {{ id: 0, type: u8 }}
           q: {{ id: 1, type: string, maxlen: 8 }}
           r: {{ id: 2, type: struct, fields: {{ y: {{ id: 0, type: u8 }} }} }}
-      ra: {{ id: {RA}, type: array, items: {{ type: struct, count: 4, fields: {{ z: {{ id: 0, type: u8 }} }} }} }}
+      ra: {{ id: {RA}, type: array, maxcount: 4, items: {{ type: struct, fields: {{ z: {{ id: 0, type: u8 }} }} }} }}
       old: {{ id: {OLD}, type: u32, default: 9, deprecated: true }}
       ns:
         id: {NS}
@@ -181,13 +181,13 @@ SCHEMA = f"""\
             fields:
               v: {{ id: 0, type: string, maxlen: 8, default: "iv" }}
               k: {{ id: 1, type: u16 }}
-      mx: {{ id: {MX}, type: array, items: {{ type: array, count: 3, items: {{ type: u8, count: 4 }} }} }}
+      mx: {{ id: {MX}, type: array, maxcount: 3, items: {{ type: array, maxcount: 4, items: {{ type: u8 }} }} }}
       ua:
         id: {UA}
         type: array
+        maxcount: 3
         items:
           type: union
-          count: 3
           default_id: 0
           oneof:
             m: {{ id: 0, type: i32 }}
@@ -200,9 +200,9 @@ SCHEMA = f"""\
         default_id: 0
         oneof:
           so: {{ id: 0, type: struct, fields: {{ x: {{ id: 0, type: u8, default: 3 }}, y: {{ id: 1, type: string, maxlen: 8 }} }} }}
-          xs: {{ id: 1, type: array, items: {{ type: u16, count: 4 }} }}
+          xs: {{ id: 1, type: array, maxcount: 4, items: {{ type: u16 }} }}
           no: {{ id: 2, type: i32 }}
-      rd: {{ id: {RD}, type: array, items: {{ type: struct, count: 3, fields: {{ x: {{ id: 0, type: u8, default: 3 }} }} }} }}
+      rd: {{ id: {RD}, type: array, maxcount: 3, items: {{ type: struct, fields: {{ x: {{ id: 0, type: u8, default: 3 }} }} }} }}
 """
 
 

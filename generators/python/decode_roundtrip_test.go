@@ -158,8 +158,8 @@ messages:
         type: struct
         fields:
           bytes_field: { id: 3, type: blob, maxlen: 4 }
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
-      blob_array:   { id: 201, type: array, items: { type: blob,   count: 5, maxlen: 64 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
+      blob_array:   { id: 201, type: array, maxcount: 5, items: { type: blob,   maxlen: 64 } }
 `
 	dir := t.TempDir()
 	for path, content := range genPy(t, schema(t, src), map[string]any{}) {
@@ -244,7 +244,7 @@ version: 1
 messages:
   Table:
     payload:
-      rows: { id: 0, type: array, items: { type: struct, count: 4, fields: { k: { id: 0, type: u32 } } } }
+      rows: { id: 0, type: array, maxcount: 4, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       deep: { id: 1, type: array, items: { type: array, items: { type: struct, fields: { v: { id: 0, type: u32 } } } } }
       tail: { id: 2, type: u32 }
 `

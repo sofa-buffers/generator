@@ -34,20 +34,22 @@ messages:
       us:   { id: 11, type: string }
       b:    { id: 12, type: blob, maxlen: 5 }
       ub:   { id: 13, type: blob }
-      au:   { id: 14, type: array, items: { type: u32, count: 3 } }
+      au:   { id: 14, type: array, maxcount: 3, items: { type: u32 } }
       uau:  { id: 15, type: array, items: { type: u32 } }
-      as:   { id: 16, type: array, items: { type: string, count: 2, maxlen: 3 } }
-      ab:   { id: 17, type: array, items: { type: blob, count: 2, maxlen: 4 } }
-      ast:  { id: 18, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i8 } } } }
+      as:   { id: 16, type: array, maxcount: 2, items: { type: string, maxlen: 3 } }
+      ab:   { id: 17, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
+      ast:  { id: 18, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i8 } } } }
       rows:
         id: 19
         type: array
-        items: { type: array, count: 2, items: { type: u16, count: 3 } }
+        maxcount: 2
+        items: { type: array, maxcount: 3, items: { type: u16 } }
       srows:
         id: 20
         type: array
-        items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 2 } }
-      n:    { id: 21, type: struct, fields: { arr: { id: 0, type: array, items: { type: u16, count: 2 } } } }
+        maxcount: 2
+        items: { type: array, maxcount: 2, items: { type: string, maxlen: 2 } }
+      n:    { id: 21, type: struct, fields: { arr: { id: 0, type: array, maxcount: 2, items: { type: u16 } } } }
       u:
         id: 22
         type: union
@@ -56,21 +58,22 @@ messages:
           small: { id: 0, type: u8 }
           name:  { id: 1, type: string, maxlen: 4 }
           bl:    { id: 2, type: blob, maxlen: 2 }
-          arr:   { id: 3, type: array, items: { type: i16, count: 2 } }
-      au8:  { id: 23, type: array, items: { type: u8, count: 3 } }
+          arr:   { id: 3, type: array, maxcount: 2, items: { type: i16 } }
+      au8:  { id: 23, type: array, maxcount: 3, items: { type: u8 } }
       ai8:  { id: 24, type: array, items: { type: i8 } }
-      aen:  { id: 25, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1 } } }
+      aen:  { id: 25, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1 } } }
       abf:  { id: 26, type: array, items: { type: bitfield, bits: { a: { pos: 0 }, b: { pos: 9 } } } }
-      abo:  { id: 27, type: array, items: { type: boolean, count: 2 } }
-      af:   { id: 28, type: array, items: { type: fp32, count: 2 } }
-      a64:  { id: 29, type: array, items: { type: i64, count: 2 } }
+      abo:  { id: 27, type: array, maxcount: 2, items: { type: boolean } }
+      af:   { id: 28, type: array, maxcount: 2, items: { type: fp32 } }
+      a64:  { id: 29, type: array, maxcount: 2, items: { type: i64 } }
       ua64: { id: 30, type: array, items: { type: u64 } }
       bd:   { id: 31, type: blob, maxlen: 3, default: "AQI=" }
       cd:   { id: 32, type: enum, enum: { X: 0, Y: -2 }, default: -2 }
       deep:
         id: 33
         type: array
-        items: { type: array, count: 2, items: { type: array, count: 3, items: { type: string, count: 2, maxlen: 2 } } }
+        maxcount: 2
+        items: { type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: string, maxlen: 2 } } }
 `
 
 // TestPythonEncodeBoundGuards pins the shape of every encode-side refusal. The
@@ -108,21 +111,21 @@ func TestPythonEncodeBoundGuards(t *testing.T) {
 		"        if len(self.au) != 0:\n            e.write_u32_array(14, self.au, 3)\n",
 		// Wrapper arrays: the count before the frame opens, each element's maxlen
 		// at its write.
-		"        _n0 = len(self.as_)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"as: array over count 2\")\n        e.write_sequence_begin_lazy(16)",
+		"        _n0 = len(self.as_)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"as: array over maxcount 2\")\n        e.write_sequence_begin_lazy(16)",
 		"                e.write_string_bounded(_i0, _e0, 3)\n",
-		"        _n0 = len(self.ab)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"ab: array over count 2\")\n",
+		"        _n0 = len(self.ab)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"ab: array over maxcount 2\")\n",
 		"                e.write_bytes_bounded(_i0, _e0, 4)\n",
-		"        _n0 = len(self.ast)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"ast: array over count 2\")\n",
+		"        _n0 = len(self.ast)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"ast: array over maxcount 2\")\n",
 		// Array of arrays: the outer count, then each row's own -- a native row as
 		// its writer's cap, a string row as a guard plus its elements' maxlen.
-		"        _n0 = len(self.rows)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"rows: array over count 2\")\n",
+		"        _n0 = len(self.rows)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"rows: array over maxcount 2\")\n",
 		"            if len(_e0) != 0 or _i0 == _n0 - 1:\n                e.write_u16_array(_i0, _e0, 3)\n",
 		// A row's refusal names the row: the field, then the index of every
 		// enclosing row, formatted only on the raise (an f-string).
-		"            _n1 = len(_e0)\n            if _n1 > 2:\n                raise _SofaArgumentError(f\"srows[{_i0}]: array over count 2\")\n",
-		"        _n0 = len(self.deep)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"deep: array over count 2\")\n",
-		"            _n1 = len(_e0)\n            if _n1 > 3:\n                raise _SofaArgumentError(f\"deep[{_i0}]: array over count 3\")\n",
-		"                _n2 = len(_e1)\n                if _n2 > 2:\n                    raise _SofaArgumentError(f\"deep[{_i0}][{_i1}]: array over count 2\")\n",
+		"            _n1 = len(_e0)\n            if _n1 > 2:\n                raise _SofaArgumentError(f\"srows[{_i0}]: array over maxcount 2\")\n",
+		"        _n0 = len(self.deep)\n        if _n0 > 2:\n            raise _SofaArgumentError(\"deep: array over maxcount 2\")\n",
+		"            _n1 = len(_e0)\n            if _n1 > 3:\n                raise _SofaArgumentError(f\"deep[{_i0}]: array over maxcount 3\")\n",
+		"                _n2 = len(_e1)\n                if _n2 > 2:\n                    raise _SofaArgumentError(f\"deep[{_i0}][{_i1}]: array over maxcount 2\")\n",
 		"                    e.write_string_bounded(_i1, _e1, 2)\n",
 		// Native arrays of integers, enums and bitfields: the element's width
 		// next to the cap ("None" where the schema states no count) -- the same
@@ -196,7 +199,7 @@ messages:
       b: { id: 1, type: i16 }
       s: { id: 2, type: string, maxlen: 4 }
       l: { id: 3, type: blob, maxlen: 4 }
-      r: { id: 4, type: array, items: { type: u8, count: 3 } }
+      r: { id: 4, type: array, maxcount: 3, items: { type: u8 } }
       w: { id: 5, type: array, items: { type: string } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
@@ -298,12 +301,12 @@ if again != m:
 # The text of a count guard names the level that overflowed: the field, then
 # the index of every enclosing row.
 TEXT = {
-    "rows count": "rows: array over count 2",
-    "string rows count": "srows[0]: array over count 2",
-    "string row count second row": "srows[1]: array over count 2",
-    "deep count": "deep: array over count 2",
-    "deep row count": "deep[1]: array over count 3",
-    "deep row row count": "deep[0][1]: array over count 2",
+    "rows count": "rows: array over maxcount 2",
+    "string rows count": "srows[0]: array over maxcount 2",
+    "string row count second row": "srows[1]: array over maxcount 2",
+    "deep count": "deep: array over maxcount 2",
+    "deep row count": "deep[1]: array over maxcount 3",
+    "deep row row count": "deep[0][1]: array over maxcount 2",
 }
 bad = []
 for name, m in over():

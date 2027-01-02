@@ -28,7 +28,7 @@ assert_unbounded_rejected() {
         fi
         [ "$_au_rc" -ne 0 ] \
             || { echo "FAIL: [$_au_label] $_au_name.yaml has unbounded fields and must be refused at generate time"; exit 1; }
-        grep -Eq 'has no (maxlen|count)|add a (maxlen|count)' "$_au_log" \
+        grep -Eq 'has no (maxlen|maxcount)|add a (maxlen|maxcount)' "$_au_log" \
             || { echo "FAIL: [$_au_label] $_au_name.yaml was refused without naming the missing bound:"; cat "$_au_log"; exit 1; }
         [ -z "$(find "$_au_out" -type f 2>/dev/null)" ] \
             || { echo "FAIL: [$_au_label] $_au_name.yaml was refused but wrote files:"; find "$_au_out" -type f; exit 1; }

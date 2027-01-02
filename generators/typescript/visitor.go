@@ -1125,7 +1125,7 @@ func (g *gen) gapValue(sc *tsScope) string {
 // visitor, nor, for a leaf element, its length word -- and an omitted argument is
 // not "the corelib's default" but the format ceiling, i.e. no receiver bound at
 // all. Each pair is exclusive by rule (§6.2.1): where the schema declares a
-// `count`/`maxlen` the cap beside it is inert and the violation is INVALID, and
+// `maxcount`/`maxlen` the cap beside it is inert and the violation is INVALID, and
 // where it does not, the cap governs and its violation is LimitExceeded.
 func (g *gen) seqCtor(sc *tsScope, dst string) string {
 	switch sc.elem {
@@ -1791,7 +1791,7 @@ func (g *gen) emitArrayCbs(f *tsfile, scopes []*tsScope) {
 			ibk = append(ibk, arm...)
 			// No arrayEnd arm, for any kind: the member IS the destination, so there
 			// is nothing to copy out and nothing the interval could not state. And no
-			// fill-to-count either -- a declared `count: N` is a CAPACITY, not a
+			// fill-to-count either -- a declared `maxcount: N` is a CAPACITY, not a
 			// length (MESSAGE_SPEC §3), so the wire count IS the array's length.
 		}
 		put := func(m map[int][]string, ids []string) {

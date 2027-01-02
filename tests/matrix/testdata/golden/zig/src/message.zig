@@ -29,7 +29,7 @@ pub const Scalars = struct {
     f32: f32 = 3.14,
     f64: f64 = -2.5,
     flag: bool = true,
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     flags: sofab.FixedArray(bool, 4) = .{},
 
     /// Worst-case encoded size of this message, derived from the schema.

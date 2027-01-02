@@ -19,7 +19,7 @@ public class Holder {
      *
      * @throws SofabException with {@code ARGUMENT} when a field holds a value
      *         past its schema bound (a string or blob over its maxlen in
-     *         UTF-8 bytes, an array over its count, an integer, enum or
+     *         UTF-8 bytes, an array over its maxcount, an integer, enum or
      *         bitfield outside its declared width); the value is never
      *         written, clamped or masked
      * @throws IOException on buffer overflow or sink failure

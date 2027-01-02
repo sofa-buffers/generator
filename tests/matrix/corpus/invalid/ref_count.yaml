@@ -1,9 +1,0 @@
-# `count` is no place for a $ref: the array would lose its bound.
-version: 1
-$defs:
-  struct:
-    Rows: { rows: { id: 0, type: array, items: { type: u8, count: 3 } } }
-messages:
-  probe:
-    payload:
-      a: { id: 0, type: array, items: { type: u8, count: { $ref: '#/$defs/struct/Rows/rows/items/count' } } }

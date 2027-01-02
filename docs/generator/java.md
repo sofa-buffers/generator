@@ -237,7 +237,7 @@ shape:
     num:  { id: 0, type: u16, default: 5 }
     name: { id: 1, type: string, maxlen: 16 }
     pt:   { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-    tags: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+    tags: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 ```
 
 ```java

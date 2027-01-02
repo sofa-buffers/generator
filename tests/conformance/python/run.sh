@@ -391,13 +391,13 @@ version: 1
 messages:
   rows:
     payload:
-      a: { id: 0, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      a: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --format=off --config "$WORK/cfg.yaml" --lang python --in "$WORK/rows-def.yaml" --out "$WORK/rowsproj" )
 
 for ENGINE in $ENGINES; do
     select_engine "$ENGINE"
-    # Over-count scalar array (generator#100): someuintarray declares count: 4
+    # Over-count scalar array (generator#100): someuintarray declares maxcount: 4
     # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
     # INVALID per MESSAGE_SPEC 3+7 (decode exits non-zero); exactly 4 still decode.
     echo "==> over-count scalar array must reject (generator#100), engine=$ENGINE"
@@ -425,7 +425,7 @@ for ENGINE in $ENGINES; do
     echo "$ERR" | grep -q 'SofaIncompleteError' || { echo "FAIL: [$ENGINE] in-bound(4==4)+truncated must be INCOMPLETE (SofaIncompleteError); got: $ERR"; exit 1; }
     echo "==> over-count/truncation ordering OK, engine=$ENGINE"
 
-    # Over-index wrapper array (generator#142): somestringarray declares count: 5
+    # Over-index wrapper array (generator#142): somestringarray declares maxcount: 5
     # (id 18). A string element with a wire index >= 5 is INVALID for every target
     # (MESSAGE_SPEC S5.1/S7), never grown-into -- which also bounds an over-index
     # heap-amplification DoS. Wire: 96 01 (sequence_begin id 18) 2a (string id 5,
@@ -440,7 +440,7 @@ for ENGINE in $ENGINES; do
     echo "==> over-index reject OK, engine=$ENGINE"
 
     # Over-count NESTED NATIVE row (MESSAGE_SPEC S3+S7.1): a row of a nested native
-    # array declares its own `count`, and a row whose wire element count exceeds that
+    # array declares its own `maxcount`, and a row whose wire element count exceeds that
     # capacity is INVALID exactly like a top-level native array -- the bound has to be
     # taken at the ROW's count header, which is the row element's header inside the
     # wrapper. example.yaml has no nested row, so this uses its own definition.
@@ -926,7 +926,7 @@ messages:
   dyn:
     payload:
       a: { id: 0, type: array, items: { type: u64 } }
-      b: { id: 1, type: array, items: { type: i32, count: 100000 } }
+      b: { id: 1, type: array, maxcount: 100000, items: { type: i32 } }
       w: { id: 2, type: array, items: { type: string } }
 YAML
 ( cd "$ROOT" && go run ./cmd/sofabgen --format=off --config "$WORK/limit-cfg.yaml" --lang python --in "$WORK/excl.yaml" --out "$WORK/exclproj" )
@@ -948,7 +948,7 @@ for ENGINE in $ENGINES; do
     # CORELIB_PLAN S6.2.1, the two rules a scope-wide cap could not honour. Both are
     # end-to-end: the generator's unit tests can only see emitted substrings.
     echo "==> a cap must not reach a schema-bounded field, nor a skipped one (S6.2.1), engine=$ENGINE"
-    # b (id 1, signed array, count 6) is bounded by its own `count: 100000`, so the
+    # b (id 1, signed array, count 6) is bounded by its own `maxcount: 100000`, so the
     # cap of 4 must not touch it.
     printf '\014\006\002\002\002\002\002\002' > "$WORK/bounded6.bin"
     (cd "$WORK/exclproj" && python3 harness.py decode dyn) < "$WORK/bounded6.bin" >/dev/null \
@@ -1352,7 +1352,7 @@ unset SOFAB_PUREPYTHON || true
 if [ "$NATIVE" = yes ]; then require_engine native; else require_engine python; fi
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.
@@ -1482,7 +1482,7 @@ unset SOFAB_PUREPYTHON || true
 if [ "$NATIVE" = yes ]; then require_engine native; else require_engine python; fi
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-# string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 echo "==> an over-bound value is refused at encode (generator#656)"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --self-test
@@ -1546,15 +1546,15 @@ messages:
       ratio: { id: 4, type: fp64 }
       name:  { id: 5, type: string, maxlen: 16 }
       inner: { id: 6, type: struct, fields: { a: { id: 3, type: u64 }, b: { id: 4, type: fp64 } } }
-      nums:  { id: 7, type: array, items: { type: u32, count: 4 }, default: [9, 9, 9] }
+      nums:  { id: 7, type: array, maxcount: 4, items: { type: u32 }, default: [9, 9, 9] }
       dup:   { id: 8, type: struct, fields: { inner: { id: 0, type: struct, fields: { k: { id: 0, type: u64 } } } } }
       dup_inner: { id: 9, type: struct, fields: { k: { id: 0, type: u64 } } }
       rows:
         id: 10
         type: array
+        maxcount: 4
         items:
           type: struct
-          count: 4
           fields:
             when:  { id: 1, type: struct, fields: { k: { id: 0, type: u64 } } }
             ratio: { id: 4, type: fp64 }

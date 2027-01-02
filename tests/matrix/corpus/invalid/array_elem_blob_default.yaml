@@ -1,2 +1,2 @@
 version: 1
-messages: { M: { payload: { a: { id: 0, type: array, items: { type: blob, count: 1, maxlen: 4 }, default: ["AAE="] } } } }
+messages: { M: { payload: { a: { id: 0, type: array, maxcount: 1, items: { type: blob, maxlen: 4 }, default: ["AAE="] } } } }

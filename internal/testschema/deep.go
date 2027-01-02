@@ -13,7 +13,7 @@ var Shapes = []string{"struct", "union", "arr_struct", "arr_union", "arr_arr_str
 func Deep(shape string, n int) string {
 	inner := "{ x: { id: 0, type: u8 } }"
 	if shape == "str" {
-		inner = "{ s: { id: 0, type: array, items: { type: string, count: 1, maxlen: 4 } } }"
+		inner = "{ s: { id: 0, type: array, maxcount: 1, items: { type: string, maxlen: 4 } } }"
 	}
 	for i := 0; i < n; i++ {
 		kind := shape
@@ -25,11 +25,11 @@ func Deep(shape string, n int) string {
 		}
 		switch kind {
 		case "arr_struct":
-			inner = fmt.Sprintf("{ a: { id: 0, type: array, items: { type: struct, count: 1, fields: %s } } }", inner)
+			inner = fmt.Sprintf("{ a: { id: 0, type: array, maxcount: 1, items: { type: struct, fields: %s } } }", inner)
 		case "arr_union":
-			inner = fmt.Sprintf("{ a: { id: 0, type: array, items: { type: union, count: 1, oneof: %s } } }", inner)
+			inner = fmt.Sprintf("{ a: { id: 0, type: array, maxcount: 1, items: { type: union, oneof: %s } } }", inner)
 		case "arr_arr_struct":
-			inner = fmt.Sprintf("{ a: { id: 0, type: array, items: { type: array, count: 1, items: { type: struct, count: 1, fields: %s } } } }", inner)
+			inner = fmt.Sprintf("{ a: { id: 0, type: array, maxcount: 1, items: { type: array, maxcount: 1, items: { type: struct, fields: %s } } } }", inner)
 		case "union":
 			inner = fmt.Sprintf("{ a: { id: 0, type: union, oneof: %s } }", inner)
 		default: // struct, str

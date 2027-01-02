@@ -579,7 +579,7 @@ export class Choice__DefaultTiny {
     return this.__which === 5;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get e_arr(): Tiny__Array {
     return this.__which === 6 ? this._e_arr : _E_Int8Array;
   }
@@ -594,7 +594,7 @@ export class Choice__DefaultTiny {
     return this.__which === 6;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get b_arr(): BigUint64Array {
     return this.__which === 7 ? this._b_arr : _E_BigUint64Array;
   }
@@ -835,7 +835,7 @@ export class Choice__DefaultShort {
     return this.__which === 5;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get e_arr(): Tiny__Array {
     return this.__which === 6 ? this._e_arr : _E_Int8Array;
   }
@@ -850,7 +850,7 @@ export class Choice__DefaultShort {
     return this.__which === 6;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get b_arr(): BigUint64Array {
     return this.__which === 7 ? this._b_arr : _E_BigUint64Array;
   }
@@ -1091,7 +1091,7 @@ export class Choice__DefaultPick {
     return this.__which === 5;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get e_arr(): Tiny__Array {
     return this.__which === 6 ? this._e_arr : _E_Int8Array;
   }
@@ -1106,7 +1106,7 @@ export class Choice__DefaultPick {
     return this.__which === 6;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get b_arr(): BigUint64Array {
     return this.__which === 7 ? this._b_arr : _E_BigUint64Array;
   }
@@ -1347,7 +1347,7 @@ export class Choice__DefaultFlags {
     return this.__which === 5;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get e_arr(): Tiny__Array {
     return this.__which === 6 ? this._e_arr : _E_Int8Array;
   }
@@ -1362,7 +1362,7 @@ export class Choice__DefaultFlags {
     return this.__which === 6;
   }
 
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   get b_arr(): BigUint64Array {
     return this.__which === 7 ? this._b_arr : _E_BigUint64Array;
   }
@@ -1650,7 +1650,7 @@ export class Names {
   names_kind: NamesKind = (0 as NamesKind);
   word: Word = Word.Default;
   opts: number = 0;
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
   words: Word__Array = new Int8Array([1, 2]);
 
   serialize(os: OStream): void {
@@ -1688,7 +1688,7 @@ export class Names {
    * Encode into a buffer this call allocates and owns.
    *
    * The buffer is exactly `MAX_SIZE` bytes, the schema's worst case, so every
-   * value the schema permits fits. A value PAST a declared count, maxlen or
+   * value the schema permits fits. A value PAST a declared maxcount, maxlen or
    * width is refused before it is written: it throws `SofabError` (ARGUMENT)
    * rather than coming back clamped or short, because partial output must
    * never pass for a whole message.
@@ -1807,46 +1807,46 @@ export class Positions {
   b_old: bigint = 9223372039002259457n;
   /** @deprecated */
   b_in_old: number = 4096;
-  /** Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
   ea_dflt: Tiny__Array = new Int8Array([-128, 127, 0]);
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
   ea_wide: Wide__Array = new Int32Array([-2147483648, 2147483647]);
-  /** Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it. */
   ea_short: Short__Array = _E_Int16Array;
-  /** Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
   ea_in: Positions_EaIn__Array = new Int16Array([300]);
-  /** Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
   ba_dflt: BigUint64Array = new BigUint64Array([0n, 1n, 4294967296n, 9223372036854775808n]);
-  /** Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
   ba_16: Uint16Array = new Uint16Array([256, 32768, 33024]);
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   ba_none: Uint8Array = _E_Uint8Array;
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
   ba_in: Uint32Array = new Uint32Array([1048578]);
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   e_rows: Short__Array[] = [];
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   b_rows: BigUint64Array[] = [];
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   e_cube: Positions_ECube__Array[][] = [];
   holder: Holder = new Holder();
   inline_s: Positions_InlineS = new Positions_InlineS();
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   holders: Holder[] = [];
   u_tiny: Choice__DefaultTiny = new Choice__DefaultTiny();
   u_pick: Choice__DefaultPick = new Choice__DefaultPick();
   u_flags: Choice__DefaultFlags = new Choice__DefaultFlags();
   u_inline: Positions_UInline = new Positions_UInline();
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   u_list: Choice__DefaultShort[] = [];
   /** described, not deprecated */
   e_doc: Level = Level.LOW;
   /** described, not deprecated */
   b_doc: number = 0;
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   b_cube: Uint16Array[][] = [];
   outer: Outer = new Outer();
-  /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+  /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
   u_blist: Choice__DefaultFlags[] = [];
 
   serialize(os: OStream): void {
@@ -2020,7 +2020,7 @@ export class Positions {
    * Encode into a buffer this call allocates and owns.
    *
    * The buffer is exactly `MAX_SIZE` bytes, the schema's worst case, so every
-   * value the schema permits fits. A value PAST a declared count, maxlen or
+   * value the schema permits fits. A value PAST a declared maxcount, maxlen or
    * width is refused before it is written: it throws `SofabError` (ARGUMENT)
    * rather than coming back clamped or short, because partial output must
    * never pass for a whole message.
@@ -2351,7 +2351,7 @@ export class Widths {
    * Encode into a buffer this call allocates and owns.
    *
    * The buffer is exactly `MAX_SIZE` bytes, the schema's worst case, so every
-   * value the schema permits fits. A value PAST a declared count, maxlen or
+   * value the schema permits fits. A value PAST a declared maxcount, maxlen or
    * width is refused before it is written: it throws `SofabError` (ARGUMENT)
    * rather than coming back clamped or short, because partial output must
    * never pass for a whole message.

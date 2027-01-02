@@ -82,17 +82,17 @@ def emit_schema() -> int:
     print(f"  {MSG}:")
     print("    payload:")
     print(f"      flag:   {{ id: {FLAG}, type: boolean }}")
-    print(f"      flags:  {{ id: {FLAGS}, type: array, items: {{ type: boolean, count: {COUNT} }} }}")
-    print(f"      rows:   {{ id: {ROWS}, type: array, items: {{ type: array, count: 2,"
-          f" items: {{ type: boolean, count: {COUNT} }} }} }}")
+    print(f"      flags:  {{ id: {FLAGS}, type: array, maxcount: {COUNT}, items: {{ type: boolean }} }}")
+    print(f"      rows:   {{ id: {ROWS}, type: array, maxcount: 2, items: {{ type: array,"
+          f" maxcount: {COUNT}, items: {{ type: boolean }} }} }}")
     print(f"      nested: {{ id: {NESTED}, type: struct, fields: {{"
-          f" inner: {{ id: {NEST_INNER}, type: array, items: {{ type: boolean, count: {COUNT} }} }},"
+          f" inner: {{ id: {NEST_INNER}, type: array, maxcount: {COUNT}, items: {{ type: boolean }} }},"
           f" flag: {{ id: {NEST_FLAG}, type: boolean }} }} }}")
     print(f"      choice: {{ id: {CHOICE}, type: union, oneof: {{ other: {{ id: {OPT_OTHER}, type: u8 }},"
-          f" bits: {{ id: {OPT_BITS}, type: array, items: {{ type: boolean, count: {COUNT} }} }},"
+          f" bits: {{ id: {OPT_BITS}, type: array, maxcount: {COUNT}, items: {{ type: boolean }} }},"
           f" flag: {{ id: {OPT_FLAG}, type: boolean }} }} }}")
-    print(f"      cube:   {{ id: {CUBE}, type: array, items: {{ type: array, count: 2,"
-          f" items: {{ type: array, count: 2, items: {{ type: boolean, count: {COUNT} }} }} }} }}")
+    print(f"      cube:   {{ id: {CUBE}, type: array, maxcount: 2, items: {{ type: array,"
+          f" maxcount: 2, items: {{ type: array, maxcount: {COUNT}, items: {{ type: boolean }} }} }} }}")
     return 0
 
 

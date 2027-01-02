@@ -71,9 +71,9 @@ SCHEMA = """\
     payload:
       s:  { id: 0, type: %(t)s }
       d:  { id: 1, type: %(t)s, default: 1.5 }
-      a:  { id: 2, type: array, items: { type: %(t)s, count: 4 } }
-      ad: { id: 3, type: array, items: { type: %(t)s, count: 4 }, default: [0.0, -1.5, 3.25] }
-      m:  { id: 4, type: array, items: { type: array, count: 2, items: { type: %(t)s, count: 4 } } }
+      a:  { id: 2, type: array, maxcount: 4, items: { type: %(t)s } }
+      ad: { id: 3, type: array, maxcount: 4, items: { type: %(t)s }, default: [0.0, -1.5, 3.25] }
+      m:  { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 4, items: { type: %(t)s } } }
 """
 FIELDS = ("s", "d", "a", "ad", "m")
 

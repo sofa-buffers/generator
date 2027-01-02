@@ -301,7 +301,7 @@ func (g *gen) moduleBody(f *rfile, s *ir.Schema) {
 	if g.limits.any() {
 		f.line("// Receiver-side decode limits, from the sofabgen config")
 		f.line("// (max_dyn_array_count / max_dyn_string_len / max_dyn_blob_len). They govern")
-		f.line("// only schema-unbounded fields (array without count, string/blob without")
+		f.line("// only schema-unbounded fields (array without maxcount, string/blob without")
 		f.line("// maxlen); schema-bounded fields stay governed by their own bound. Exceeding")
 		f.line("// a cap fails try_decode with DecodeError::Sofab(LimitExceeded), never a clamp.")
 		if g.limits.arrayHas {
@@ -658,7 +658,7 @@ func (g *gen) emitStruct(f *rfile, name string, fields []*ir.Field, msg *ir.Mess
 	// to NoFlush made the streaming half unreachable from generated code.
 	if !g.staticStore {
 		f.line("    /// Write every field into `os`. A value past its schema bound -- a string or")
-		f.line("    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is")
+		f.line("    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is")
 		f.line("    /// refused with `sofab::Error::Argument` before any of it is written; a flush")
 		f.line("    /// sink may already hold the fields written ahead of it.")
 		if !g.std() {
@@ -866,7 +866,7 @@ func (g *gen) emitSerializeArray(f *rfile, fld *ir.Field, acc string) {
 	// array is a wrapper sequence: opened lazily, closed with the dropping end at
 	// field level, so an empty one is omitted (MESSAGE_SPEC §2).
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to N
 	// -- and against the empty container when no default is declared. A count:N
@@ -934,7 +934,7 @@ func (g *gen) floatBitsEqual(k ir.Kind) string {
 // is indistinguishable from an absent one, because the decoder restores an absent
 // id from that same default. Hence: interior sparse, last always written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length (§3),
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length (§3),
 // so it can never restore an elided tail -- the same test applies with or without
 // one. The `+ 1 ==` form keeps the comparison off an underflowing `len() - 1`.
 func lastElemExpr(iv, val string) string {
