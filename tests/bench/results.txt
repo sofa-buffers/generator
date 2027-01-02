@@ -16,7 +16,7 @@
 #
 # Numbers shift when anything below shifts. Check here FIRST: if the header is
 # unchanged and a number moved, the generator caused it.
-# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart 0c9ecc9 | go 2fc1067 | java fe9cbcb | kotlin-mp 0849abf | py 3460188 | rs 7d5f9b1 | rs-no-std c15ad03 | ts 5c28346 | zig c45ece0
+# corelib:   c-cpp e2946d7 | cpp 05fafbc | cs c95d407 | dart 0c9ecc9 | go 2fc1067 | java fe9cbcb | kotlin-mp 0849abf | py 3460188 | rs 7d5f9b1 | rs-no-std c15ad03 | ts da7664b | zig c45ece0
 #
 ## instruction cost
 row                profile    method    encode_ir/op  decode_ir/op
@@ -39,9 +39,9 @@ rust-rs-no-std     footprint  toggle    10225         30138
 rust-rs-no-std-dyn footprint  toggle    10638         38139
 rust-rs-static     maxspeed   toggle    9726          15463
 rust-rs-unbounded  maxspeed   toggle    6850          12755
-ts-bigint          maxspeed   subtract  609319        671197
-ts-long            maxspeed   subtract  600723        670758
-ts-number          maxspeed   subtract  618539        666272
+ts-bigint          maxspeed   subtract  601169        671197
+ts-long            maxspeed   subtract  592496        670758
+ts-number          maxspeed   subtract  610386        666272
 zig                maxspeed   toggle    9408          21960
 zig-unbounded      maxspeed   toggle    8258          18604
 
