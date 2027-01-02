@@ -17,7 +17,10 @@
           "type": "object",
           "patternProperties": {
             "^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$": {
-              "$ref": "#/$defs/struct"
+              "oneOf": [
+                { "$ref": "#/$defs/struct" },
+                { "$ref": "#/$defs/reference" }
+              ]
             }
           },
           "additionalProperties": false
@@ -26,7 +29,10 @@
           "type": "object",
           "patternProperties": {
             "^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$": {
-              "$ref": "#/$defs/union"
+              "oneOf": [
+                { "$ref": "#/$defs/union" },
+                { "$ref": "#/$defs/reference" }
+              ]
             }
           },
           "additionalProperties": false
@@ -35,7 +41,10 @@
           "type": "object",
           "patternProperties": {
             "^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$": {
-              "$ref": "#/$defs/enum"
+              "oneOf": [
+                { "$ref": "#/$defs/enum" },
+                { "$ref": "#/$defs/reference" }
+              ]
             }
           },
           "additionalProperties": false
@@ -44,7 +53,10 @@
           "type": "object",
           "patternProperties": {
             "^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$": {
-              "$ref": "#/$defs/bitfield"
+              "oneOf": [
+                { "$ref": "#/$defs/bitfield" },
+                { "$ref": "#/$defs/reference" }
+              ]
             }
           },
           "additionalProperties": false
@@ -64,15 +76,11 @@
               "description": "Description of the message."
             },
             "payload": {
-              "type": "object",
-              "description": "Defines all fields of this message.",
-              "uniqueIds": true,
-              "patternProperties": {
-                "^[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*$": {
-                  "$ref": "#/$defs/field"
-                }
-              },
-              "additionalProperties": false
+              "description": "Defines all fields of this message, or names a struct in $defs whose fields it takes.",
+              "oneOf": [
+                { "$ref": "#/$defs/struct" },
+                { "$ref": "#/$defs/reference" }
+              ]
             }
           },
           "required": ["payload"],
@@ -97,6 +105,19 @@
         "maximum": 2147483647,
         "description": "Unique numeric ID for the field within the parent message or struct."
       }
+    },
+
+    "reference": {
+      "type": "object",
+      "description": "Stands for the definition it names.",
+      "properties": {
+        "$ref": {
+          "type": "string",
+          "description": "A definition in $defs, such as #/$defs/struct/Name or file.yaml#/$defs/struct/Name."
+        }
+      },
+      "required": ["$ref"],
+      "additionalProperties": false
     },
 
     "arrayItems": {
@@ -603,7 +624,7 @@
               },
               "default": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9+/\\s]+={0,2}$",
+                "pattern": "^([A-Za-z0-9+/\\s]+={0,2})?$",
                 "description": "Optional default binary data; use !!binary to specify base64-encoded data; must comply with the maxlen constraint if defined."
               },
               "description": { },

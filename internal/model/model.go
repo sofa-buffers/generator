@@ -254,6 +254,11 @@ func (b *builder) buildField(name string, f map[string]any, own owner, loc strin
 			fld.HasMaxlen, fld.Maxlen = true, ml
 		}
 		fld.Default = f["default"]
+		// An empty blob default says what no default says, and the backends need
+		// not tell them apart.
+		if d, ok := fld.Default.(string); ok && typ == "blob" && strings.TrimSpace(d) == "" {
+			fld.Default = nil
+		}
 	case "enum":
 		fld.Ref = b.refForComposite(f["enum"], ir.CatEnum, name, own, loc)
 		fld.Default = f["default"]

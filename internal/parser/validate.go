@@ -1350,7 +1350,7 @@ var (
 	// than a sign check on the value because "-0" is a negative SPELLING whose
 	// value is zero.
 	udecIntRe = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
-	base64Re  = regexp.MustCompile(`^[A-Za-z0-9+/\s]+={0,2}$`)
+	base64Re  = regexp.MustCompile(`^([A-Za-z0-9+/\s]+={0,2})?$`)
 	arrayElem = []string{
 		"u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "fp32", "fp64",
 		"boolean", "string", "blob", "enum", "bitfield", "struct", "union", "array",

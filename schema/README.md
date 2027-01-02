@@ -66,7 +66,7 @@ rejected rather than ignored.
 | `fp32` `fp64` | floats; optional `default` (finite real number); optional `decimals` (0–15) |
 | `boolean` | optional `default` |
 | `string` | optional `maxlen`, optional `default` |
-| `blob` | optional `maxlen`; `default` is base64 |
+| `blob` | optional `maxlen`; `default` is base64, and `""` is the empty blob |
 | `array` | `items: { type, count?, ... }`; element `type` ∈ numeric primitives, `string`, `blob`, **`enum` / `boolean` / `bitfield`**, or the composites **`struct` / `union` / `array`** (nested, recursive). `count` is the capacity and is **optional** (required only by no-heap targets, like `maxlen`); composite/enum/bitfield elements carry their own `fields` / `oneof` / `items` / `enum` / `bits`. `items.maxlen` only for string/blob elements. Optional `unit` / `decimals` on the field itself, gated by the leaf element type (see below) |
 | `enum` | inline map or `{ $ref }`; values are **signed 32-bit** and may be negative (signed zig-zag varint on the wire — see below); `default` must match a value |
 | `bitfield` | inline `bits` map or `{ $ref }`; each flag has `pos` 0–63 + optional `default` |
@@ -95,6 +95,12 @@ writes exactly one option, so the two are different wire contracts and the
 declared one wins. A `$ref` to a single FIELD carries no category of its own:
 `{ $ref: '#/$defs/union/Shape/square' }` copies that option as a field, which is
 allowed in any id scope.
+
+A `$ref` is allowed only where this section names it: for `fields`, `oneof`,
+`enum` and `bits` (the last two must name a `$defs` type), for a whole `payload`,
+for a single field, and for a `$defs` entry. Anywhere else, such as in `items`,
+`count` or a `default`, `sofabgen` refuses it. This check runs on the document
+before dereferencing.
 
 Common optional metadata on every field: `description`, `deprecated`. **`unit`
 is allowed only on the numeric types** (`u8…u64`, `i8…i64`, `fp32`, `fp64`);
@@ -630,5 +636,6 @@ A validator is only conformant if it does **all** of:
 - [ ] enforce **enum values are signed 32-bit** (`-2147483648 … 2147483647`), values and `default` alike;
 - [ ] refuse a **decimal-point or exponent spelling** for *every* integer default — narrow scalars, enums, their array elements, `u64`/`i64` and bitfield masks alike — and name the integer to write (§8.3);
 - [ ] refuse a **`default` on an array whose `items.type` is `string`, `blob`, `struct`, `union` or `array`** — all five are lowered to a wrapper sequence, and no target has a default form for one; these are the same five kinds the sequence-routing rule names, and the complement of the native element kinds (§8.4);
+- [ ] refuse a `$ref` at any place the field types section does not name, before dereferencing;
 - [ ] resolve `$ref` before validating, but keep `$ref` for generation;
 - [ ] fail closed: located error, non-zero exit, no output.
