@@ -1,6 +1,7 @@
 package cpp
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -43,12 +44,40 @@ func TestCppFloatArrayDefaultComparesBits(t *testing.T) {
 				t.Errorf("%s: IEEE array compare %q left in:\n%s", p.name, bad, h)
 			}
 		}
-		// An empty default stays empty(); an integer array keeps its container compare.
+		// An empty default stays empty(); an integer array is no bit compare.
 		if !strings.Contains(h, "!e.empty()") {
 			t.Errorf("%s: empty-default fp array lost its empty() guard", p.name)
 		}
-		if !strings.Contains(h, "i != ") {
-			t.Errorf("%s: integer array compare changed", p.name)
+		if !strings.Contains(h, "if (!std::ranges::equal(i, std::initializer_list<") {
+			t.Errorf("%s: integer array is not compared with a list:\n%s", p.name, h)
+		}
+	}
+}
+
+// A default is never compared as a temporary container: a std::vector would allocate on
+// every encode.
+func TestCppDefaultCompareBuildsNoContainer(t *testing.T) {
+	const src = `
+version: 1
+messages:
+  m:
+    payload:
+      n: { id: 0, type: array, items: { type: u16, count: 4 }, default: [1, 2] }
+      b: { id: 1, type: array, items: { type: boolean, count: 4 }, default: [true, false] }
+      e: { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1 } }, default: [1, 0] }
+      r: { id: 3, type: blob, maxlen: 8, default: "SGVsbG8=" }
+`
+	temporary := regexp.MustCompile(`[!=]= (std::vector|sofab::\w+)<.*>\{`)
+	for _, p := range unionProfiles {
+		h := unionFiles(t, src, p.cfg)["m.hpp"]
+		if got := strings.Count(h, "std::ranges::equal("); got != 8 {
+			t.Errorf("%s: %d list compares, want 8 (4 fields, guard and _isDefault):\n%s", p.name, got, h)
+		}
+		if bad := temporary.FindString(h); bad != "" {
+			t.Errorf("%s: compares with a temporary container: %s", p.name, bad)
+		}
+		if !strings.Contains(h, "#include <algorithm>") {
+			t.Errorf("%s: std::ranges::equal without <algorithm>", p.name)
 		}
 	}
 }

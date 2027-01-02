@@ -471,6 +471,9 @@ func (g *gen) emitHeader(hs headerSpec) []byte {
 	if bytes.Contains(out, []byte("std::bit_cast")) {
 		out = bytes.Replace(out, []byte("#include <cstdint>\n"), []byte("#include <bit>\n#include <cstdint>\n"), 1)
 	}
+	if bytes.Contains(out, []byte("std::ranges::equal")) {
+		out = bytes.Replace(out, []byte("#include <"), []byte("#include <algorithm>\n#include <"), 1)
+	}
 	return out
 }
 
@@ -1395,7 +1398,7 @@ func (g *gen) fieldIsDefaultExprAt(fld *ir.Field, acc string) string {
 	}
 	switch fld.Kind {
 	case ir.KindBlob:
-		return fmt.Sprintf("%s == %s%s", acc, g.cppType(fld), g.cppDefault(fld))
+		return listEqual(acc, "std::uint8_t", g.cppDefault(fld))
 	case ir.KindStruct, ir.KindUnion:
 		// Lazily framed: the frame survives iff the nested serialize wrote a
 		// child, which is exactly "the nested object is not default".
@@ -1410,11 +1413,7 @@ func (g *gen) fieldIsDefaultExprAt(fld *ir.Field, acc string) string {
 			// Every array member is length-carrying now (std::vector or
 			// sofab::InlineVector), so this compares two values of the same length
 			// semantics; the empty-default case is spelled empty() above.
-			if eq := g.floatArrayBitsEqual(fld, acc); eq != "" {
-				return eq
-			}
-			def := g.cppArrayContainer(fld.Elem, fld.ElemRef, fld.ElemItems, fld.Count, fld.ElemMaxHas, fld.ElemMax) + g.cppDefault(fld)
-			return fmt.Sprintf("%s == %s", acc, def)
+			return g.arrayEqualsDefault(fld, acc)
 		}
 		// Wrapper array: the writer emits a child for every element it holds,
 		// because the LAST element is written whatever its value (§2) -- so "no
@@ -1514,12 +1513,10 @@ func (g *gen) fieldIsNotDefaultExprAt(fld *ir.Field, acc string) string {
 		return fmt.Sprintf("!%s.empty()", acc)
 	}
 	if fld.Kind == ir.KindBlob {
-		return fmt.Sprintf("%s != %s%s", acc, g.cppType(fld), g.cppDefault(fld))
+		return "!" + listEqual(acc, "std::uint8_t", g.cppDefault(fld))
 	}
 	if fld.Kind == ir.KindArray {
-		if eq := g.floatArrayBitsEqual(fld, acc); eq != "" {
-			return "!" + eq
-		}
+		return "!" + g.arrayEqualsDefault(fld, acc)
 	}
 	if cmp := g.floatBitsCmp(fld, acc, "!="); cmp != "" {
 		return cmp
@@ -1567,6 +1564,22 @@ func (g *gen) floatArrayBitsEqual(fld *ir.Field, acc string) string {
 	return fmt.Sprintf("sofab::bitsEqual(%s, std::initializer_list<%s>%s)", acc, et, g.cppDefault(fld))
 }
 
+// listEqual compares the container acc with the braced list def of elements et. The list
+// is a std::initializer_list and not a container: a temporary std::vector would allocate
+// on every encode.
+func listEqual(acc, et, def string) string {
+	return fmt.Sprintf("std::ranges::equal(%s, std::initializer_list<%s>%s)", acc, et, def)
+}
+
+// arrayEqualsDefault compares a native array with its non-empty declared default.
+func (g *gen) arrayEqualsDefault(fld *ir.Field, acc string) string {
+	if eq := g.floatArrayBitsEqual(fld, acc); eq != "" {
+		return eq
+	}
+	et := g.cppArrayElem(fld.Elem, fld.ElemRef, fld.ElemItems, fld.ElemMaxHas, fld.ElemMax)
+	return listEqual(acc, et, g.cppDefault(fld))
+}
+
 func (g *gen) emitSerializeArray(f *hfile, fld *ir.Field, acc string) {
 	g.emitSerializeArrayAt(f, fld, acc, "        ", false)
 }
@@ -1586,14 +1599,10 @@ func (g *gen) emitSerializeArrayAt(f *hfile, fld *ir.Field, acc, ind string, for
 	// against the declared default exactly as written -- neither side padded out
 	// to N -- and against the empty collection when no default is declared.
 	if isNativeArrayElem(fld.Elem) {
-		guard := fmt.Sprintf("%s != %s%s", acc,
-			g.cppArrayContainer(fld.Elem, fld.ElemRef, fld.ElemItems, fld.Count, fld.ElemMaxHas, fld.ElemMax), g.cppDefault(fld))
-		if eq := g.floatArrayBitsEqual(fld, acc); eq != "" {
-			guard = "!" + eq
-		}
-		if g.emptyDefault(fld) {
-			// No declared default: the test is simply "holds anything".
-			guard = fmt.Sprintf("!%s.empty()", acc)
+		// No declared default: the test is simply "holds anything".
+		guard := fmt.Sprintf("!%s.empty()", acc)
+		if !g.emptyDefault(fld) {
+			guard = "!" + g.arrayEqualsDefault(fld, acc)
 		}
 		if forced {
 			g.serializeArray(f, ind, fmt.Sprintf("%d", fld.ID), acc, fld.Elem, fld.ElemRef, fld.ElemItems, fld.Count, fld.ElemMaxHas, fld.ElemMax, 0, "")

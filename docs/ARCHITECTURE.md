@@ -7007,7 +7007,10 @@ A reimplementation is **conformant** when it reproduces these gates:
    belongs in the corelib): C++ (`cpp` and `c-cpp`, both storage modes) calls
    `sofab::bitsEqual(field, std::initializer_list<float|double>{...})` (corelib-cpp
    `bits_equal.hpp`, corelib-c-cpp `floats.hpp`) with the default passed as a typed
-   list; Rust calls `sofab::float_bits::bits_equal` (corelib-rs) and
+   list (an integer, boolean, enum or bitfield array and a blob compare through
+   `std::ranges::equal` with the same kind of list; the temporary container this
+   replaced allocated on every encode: `cpp-cpp` encode 10566 -> 10366 Ir, -1.9 %,
+   and 30 to 104 B less `.text` on the `c-cpp` rows); Rust calls `sofab::float_bits::bits_equal` (corelib-rs) and
    `sofab::floats::bits_equal_f32` / `bits_equal_f64` (rs-no-std); Zig calls
    `sofab.floats.bitsEqual(T, a, b)` in both the write guard and `isDefault`; C#
    calls `sofab.FloatBits.BitsEqual(float[] / double[], default)` (`ReadOnlySpan`
