@@ -262,7 +262,7 @@ func boundNote(f *ir.Field, lenMember string) string {
 		if !f.HasCount {
 			return ""
 		}
-		note := fmt.Sprintf("Schema bound: count %d is a capacity; %s carries the length -- elements set without it encode an EMPTY array; encode clamps %s to at most %d. Over %d on the wire is INVALID.", f.Count, lenMember, lenMember, f.Count, f.Count)
+		note := fmt.Sprintf("Schema bound: maxcount %d is a capacity; %s carries the length -- elements set without it encode an EMPTY array; encode clamps %s to at most %d. Over %d on the wire is INVALID.", f.Count, lenMember, lenMember, f.Count, f.Count)
 		if f.ElemMaxHas {
 			switch f.Elem {
 			case ir.KindString:
@@ -501,7 +501,7 @@ func (g *gen) message(m *ir.Message, ps *planSet) (hdr, src []byte, err error) {
 		return nil, nil, err
 	}
 	if ms.Bounded {
-		h.line("/*! Worst-case serialized size of %s (every field present, all maxlen/count). */", m.Name)
+		h.line("/*! Worst-case serialized size of %s (every field present, all maxlen/maxcount). */", m.Name)
 		h.line("#define %s %d", sizeMacro, ms.Size)
 	} else {
 		// Unreachable for C today: the fixed-storage target already rejects an
@@ -680,7 +680,7 @@ func (g *gen) collect(key string, path []string, fields []*ir.Field, un *ir.Name
 			declared := len(p.defaults)
 			// A compact array's declared default is an array of its OWN length, not
 			// one padded out to the capacity (§2/§3/§6): `default: [1,2,3]` on a
-			// `count: 5` field is the three-element [1,2,3]. The length lives in the
+			// `maxcount: 5` field is the three-element [1,2,3]. The length lives in the
 			// companion member, which sofab_object_init seeds from the default image
 			// (at offset - width) exactly as it seeds the buffer — so the image has to
 			// carry it, including when every declared element is zero and the value
@@ -786,7 +786,7 @@ func (g *gen) buildHolder(ps *planSet, key string, spec arraySpec) *objectPlan {
 	// schema count directly (no zero-sizing fallback).
 	cap := spec.count
 	// Every holder leads with its element-count member (0..N): MESSAGE_SPEC §5.1
-	// gives a wrapper array the length *highest present id + 1*, and `count` is only
+	// gives a wrapper array the length *highest present id + 1*, and `maxcount` is only
 	// its capacity, so without one the C holder could express nothing but 0 (every
 	// slot default -> the enclosing object omits the field) and N.
 	//
@@ -954,7 +954,7 @@ func (g *gen) scalarMember(cType string, f *ir.Field, at string) (decl, entry st
 		// bitfield -> unsigned, boolean -> the §4.4 boolean array (arrayFieldType),
 		// value-converted (not a sequence).
 		//
-		// MESSAGE_SPEC §3: `count: N` is the array's CAPACITY and the wire count M
+		// MESSAGE_SPEC §3: `maxcount: N` is the array's CAPACITY and the wire count M
 		// is its LENGTH — every element held is written, trailing element defaults
 		// included ([1,2,3,0,0] and [1,2,3] are different values). A plain
 		// SOFAB_OBJECT_FIELD_ARRAY derives the count structurally from
@@ -1585,7 +1585,7 @@ func prefixExtent(p *objectPlan) int64 {
 
 // usesPrefixImage: this object's defaults fit an image that covers only its
 // defaulted prefix. They do not when that prefix is longer than the extent can
-// describe -- a defaulted `string<maxlen: 300>` or `array<u32, count: 64>` --
+// describe -- a defaulted `string<maxlen: 300>` or `array<u32, maxcount: 64>` --
 // and then the image is the whole object, exactly as it was before
 // generator#741: the .rodata win is given up, never the schema.
 func usesPrefixImage(p *objectPlan) bool {

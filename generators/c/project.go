@@ -317,7 +317,7 @@ func (g *gen) arrayRefSlot(spec arraySpec, slot string) arrRef {
 // Recurses for nested arrays, depth-suffixing the loop variable.
 //
 // The loop runs to the array's LENGTH, not its capacity (MESSAGE_SPEC §3/§5.1):
-// `count` bounds the storage and never appears in a value, so a decode that
+// `maxcount` bounds the storage and never appears in a value, so a decode that
 // received three of a possible five must render three.
 func (g *gen) arrayValueToJSON(h *cfile, spec arraySpec, ref arrRef, ind string, depth int) {
 	iv := fmt.Sprintf("_i%d", depth)
@@ -479,8 +479,8 @@ func (g *gen) emitUnionFromJSON(h *cfile, cType, base string, nt *ir.NamedType) 
 // ref.store.items[_iN]. Recurses for nested arrays.
 //
 // The parsed element count is written back to the array's length member: that
-// length is the value (§3/§5.1), so a three-element JSON array in a `count: 5`
-// field must encode as three elements, not five. Only the first `count`
+// length is the value (§3/§5.1), so a three-element JSON array in a `maxcount: 5`
+// field must encode as three elements, not five. Only the first `maxcount`
 // elements are stored, but the length member gets the JSON count unclamped
 // (saturated only at its C type), the way a caller's over-count length would:
 // encode clamps it to the capacity (the C clamp contract), so the conformance

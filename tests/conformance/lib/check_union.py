@@ -114,22 +114,22 @@ messages:
           num:   { id: 0, type: u16, default: 5 }
           s:     { id: 1, type: string, maxlen: 8 }
           pt:    { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-          arr:   { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:   { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           bl:    { id: 5, type: blob, maxlen: 4 }
           inner: { id: 6, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: i8, default: -2 } } }
           box:   { id: 7, type: struct, fields: { z: { id: 0, type: u8, default: 3 } } }
           e:     { id: 8, type: enum, enum: { A: 0, B: 1, C: 2 }, default: 2 }
           fl:    { id: 9, type: bitfield, bits: { r: { pos: 0 }, w: { pos: 1, default: true } } }
           f:     { id: 10, type: fp32, default: 1.5 }
-          fa:    { id: 11, type: array, items: { type: fp32, count: 2 } }
+          fa:    { id: 11, type: array, maxcount: 2, items: { type: fp32 } }
           bo:    { id: 12, type: boolean, default: true }
       v:                                   # array of unions, default_id on the NON-first option
         id: 1
         type: array
+        maxcount: 4
         items:
           type: union
-          count: 4
           default_id: 1
           oneof:
             i: { id: 0, type: i32 }
@@ -138,9 +138,9 @@ messages:
       v2:                                  # array of unions whose D is a STRUCT with a NON-ZERO default
         id: 3
         type: array
+        maxcount: 3
         items:
           type: union
-          count: 3
           default_id: 1
           oneof:
             a: { id: 0, type: u8 }
@@ -153,7 +153,7 @@ messages:
           big: { id: 0, type: u64 }
           sig: { id: 1, type: i64 }
       pf: { id: 5, type: union, default_id: 1, oneof: { $ref: "#/$defs/union/Pick" } }
-      pe: { id: 6, type: array, items: { type: union, count: 3, default_id: 0, oneof: { $ref: "#/$defs/union/Pick" } } }
+      pe: { id: 6, type: array, maxcount: 3, items: { type: union, default_id: 0, oneof: { $ref: "#/$defs/union/Pick" } } }
       po: { id: 7, type: union, oneof: { $ref: "#/$defs/union/Pick" } }
       r:                                   # D is itself a UNION whose own D is NOT its first option
         id: 8
@@ -161,24 +161,25 @@ messages:
         default_id: 0
         oneof:
           nu: { id: 0, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: u8, default: 4 } } }
-          ar: { id: 1, type: array, items: { type: u8, count: 2 } }
+          ar: { id: 1, type: array, maxcount: 2, items: { type: u8 } }
       r2:                                  # D is a COMPACT ARRAY
         id: 9
         type: union
         default_id: 0
         oneof:
-          ca: { id: 0, type: array, items: { type: u8, count: 2 } }
+          ca: { id: 0, type: array, maxcount: 2, items: { type: u8 } }
           x:  { id: 1, type: u8 }
       g:                                   # union ELEMENT two array levels down, non-first D at a non-zero default
         id: 10
         type: array
-        items: { type: array, count: 2, items: { type: union, count: 2, default_id: 1, oneof: { lo: { id: 0, type: u8 }, hi: { id: 1, type: u32, default: 4 } } } }
+        maxcount: 2
+        items: { type: array, maxcount: 2, items: { type: union, default_id: 1, oneof: { lo: { id: 0, type: u8 }, hi: { id: 1, type: u32, default: 4 } } } }
       r3:                                  # D is a WRAPPER ARRAY
         id: 11
         type: union
         default_id: 0
         oneof:
-          ws: { id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }
+          ws: { id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
           x:  { id: 1, type: u8 }
 """
 

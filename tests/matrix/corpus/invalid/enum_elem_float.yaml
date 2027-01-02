@@ -1,2 +1,2 @@
 version: 1
-messages: { M: { payload: { a: { id: 0, type: array, items: { type: enum, count: 2, enum: { LOW: 0, HIGH: 1000000 } }, default: [1000000.0] } } } }
+messages: { M: { payload: { a: { id: 0, type: array, maxcount: 2, items: { type: enum, enum: { LOW: 0, HIGH: 1000000 } }, default: [1000000.0] } } } }

@@ -21,7 +21,7 @@ class Scalars {
   double f32 = 3.14;
   double f64 = -2.5;
   bool flag = true;
-  /// Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
+  /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it.
   final sofab.InlineInt64Array flags = sofab.InlineInt64Array(4, range: sofab.ElemRange.boolean);
 
   void serialize(sofab.Encoder e) {
@@ -33,7 +33,7 @@ class Scalars {
     if (f32 != 3.14) { e.writeFp32(5, f32); }
     if (f64 != -2.5) { e.writeFp64(6, f64); }
     if (flag != true) { e.writeBool(7, flag); }
-    if (flags.length != 0) { if (flags.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over count 4'); e.writeUnsignedArray(8, _bools01(flags), flags.length); }
+    if (flags.length != 0) { if (flags.length > 4) throw const sofab.SofabException(sofab.SofabError.invalidArgument, 'flags: over maxcount 4'); e.writeUnsignedArray(8, _bools01(flags), flags.length); }
   }
 
   /// Restores every field to its declared default, in place.
@@ -72,7 +72,7 @@ class Scalars {
   /// conformant value fits.
   ///
   /// A value past what the schema declares -- a string or blob longer than its
-  /// `maxlen` in UTF-8 bytes, an array longer than its `count`, an integer,
+  /// `maxlen` in UTF-8 bytes, an array longer than its `maxcount`, an integer,
   /// enum or bitfield (a field or an array element) outside its declared
   /// width -- throws
   /// [sofab.SofabException] (`invalidArgument`); nothing is returned, and the

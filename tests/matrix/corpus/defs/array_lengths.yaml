@@ -38,22 +38,22 @@ $defs:
 messages:
   ArrayLengths:
     payload:
-      b_u8:   { id: 0,  type: array, items: { type: u8, count: 24 } }
-      b_u16:  { id: 2,  type: array, items: { type: u16, count: 24 } }
-      b_u32:  { id: 4,  type: array, items: { type: u32, count: 24 } }
-      b_u64:  { id: 6,  type: array, items: { type: u64, count: 24 } }
-      b_i8:   { id: 8,  type: array, items: { type: i8, count: 24 } }
-      b_i16:  { id: 10, type: array, items: { type: i16, count: 24 } }
-      b_i32:  { id: 12, type: array, items: { type: i32, count: 24 } }
-      b_i64:  { id: 14, type: array, items: { type: i64, count: 24 } }
-      b_fp32: { id: 16, type: array, items: { type: fp32, count: 24 } }
-      b_fp64: { id: 18, type: array, items: { type: fp64, count: 24 } }
-      b_bool: { id: 20, type: array, items: { type: boolean, count: 24 } }
-      b_enum: { id: 22, type: array, items: { type: enum, count: 24, enum: { $ref: '#/$defs/enum/Grade' } } }
-      b_bits: { id: 24, type: array, items: { type: bitfield, count: 24, bits: { $ref: '#/$defs/bitfield/Marks' } } }
+      b_u8:   { id: 0,  type: array, maxcount: 24, items: { type: u8 } }
+      b_u16:  { id: 2,  type: array, maxcount: 24, items: { type: u16 } }
+      b_u32:  { id: 4,  type: array, maxcount: 24, items: { type: u32 } }
+      b_u64:  { id: 6,  type: array, maxcount: 24, items: { type: u64 } }
+      b_i8:   { id: 8,  type: array, maxcount: 24, items: { type: i8 } }
+      b_i16:  { id: 10, type: array, maxcount: 24, items: { type: i16 } }
+      b_i32:  { id: 12, type: array, maxcount: 24, items: { type: i32 } }
+      b_i64:  { id: 14, type: array, maxcount: 24, items: { type: i64 } }
+      b_fp32: { id: 16, type: array, maxcount: 24, items: { type: fp32 } }
+      b_fp64: { id: 18, type: array, maxcount: 24, items: { type: fp64 } }
+      b_bool: { id: 20, type: array, maxcount: 24, items: { type: boolean } }
+      b_enum: { id: 22, type: array, maxcount: 24, items: { type: enum, enum: { $ref: '#/$defs/enum/Grade' } } }
+      b_bits: { id: 24, type: array, maxcount: 24, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Marks' } } }
       # Position 63: past a signed 64-bit carrier and past a double, so the
       # widest bitfield spelling every backend has to represent exactly.
-      b_wide: { id: 26, type: array, items: { type: bitfield, count: 24, bits: { $ref: '#/$defs/bitfield/Wide' } } }
+      b_wide: { id: 26, type: array, maxcount: 24, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Wide' } } }
       # A native matrix past the same threshold: the row is its own array, with
       # its own count word and its own destination.
-      rows:   { id: 28, type: array, items: { type: array, count: 4, items: { type: u16, count: 24 } } }
+      rows:   { id: 28, type: array, maxcount: 4, items: { type: array, maxcount: 24, items: { type: u16 } } }

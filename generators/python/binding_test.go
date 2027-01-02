@@ -36,11 +36,11 @@ messages:
       narrowi: { id: 8, type: i16 }
       en:      { id: 9, type: enum, enum: { $ref: "#/$defs/enum/Small" } }
       bf:      { id: 10, type: bitfield, bits: { $ref: "#/$defs/bitfield/Few" } }
-      counted: { id: 11, type: array, items: { type: u16, count: 4 } }
+      counted: { id: 11, type: array, maxcount: 4, items: { type: u16 } }
       dyn:     { id: 12, type: array, items: { type: u16 } }
-      wrapped: { id: 13, type: array, items: { type: string, count: 2 } }
-      wide:    { id: 14, type: array, items: { type: u8, count: 4096 } }
-      flags:   { id: 15, type: array, items: { type: boolean, count: 4 } }
+      wrapped: { id: 13, type: array, maxcount: 2, items: { type: string } }
+      wide:    { id: 14, type: array, maxcount: 4096, items: { type: u8 } }
+      flags:   { id: 15, type: array, maxcount: 4, items: { type: boolean } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 
@@ -129,8 +129,8 @@ messages:
       when:  { id: 0, type: struct, fields: { sec: { id: 0, type: u64 }, frac: { id: 1, type: fp64 } } }
       where: { id: 1, type: struct, fields: { lat: { id: 0, type: fp64 }, lon: { id: 1, type: fp64 } } }
       name:  { id: 2, type: string, maxlen: 8 }
-      mixed: { id: 3, type: struct, fields: { k: { id: 0, type: u64 }, tags: { id: 1, type: array, items: { type: string, count: 2 } } } }
-      tags:  { id: 4, type: array, items: { type: string, count: 4 } }
+      mixed: { id: 3, type: struct, fields: { k: { id: 0, type: u64 }, tags: { id: 1, type: array, maxcount: 2, items: { type: string } } } }
+      tags:  { id: 4, type: array, maxcount: 4, items: { type: string } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, want := range []string{
@@ -218,7 +218,7 @@ messages:
     payload:
       a: { id: 0, type: u64 }
       b: { id: 1, type: array, items: { type: u32 } }
-      c: { id: 2, type: array, items: { type: string, count: 2 } }
+      c: { id: 2, type: array, maxcount: 2, items: { type: string } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, gone := range []string{"Binding", "_ABSENT", "def scatter", "def destinations"} {

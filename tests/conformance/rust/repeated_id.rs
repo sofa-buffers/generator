@@ -26,7 +26,7 @@
 //     somematrix = [[1, 2, 3, 4, 5]]      row 0 len 5
 //
 // against [[4, 5]] from go (measured the same way), csharp, java and zig. Case 2
-// is the other half of the same defect: somematrix declares an inner `count: 4`
+// is the other half of the same defect: somematrix declares an inner `maxcount: 4`
 // and the header check is per occurrence, so merging also carried a row past its
 // own declared capacity — two legal occurrences of 3 and 4 adding up to 7.
 // Clearing the row on open restores the value AND re-arms the bound.
@@ -124,7 +124,7 @@ fn main() {
         fail(
             "a repeated row must not accumulate past its declared inner count",
             format!("somematrix row 0 len = {len}"),
-            "somematrix row 0 len = 4 (declared count: 4)",
+            "somematrix row 0 len = 4 (declared maxcount: 4)",
         );
     }
 

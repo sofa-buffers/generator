@@ -39,7 +39,7 @@ reused destination keeps the buffers it has already allocated — see *Reusing a
 destination* for what that does and does not cover.
 
 **`c-cpp` requires a fully bounded schema.** Every `string`, `blob` and `array`
-must carry a `maxlen` or `count`; an unbounded field fails generation rather
+must carry a `maxlen` or `maxcount`; an unbounded field fails generation rather
 than falling back to the heap. That is the point of the profile — the storage a
 message can occupy is known at compile time.
 
@@ -86,7 +86,7 @@ Two things worth knowing before switching it on under `corelib: cpp`:
 
 ### A value past its bound
 
-The two storage modes treat a value longer than its `maxlen` or `count`
+The two storage modes treat a value longer than its `maxlen` or `maxcount`
 differently, because they see it at different times:
 
 - **`std::string` / `std::vector`** can hold any length, so encode checks it

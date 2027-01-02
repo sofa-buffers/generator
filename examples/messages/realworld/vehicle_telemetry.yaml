@@ -19,7 +19,7 @@
 # blob, struct, enum, boolean, bitfield, union, and array (a matrix) — plus the
 # per-field metadata: id, description, unit, decimals, deprecated, maxlen, count
 # and defaults (scalar, string, blob, float, i64-as-string, and array).
-# Every array is bounded (`count`) and every string/blob has `maxlen`, so this
+# Every array is bounded (`maxcount`) and every string/blob has `maxlen`, so this
 # schema also generates for the heap-less targets (C, and the no_std profiles).
 version: 1
 messages:
@@ -43,7 +43,7 @@ messages:
       odometer_m:   { id: 10, type: u64, unit: m }
       # A fixed scalar array with an array `default` (nominal cold pressure).
       # `unit` on an array describes each element.
-      tire_kpa:     { id: 11, type: array, unit: kPa, items: { type: u16, count: 4 }, default: [250, 250, 250, 250], description: "Tire pressure FL, FR, RL, RR" }
+      tire_kpa:     { id: 11, type: array, unit: kPa, maxcount: 4, items: { type: u16 }, default: [250, 250, 250, 250], description: "Tire pressure FL, FR, RL, RR" }
 
       # A single struct field; transitively pulls GeoPoint + Timestamp via $ref.
       active_code:  { id: 12, type: struct, fields: { $ref: 'diagnostics.yaml#/$defs/struct/DiagnosticCode' }, description: "Most recent diagnostic trouble code" }
@@ -78,9 +78,9 @@ messages:
         id: 24
         type: array
         description: "Up to 4 most-recent diagnostic trouble codes"
+        maxcount: 4
         items:
           type: struct
-          count: 4
           fields: { $ref: 'diagnostics.yaml#/$defs/struct/DiagnosticCode' }
 
       # Array of arrays (matrix): per-module battery cell voltages. The `unit`
@@ -90,21 +90,22 @@ messages:
         type: array
         unit: mV
         description: "Cell voltages for up to 4 modules of up to 8 cells each"
+        maxcount: 4
         items:
           type: array
-          count: 4
-          items: { type: u16, count: 8 }
+          maxcount: 8
+          items: { type: u16 }
 
       # Array of strings (bounded count + per-element maxlen).
-      warnings:     { id: 26, type: array, items: { type: string, count: 4, maxlen: 24 }, description: "Human-readable warning labels" }
+      warnings:     { id: 26, type: array, maxcount: 4, items: { type: string, maxlen: 24 }, description: "Human-readable warning labels" }
       # Array of blobs: an opaque signature per on-board ECU.
-      ecu_sigs:     { id: 27, type: array, items: { type: blob, count: 3, maxlen: 8 }, description: "Per-ECU firmware fingerprints" }
+      ecu_sigs:     { id: 27, type: array, maxcount: 3, items: { type: blob, maxlen: 8 }, description: "Per-ECU firmware fingerprints" }
       # Array of enums (via $ref): recent gear selections.
-      gear_history: { id: 28, type: array, items: { type: enum, count: 8, enum: { $ref: 'diagnostics.yaml#/$defs/enum/Gear' } }, description: "Recent gear selections, newest last" }
+      gear_history: { id: 28, type: array, maxcount: 8, items: { type: enum, enum: { $ref: 'diagnostics.yaml#/$defs/enum/Gear' } }, description: "Recent gear selections, newest last" }
       # Array of booleans: one flag per door.
-      doors_open:   { id: 29, type: array, items: { type: boolean, count: 4 }, description: "Door open state: FL, FR, RL, RR" }
+      doors_open:   { id: 29, type: array, maxcount: 4, items: { type: boolean }, description: "Door open state: FL, FR, RL, RR" }
       # Array of bitfields (via $ref): warning lights attributed per wheel.
-      wheel_faults: { id: 30, type: array, items: { type: bitfield, count: 4, bits: { $ref: 'diagnostics.yaml#/$defs/bitfield/FaultFlags' } }, description: "Per-wheel fault flags" }
+      wheel_faults: { id: 30, type: array, maxcount: 4, items: { type: bitfield, bits: { $ref: 'diagnostics.yaml#/$defs/bitfield/FaultFlags' } }, description: "Per-wheel fault flags" }
 
       # Array of unions (inline): a hybrid may report several energy sources, each
       # either an electric or a combustion reading.
@@ -112,9 +113,9 @@ messages:
         id: 31
         type: array
         description: "Up to 2 active energy sources (electric | combustion)"
+        maxcount: 2
         items:
           type: union
-          count: 2
           default_id: 0
           oneof:
             electric:   { id: 0, type: fp32, unit: kWh, description: "Remaining battery energy" }
@@ -126,5 +127,5 @@ messages:
       # Java with `long[]`. A 64-bit SCALAR reaches none of that -- the
       # representation choice is an array-only axis -- so `odometer_m` and
       # `trip_energy_wh` above leave it untested (generator#336).
-      can_rx_counts:  { id: 32, type: array, unit: frames, items: { type: u64, count: 4 }, description: "Frames received per CAN bus since power-on" }
-      axle_energy_wh: { id: 33, type: array, unit: Wh, items: { type: i64, count: 2 }, description: "Signed net energy per drive axle; negative while regenerating" }
+      can_rx_counts:  { id: 32, type: array, unit: frames, maxcount: 4, items: { type: u64 }, description: "Frames received per CAN bus since power-on" }
+      axle_energy_wh: { id: 33, type: array, unit: Wh, maxcount: 2, items: { type: i64 }, description: "Signed net energy per drive axle; negative while regenerating" }

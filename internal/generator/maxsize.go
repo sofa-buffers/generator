@@ -88,7 +88,7 @@ func (p SizePolicy) resolve(msg string, size int64, bounded bool) (MessageSize, 
 	if p.explicit && size > p.limit {
 		return MessageSize{}, fmt.Errorf(
 			"message %q has a worst-case encoded size of %d bytes, which exceeds the configured %s of %d; "+
-				"either raise the limit or tighten a count/maxlen in the schema",
+				"either raise the limit or tighten a maxcount/maxlen in the schema",
 			msg, size, MaxMessageSizeKey, p.limit)
 	}
 	return MessageSize{Size: size, Bounded: true}, nil

@@ -133,8 +133,8 @@ messages:
     payload:
       f: {id: 0, type: union, default_id: 7, oneof: {a: {id: 3, type: u8}, b: {id: 7, type: u8}}}
       o: {id: 1, type: union, oneof: {b: {id: 9, type: u8}, a: {id: 4, type: u8}}}
-      e: {id: 2, type: array, items: {type: union, count: 2, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}
-      g: {id: 3, type: array, items: {type: array, count: 2, items: {type: union, count: 2, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}}
+      e: {id: 2, type: array, maxcount: 2, items: {type: union, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}
+      g: {id: 3, type: array, maxcount: 2, items: {type: array, maxcount: 2, items: {type: union, default_id: 1, oneof: {a: {id: 0, type: u8}, b: {id: 1, type: u8}}}}}
 `
 	s := buildSchema(t, src)
 	if err := Analyze(s); err != nil {
@@ -181,7 +181,7 @@ messages:
       first:  {id: 0, type: union, default_id: 2, oneof: {$ref: '#/$defs/union/Shape'}}
       second: {id: 1, type: union, default_id: 0, oneof: {$ref: '#/$defs/union/Shape'}}
       third:  {id: 2, type: union, oneof: {$ref: '#/$defs/union/Shape'}}
-      list:   {id: 3, type: array, items: {type: union, count: 2, default_id: 2, oneof: {$ref: '#/$defs/union/Shape'}}}
+      list:   {id: 3, type: array, maxcount: 2, items: {type: union, default_id: 2, oneof: {$ref: '#/$defs/union/Shape'}}}
 `
 	s := buildSchema(t, src)
 	if err := Analyze(s); err != nil {

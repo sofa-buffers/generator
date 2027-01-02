@@ -424,7 +424,7 @@ func (g *gen) emitClass(f *kfile, name, vis string, fields []*ir.Field, summary 
 // (CORELIB_PLAN §6.4). Both are SofabError.ARGUMENT, a bad encode call.
 var encodeRefusalDoc = []string{
 	"@throws SofabException [SofabError.ARGUMENT] when a value is past its schema",
-	"  bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum",
+	"  bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum",
 	"  or bitfield outside its declared width -- or a string holds an unpaired",
 	"  surrogate. Such a value is refused, never clamped.",
 }
@@ -807,7 +807,7 @@ func (g *gen) emitMarshalArray(f *kfile, ind string, fld *ir.Field, acc string, 
 	// closed with the dropping end at field level, so an empty one is omitted
 	// rather than framed empty (MESSAGE_SPEC §2).
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to
 	// N -- and against the empty array when no default is declared.
@@ -839,7 +839,7 @@ func (g *gen) emitMarshalArray(f *kfile, ind string, fld *ir.Field, acc string, 
 // default is indistinguishable from an absent one, because the decoder restores
 // an absent id from that same default.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length
 // (§3), so it can never restore an elided tail -- the same test applies with or
 // without one, and it is read off the position in the VALUE at run time.
 func lastElemExpr(iv, lv string) string {

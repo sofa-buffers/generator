@@ -154,7 +154,7 @@ func TestPushDecoderMessageIsTheDestination(t *testing.T) {
 
 // An INVALID verdict is terminal: the decoder keeps answering it.
 func TestPushDecoderRefusalIsTerminal(t *testing.T) {
-	// someuintarray declares count: 4 at id 15 (header 0x7b); 5 elements is
+	// someuintarray declares maxcount: 4 at id 15 (header 0x7b); 5 elements is
 	// over the schema bound and INVALID whatever follows.
 	bad := []byte{0x7b, 0x05, 1, 2, 3, 4, 5}
 	d := msg.Myfirstmessage__NewDecoder()

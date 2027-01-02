@@ -1,0 +1,9 @@
+# A named type has no default; the field that uses it sets one.
+version: 1
+$defs:
+  type:
+    Temperature: { type: i16, default: 20 }
+messages:
+  probe:
+    payload:
+      t: { id: 0, type: { $ref: '#/$defs/type/Temperature' } }

@@ -20,13 +20,13 @@ messages:
     payload:
       s: { id: 0, type: string, maxlen: 4 }
       b: { id: 1, type: blob, maxlen: 4 }
-      au: { id: 2, type: array, items: { type: u32, count: 3 } }
-      as: { id: 3, type: array, items: { type: string, count: 3, maxlen: 4 } }
+      au: { id: 2, type: array, maxcount: 3, items: { type: u32 } }
+      as: { id: 3, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
       n:
         id: 4
         type: struct
         fields:
-          arr: { id: 0, type: array, items: { type: u16, count: 2 } }
+          arr: { id: 0, type: array, maxcount: 2, items: { type: u16 } }
 `
 
 // TestEncodeBoundsLiveInTheCorelib: the C target refuses an over-maxlen string at
@@ -83,9 +83,9 @@ func TestBoundNotesSayWhatEncodeDoes(t *testing.T) {
 	for _, want := range []string{
 		"Schema bound: maxlen 4 -- the capacity is in the type; a value that fills it without a terminator is longer, and encode refuses it (SOFAB_RET_E_ARGUMENT). Over 4 on the wire is INVALID.",
 		"Schema bound: maxlen 4 -- b__len carries the length; encode clamps b__len to at most 4. Over 4 on the wire is INVALID.",
-		"Schema bound: count 3 is a capacity; au__len carries the length -- elements set without it encode an EMPTY array; encode clamps au__len to at most 3. Over 3 on the wire is INVALID.",
-		"Schema bound: count 3 is a capacity; as.len carries the length -- elements set without it encode an EMPTY array; encode clamps as.len to at most 3. Over 3 on the wire is INVALID. Element maxlen 4: an element that fills its storage without a terminator is refused at encode.",
-		"Schema bound: count 2 is a capacity; arr__len carries the length",
+		"Schema bound: maxcount 3 is a capacity; au__len carries the length -- elements set without it encode an EMPTY array; encode clamps au__len to at most 3. Over 3 on the wire is INVALID.",
+		"Schema bound: maxcount 3 is a capacity; as.len carries the length -- elements set without it encode an EMPTY array; encode clamps as.len to at most 3. Over 3 on the wire is INVALID. Element maxlen 4: an element that fills its storage without a terminator is refused at encode.",
+		"Schema bound: maxcount 2 is a capacity; arr__len carries the length",
 	} {
 		if !strings.Contains(h, want) {
 			t.Errorf("missing note %q in\n%s", want, h)

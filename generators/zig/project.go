@@ -569,7 +569,7 @@ func (g *gen) emitFromJSONField(f *zfile, fld *ir.Field, acc string) {
 		f.line("    if (%s) |x| switch (x) {", get)
 		f.line("        .array => |a0| {")
 		if elemType, n, ok := g.fixedNativeArray(fld); ok {
-			// The JSON array's length IS the value's length; `count: N` only bounds
+			// The JSON array's length IS the value's length; `maxcount: N` only bounds
 			// it (MESSAGE_SPEC §3), so the spare capacity past it stays out. The
 			// elements are gathered on the stack first because the storage takes its
 			// value as a slice, length and contents together.

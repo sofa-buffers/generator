@@ -19,9 +19,9 @@ messages:
       f:  { id: 2, type: fp32 }
       s:  { id: 3, type: string, maxlen: 8, default: "d" }
       bd: { id: 4, type: blob, maxlen: 8, default: "AQI=" }
-      a:  { id: 5, type: array, items: { type: u16, count: 4 }, default: [1, 2] }
+      a:  { id: 5, type: array, maxcount: 4, items: { type: u16 }, default: [1, 2] }
       e:  { id: 6, type: array, items: { type: u8 } }
-      sa: { id: 7, type: array, items: { type: string, count: 2, maxlen: 4 } }
+      sa: { id: 7, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
       st: { id: 8, type: struct, fields: { x: { id: 0, type: i32, default: -3 } } }
       u:  { id: 9, type: union, default_id: 0, oneof: { p: { id: 0, type: u8 }, q: { id: 1, type: string, maxlen: 4 } } }
       z:  { id: 10, type: struct, fields: {} }

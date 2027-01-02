@@ -493,14 +493,14 @@ Two, named in `rows.json`: a top-level `schema`/`payload`/`message` every row
 measures, and a per-row override that four rows take.
 
 **The default — `examples/messages/realworld/vehicle_telemetry.yaml`.** Chosen
-because every array is bounded (`count`) and every string/blob has a `maxlen`, so it
+because every array is bounded (`maxcount`) and every string/blob has a `maxlen`, so it
 generates for **every** row — including C and the no_std/c-cpp footprint profiles —
 with no `allow_dynamic` and no per-config mutation. Twenty of the rows therefore
 measure the identical schema, which is what makes them comparable to each other.
 
 `examples/messages/example.yaml` cannot be used for it: its intentionally-unbounded
 `somemap` forces `allow_dynamic: true` on the footprint rows and an injected
-`count: 8` for C (see `tests/gen-artifacts.sh`), so the rows would no longer be
+`maxcount: 8` for C (see `tests/gen-artifacts.sh`), so the rows would no longer be
 measuring the same thing.
 
 **The second — `tests/bench/schema/unbounded_ingest.yaml`.** Full boundedness is
@@ -514,12 +514,12 @@ neither what it costs nor what removing it saves could show up in a diff.
 
 `unbounded_ingest.yaml` is that machinery's row. Every kind a cap governs appears
 there without its schema bound — scalar `string`/`blob`, a native array with no
-`count`, a matrix unbounded in both dimensions, `string`/`blob` wrapper arrays, and a
+`maxcount`, a matrix unbounded in both dimensions, `string`/`blob` wrapper arrays, and a
 `struct` sequence array (no count header at all, so the cap binds the element index)
 — **plus a bounded twin of each**, because the cost being measured is a decoder
 telling "schema bound → INVALID" from "receiver cap → LimitExceeded" per field, which
 is what every port's cap plumbing implements. `tests/matrix/bench_rows_test.go`
-asserts both halves of that on the IR, so a stray `count:` added to the fixture fails
+asserts both halves of that on the IR, so a stray `maxcount:` added to the fixture fails
 a test instead of silently emptying the rows.
 
 It is not under `examples/` on purpose: it is a measurement fixture, not a showcase,
@@ -1056,7 +1056,7 @@ found the hard way while building this.
   workload. `payload/vehicle_telemetry.json` sets every field to a non-default value
   with every bounded container full, and `rows.json` carries a `wire_len` floor.
   `payload/unbounded_ingest.json` is written to the same rule; there "full" is a
-  judgement rather than a schema `count`, so its containers carry the element counts
+  judgement rather than a schema `maxcount`, so its containers carry the element counts
   a plausible batch would (4–16), well under the caps, because a payload at the cap
   would measure the rejection path instead of the accept path.
 
@@ -1065,7 +1065,7 @@ found the hard way while building this.
 It is **generated**, not hand-written — a hand-written driver cannot compile against
 two generator revisions, and the API-changing commits are precisely the ones worth
 measuring (a rust codegen change once flipped the emitted struct from `Vec<T>` to
-`[T; N]`, since reverted by `count`-is-a-capacity; a java change flipped `List<Long>`
+`[T; N]`, since reverted by `maxcount`-is-a-capacity; a java change flipped `List<Long>`
 to `long[]`). It
 lives in each backend's `project.go` beside the `encode`/`decode` verbs and is
 IR-driven like them, so it needs no new config key and no schema coupling.

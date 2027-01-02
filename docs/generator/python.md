@@ -72,7 +72,7 @@ both refusals still surface as `SofaDecodeError` / `SofaIncompleteError`.
 Which fields go which way follows from the schema, not from a setting. Every
 scalar rides the table — the narrow integers, `enum` and `bitfield` included,
 whose declared width the table states and the decoder checks — as do `string`,
-`blob`, native arrays with a declared `count` of at most 32, whole nested
+`blob`, native arrays with a declared `maxcount` of at most 32, whole nested
 structs, and unions whose options are all of those kinds, including struct and
 union options made of them: the table records which option arrived last, and
 only that option is read back. What stays on the visitor is an array the schema
@@ -239,7 +239,7 @@ shape:
     num:  { id: 0, type: u16, default: 5 }
     name: { id: 1, type: string, maxlen: 16 }
     pt:   { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-    tags: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+    tags: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 ```
 
 ```python

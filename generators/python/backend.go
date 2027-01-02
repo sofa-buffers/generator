@@ -1002,7 +1002,7 @@ func (g *gen) arrayEqExpr(fld *ir.Field, acc, lit string, differs bool) string {
 	return fmt.Sprintf("%s == %s", acc, lit)
 }
 
-// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `count: N` is
+// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `maxcount: N` is
 // a CAPACITY, never a length (MESSAGE_SPEC §3), so it takes no part in this test:
 // the value is compared against the declared default exactly as written, with no
 // padding to N on either side, and against the empty collection when none is
@@ -1116,7 +1116,7 @@ func (g *gen) emitMarshalArray(f *pyfile, fld *ir.Field, acc, ind string, forced
 	// array is a wrapper sequence, opened lazily and closed by the dropping end
 	// (see marshalArray) -- an empty one vanishes instead of being framed empty.
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to N
 	// -- and against the empty collection when no default is declared.
@@ -1166,7 +1166,7 @@ func (g *gen) emitMarshalArray(f *pyfile, fld *ir.Field, acc, ind string, forced
 // is indistinguishable from an absent one, because the decoder restores an absent
 // id from that same default. Hence: interior sparse, last always written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length (§3),
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length (§3),
 // so it can never restore an elided tail -- the same test applies with or without
 // one.
 func lastElemExpr(iv, n string) string {
@@ -1236,7 +1236,7 @@ func (g *gen) marshalArray(f *pyfile, ind, idExpr, val string, elem ir.Kind, ref
 		f.line("%s%s = len(%s)", ind, nv, val)
 		if b.hasCount {
 			f.lines(ind, encodeGuard(fmt.Sprintf("%s > %d", nv, b.count),
-				b.refusal(fmt.Sprintf("array over count %d", b.count))))
+				b.refusal(fmt.Sprintf("array over maxcount %d", b.count))))
 		}
 	}
 	// A native integer array's element width is its writer's name and the

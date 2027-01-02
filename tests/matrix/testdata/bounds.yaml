@@ -20,18 +20,21 @@ messages:
       fixed:
         id: 2
         type: array
-        items: { type: u32, count: 3 }
+        maxcount: 3
+        items: { type: u32 }
         description: A count-bounded array.
       seeded:
         id: 3
         type: array
-        items: { type: u32, count: 4 }
+        maxcount: 4
+        items: { type: u32 }
         default: [10, 20]
         description: A count-bounded array with a declared default.
       tags:
         id: 4
         type: array
-        items: { type: string, count: 2, maxlen: 5 }
+        maxcount: 2
+        items: { type: string, maxlen: 5 }
         description: A wrapper array with an element bound.
       free:
         id: 5

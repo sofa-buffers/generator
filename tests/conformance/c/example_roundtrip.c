@@ -15,7 +15,7 @@ int main(void) {
 #pragma GCC diagnostic pop
     m.somebool = 1;
     strcpy(m.somestring, "hello sofa");
-    /* `count` is a capacity; the array's LENGTH is what goes on the wire
+    /* `maxcount` is a capacity; the array's LENGTH is what goes on the wire
      * (MESSAGE_SPEC §3/§5.1), so a full array says so through its companion
      * length member (compact array) / element count (wrapper holder). */
     m.someintarray__len = 5;
@@ -86,7 +86,7 @@ int main(void) {
     assert(d.somestringarray.len == 5);
 
     /* An array SHORTER than its capacity must survive the round trip as itself:
-     * `count` bounds the storage, it never adds elements the wire did not carry.
+     * `maxcount` bounds the storage, it never adds elements the wire did not carry.
      * Both forms are covered — a compact array whose tail elements equal the
      * element default (which must NOT be trimmed away, since [−2000,0] and
      * [−2000] are different values) and a wrapper array of 2 of a possible 5.

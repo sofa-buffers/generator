@@ -32,7 +32,7 @@ const (
 //
 // The note exists because the bound is enforced everywhere and stated nowhere
 // the caller is looking (generator#308): the field's doc comment carries the
-// schema `description` and nothing else, so `count: 3` reads as "three
+// schema `description` and nothing else, so `maxcount: 3` reads as "three
 // elements" rather than as "at most three, starting at zero". Every usage
 // example written against this API before the note existed made that mistake.
 //
@@ -54,7 +54,7 @@ type BoundDoc struct {
 }
 
 // Note returns the doc line for f, or "" when f carries no schema bound (an
-// array without `count`, a string/blob without `maxlen`, or any other kind).
+// array without `maxcount`, a string/blob without `maxlen`, or any other kind).
 // The result is a single line with no comment syntax: the caller wraps it.
 func (d BoundDoc) Note(f *ir.Field) string {
 	if f == nil {
@@ -93,11 +93,11 @@ func (d BoundDoc) arrayNote(f *ir.Field) string {
 	var b strings.Builder
 	switch d.Storage {
 	case StorageFixed:
-		fmt.Fprintf(&b, "Schema bound: count %d -- the capacity is in the type; the LENGTH %s and is what reaches the wire.", f.Count, lenStart)
+		fmt.Fprintf(&b, "Schema bound: maxcount %d -- the capacity is in the type; the LENGTH %s and is what reaches the wire.", f.Count, lenStart)
 	case StorageCompanion:
-		fmt.Fprintf(&b, "Schema bound: count %d is a capacity; %s carries the length -- elements set without it encode an EMPTY array. Over %d is INVALID.", f.Count, d.LenMember, f.Count)
+		fmt.Fprintf(&b, "Schema bound: maxcount %d is a capacity; %s carries the length -- elements set without it encode an EMPTY array. Over %d is INVALID.", f.Count, d.LenMember, f.Count)
 	default:
-		fmt.Fprintf(&b, "Schema bound: count %d is a CAPACITY, not a length -- %s; over %d elements is INVALID, never truncated: encode refuses it.", f.Count, start, f.Count)
+		fmt.Fprintf(&b, "Schema bound: maxcount %d is a CAPACITY, not a length -- %s; over %d elements is INVALID, never truncated: encode refuses it.", f.Count, start, f.Count)
 	}
 	if f.ElemMaxHas {
 		fmt.Fprintf(&b, " Element maxlen %d, same rule.", f.ElemMax)

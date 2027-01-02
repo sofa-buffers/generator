@@ -2,7 +2,7 @@
 version: 1
 $defs:
   struct:
-    Rows: { rows: { id: 0, type: array, items: { type: u8, count: 3 } } }
+    Rows: { rows: { id: 0, type: array, maxcount: 3, items: { type: u8 } } }
 messages:
   probe:
     payload:

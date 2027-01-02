@@ -184,7 +184,7 @@ func (g *gen) emitClass(f *cfile, name, vis, summary string, fields []*ir.Field,
 	}
 	// Hoist each native array's omit-compare default into a static: Serialize only
 	// ever reads it, so one shared instance suffices and encode stops allocating
-	// a fresh literal (the default is as long as the schema wrote it -- `count` is
+	// a fresh literal (the default is as long as the schema wrote it -- `maxcount` is
 	// a capacity and never pads it out, but a long one would still make that
 	// per-call allocation dominate). The mutable per-object
 	// initializer above stays a fresh allocation.
@@ -537,7 +537,7 @@ func (g *gen) fieldIsDefaultExpr(fld *ir.Field, acc string) string {
 	return fmt.Sprintf("%s == %s", acc, g.csDefaultValue(fld))
 }
 
-// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `count: N` is a
+// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `maxcount: N` is a
 // CAPACITY, never a length (MESSAGE_SPEC §3), so it takes no part in this test: the
 // value is compared against the declared default exactly as written, with no
 // padding to N on either side, and against the empty collection when none is
@@ -726,7 +726,7 @@ func (g *gen) emitMarshalArray(f *cfile, ind string, fld *ir.Field, acc string, 
 	// dynamic-element array is a wrapper sequence, opened lazily and closed by the
 	// dropping end, so an EMPTY one is omitted rather than framed empty.
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to N --
 	// and against the empty collection when no default is declared.
@@ -774,7 +774,7 @@ func (g *gen) emitMarshalArray(f *cfile, ind string, fld *ir.Field, acc string, 
 // indistinguishable from an absent one, because the decoder restores an absent id
 // from that same default. Hence: interior sparse, last always written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length (§3),
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length (§3),
 // so it can never restore an elided tail -- the same test applies with or without
 // one.
 func lastElemExpr(iv, nv string) string {

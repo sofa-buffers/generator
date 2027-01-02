@@ -34,7 +34,8 @@ Corner-case SofaBuffers definitions, exercised hermetically by `tests/matrix`
   generator used to derive, which every target must now build — the wider
   name-collision schema is `tests/conformance/lib/names.yaml`),
   large/non-contiguous field ids, metadata
-  (`deprecated`/`unit`/`description`), and `$ref` reuse — within one message
+  (`deprecated`/`unit`/`description`), named types (`named_types.yaml`), and
+  `$ref` reuse — within one message
   (`multi_ref.yaml`) and across messages (`shared_defs.yaml`: every `$defs`
   kind used by two messages, which a target writing a file per message must
   still define once).

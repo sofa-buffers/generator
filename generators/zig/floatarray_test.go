@@ -14,7 +14,7 @@ version: 1
 messages:
   m:
     payload:
-      f:  { id: 1, type: array, items: { type: fp32, count: 3 }, default: [0.0, 1.5] }
+      f:  { id: 1, type: array, maxcount: 3, items: { type: fp32 }, default: [0.0, 1.5] }
       d:  { id: 2, type: array, items: { type: fp64 }, default: [0.0, 1.5] }
       u:  { id: 3, type: array, items: { type: u32 }, default: [1, 2] }
 `)

@@ -54,7 +54,7 @@ int main(void)
     memset(m.f_blob, 0xAB, 7);
 
     /* An array's LENGTH is what reaches the wire (MESSAGE_SPEC §3/§5.1) and
-     * `count` is only its capacity, so a full message has to say it is full: the
+     * `maxcount` is only its capacity, so a full message has to say it is full: the
      * companion length member of a compact array, and the element count of a
      * length-carrying wrapper holder, are both set to the capacity. Leaving them
      * at 0 encodes the empty array and makes this "full" message short. */

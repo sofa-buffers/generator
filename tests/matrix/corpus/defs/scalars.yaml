@@ -14,4 +14,4 @@ messages:
       # a native array binds this one (Python's ceiling is the lowest, at 32), so
       # the golden pins the bound decode path and its encode -- CORELIB_PLAN §4.4
       # one level down, which a scalar boolean alone never reaches (#590).
-      flags:  { id: 8, type: array, items: { type: boolean, count: 4 } }
+      flags:  { id: 8, type: array, maxcount: 4, items: { type: boolean } }

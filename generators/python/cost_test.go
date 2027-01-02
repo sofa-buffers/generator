@@ -101,7 +101,7 @@ version: 1
 messages:
   m:
     payload:
-      names: { id: 0, type: array, items: { type: string, maxlen: 1000, count: 500 } }
+      names: { id: 0, type: array, maxcount: 500, items: { type: string, maxlen: 1000 } }
 `, nil)
 	if got < 1000 {
 		t.Fatalf("MAX_FIELD_SPAN = %d; one 1000-byte element must fit", got)
@@ -121,7 +121,7 @@ version: 1
 messages:
   m:
     payload:
-      samples: { id: 0, type: array, items: { type: u32, count: 500 } }
+      samples: { id: 0, type: array, maxcount: 500, items: { type: u32 } }
 `, nil)
 	if got < 500*5 {
 		t.Errorf("MAX_FIELD_SPAN = %d; a native array's whole element run is "+

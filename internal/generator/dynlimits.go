@@ -12,7 +12,7 @@ package generator
 // Going much lower buys almost nothing against the DoS while rejecting a great
 // deal of ordinary traffic.
 //
-// WHERE APPLICATION-TIGHT BOUNDS BELONG. In the schema (`count`/`maxlen`),
+// WHERE APPLICATION-TIGHT BOUNDS BELONG. In the schema (`maxcount`/`maxlen`),
 // where they are wire-visible to both peers and enforced as INVALID on every
 // target. A receiver cap is the wrong place to say "my telemetry rows are at
 // most 1000 long": it binds only this receiver, the sender cannot see it, and
@@ -27,7 +27,7 @@ package generator
 // reserves exactly. Read each default with the byte budget stated beside it,
 // not as a number on its own.
 type DynLimits struct {
-	// ArrayCount caps the element count of an array without a schema `count`,
+	// ArrayCount caps the element count of an array without a schema `maxcount`,
 	// and the element INDEX of a dynamic wrapper array (whose length is highest
 	// present id + 1, so the index IS the length -- MESSAGE_SPEC §5.1).
 	ArrayCount int64

@@ -21,20 +21,20 @@ messages:
       b:   { id: 1, type: blob, maxlen: 4 }
       u8:  { id: 2, type: u8 }
       i16: { id: 3, type: i16 }
-      au:  { id: 4, type: array, items: { type: u32, count: 3 } }
-      as:  { id: 5, type: array, items: { type: string, count: 3, maxlen: 4 } }
+      au:  { id: 4, type: array, maxcount: 3, items: { type: u32 } }
+      as:  { id: 5, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
       e:   { id: 6, type: enum, enum: { A: 0, B: 1, C: 2 } }
       f:   { id: 7, type: bitfield, bits: { x: { pos: 0 }, y: { pos: 1 }, z: { pos: 2 } } }
-      ab:  { id: 8, type: array, items: { type: blob, count: 2, maxlen: 3 } }
-      ar:  { id: 9, type: array, items: { type: array, count: 2, items: { type: u16, count: 5 } } }
-      abo: { id: 10, type: array, items: { type: boolean, count: 6 } }
+      ab:  { id: 8, type: array, maxcount: 2, items: { type: blob, maxlen: 3 } }
+      ar:  { id: 9, type: array, maxcount: 2, items: { type: array, maxcount: 5, items: { type: u16 } } }
+      abo: { id: 10, type: array, maxcount: 6, items: { type: boolean } }
       u32: { id: 11, type: u32 }
       u64: { id: 12, type: u64 }
       i64: { id: 13, type: i64 }
       ds:  { id: 14, type: string }
       db:  { id: 15, type: blob }
       da:  { id: 16, type: array, items: { type: u32 } }
-      deep: { id: 17, type: array, items: { type: array, count: 2, items: { type: array, count: 3, items: { type: blob, count: 2, maxlen: 2 } } } }
+      deep: { id: 17, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 2 } } } }
 `
 	got := javaMethod(t, genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"], "public void serialize(OStream os)")
 	for _, want := range []string{
@@ -180,7 +180,7 @@ version: 1
 messages:
   M:
     payload:
-      u:  { id: 0, type: union, default_id: 0, oneof: { a: { id: 0, type: u8 }, arr: { id: 1, type: array, items: { type: u16, count: 3 } } } }
+      u:  { id: 0, type: union, default_id: 0, oneof: { a: { id: 0, type: u8 }, arr: { id: 1, type: array, maxcount: 3, items: { type: u16 } } } }
       au: { id: 1, type: array, items: { type: union, oneof: { x: { id: 0, type: i64 }, y: { id: 1, type: blob, maxlen: 2 } } } }
       fu: { id: 2, type: union, default_id: 0, oneof: { p: { id: 0, type: u64 }, q: { id: 1, type: string } } }
 `

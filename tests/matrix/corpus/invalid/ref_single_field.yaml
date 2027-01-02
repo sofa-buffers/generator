@@ -1,0 +1,9 @@
+# A $ref may not stand for a field: the id would be taken over with it.
+version: 1
+$defs:
+  struct:
+    Motor: { enabled: { id: 2, type: boolean } }
+messages:
+  probe:
+    payload:
+      on: { $ref: '#/$defs/struct/Motor/enabled' }

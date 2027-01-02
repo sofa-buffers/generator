@@ -239,7 +239,7 @@ func TestReservedNamesAreMangled(t *testing.T) {
 // same name is fine. Any other namespace is accepted.
 func TestNamespaceConfig(t *testing.T) {
 	src := "version: 1\nmessages:\n  OStream:\n    payload:\n" +
-		"      e: { id: 0, type: array, items: { type: enum, count: 2, enum: { a: 0, b: 1 } } }\n"
+		"      e: { id: 0, type: array, maxcount: 2, items: { type: enum, enum: { a: 0, b: 1 } } }\n"
 	for _, ns := range []string{
 		"sofab", "sofabgen", "std", "a::sofab", "sofab::a", "a::std", "a::sofabgen",
 		"class", "NULL", "SOFAB_X", "a.b", "a::", "::a", "1a", "a__b", "_X",

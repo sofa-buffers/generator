@@ -141,7 +141,7 @@ public class Widths {
      * and no flush can occur.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */
@@ -160,7 +160,7 @@ public class Widths {
      * than the message.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */

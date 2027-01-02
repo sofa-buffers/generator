@@ -599,7 +599,7 @@ func (g *gen) fieldWritesExpr(fld *ir.Field, acc string) string {
 // field compared whole against its declared default, and a wrapper array puts
 // something on the wire iff it holds an element at all.
 //
-// A declared `count: N` takes no part in either test. `count` is a CAPACITY, never
+// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY, never
 // a length (MESSAGE_SPEC §3): it never reaches the wire, so the value is compared
 // against the declared default exactly as written -- neither side padded to N --
 // and against the empty collection when no default is declared. A count:N array is
@@ -788,7 +788,7 @@ func (g *gen) emitMarshalArray(f *jfile, ind string, fld *ir.Field, acc string, 
 	// opened lazily, closed with the dropping end at field level, so an empty one
 	// is omitted rather than framed empty (MESSAGE_SPEC §2).
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to N
 	// -- and against the empty collection when no default is declared.
@@ -868,7 +868,7 @@ func (g *gen) javaArrayCompareDefault(fld *ir.Field) (string, bool) {
 // Nothing is narrowed here and nothing may be. The wire count IS a compact array's
 // length and the highest wrapper id IS its last index (MESSAGE_SPEC §3/§5.1), so
 // dropping a trailing default element would not merely re-shape the bytes, it
-// would SHORTEN the value -- with or without a declared `count: N`, which is a
+// would SHORTEN the value -- with or without a declared `maxcount: N`, which is a
 // capacity and can never restore an elided tail. What the interior may drop is
 // decided per element inside the loop (see lastElemExpr), never over the whole
 // array.
@@ -885,7 +885,7 @@ func elemListExpr(val string) string { return "Seq.orEmpty(" + val + ")" }
 // indistinguishable from an absent one, because the decoder restores an absent id
 // from that same default. Hence: interior sparse, last always written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length (§3),
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length (§3),
 // so it can never restore an elided tail -- the same test applies with or without
 // one. And the test is read off the position in the VALUE, at run time; the schema
 // cannot answer it.

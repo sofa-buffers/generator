@@ -18,14 +18,15 @@ version: 1
 $defs:
   struct:
     Leaf:
-      tags: { id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }
+      tags: { id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
       n: { id: 1, type: u32 }
     Mid:
-      leaves: { id: 0, type: array, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/Leaf' } } }
+      leaves: { id: 0, type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/Leaf' } } }
       cube:
         id: 1
         type: array
-        items: { type: array, count: 2, items: { type: array, count: 2, items: { type: blob, count: 2, maxlen: 4 } } }
+        maxcount: 2
+        items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 4 } } }
 messages:
   Deep:
     payload:
@@ -33,7 +34,8 @@ messages:
       rows:
         id: 1
         type: array
-        items: { type: array, count: 2, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/Mid' } } }
+        maxcount: 2
+        items: { type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/Mid' } } }
       u:
         id: 2
         type: union
@@ -56,15 +58,16 @@ func TestGoEncodeMaxDepth(t *testing.T) {
 		// No frame at all: the constant is 0, and the option still passes 1,
 		// because WithMaxDepth(0) means "no bound" (MaxDepth).
 		{"scalars only", `a: { id: 0, type: u32 }`, 0},
-		{"native array", `v: { id: 0, type: array, items: { type: u32, count: 4 } }`, 0},
+		{"native array", `v: { id: 0, type: array, maxcount: 4, items: { type: u32 } }`, 0},
 		// The outer wrapper opens a frame; each native row is one value inside it.
-		{"native rows", `m: { id: 0, type: array, items: { type: array, count: 2, items: { type: u8, count: 2 } } }`, 1},
-		{"string array", `s: { id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }`, 1},
+		{"native rows", `m: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: u8 } } }`, 1},
+		{"string array", `s: { id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }`, 1},
 		{"wrapper rows of strings", `
       c:
         id: 0
         type: array
-        items: { type: array, count: 2, items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 4 } } }`, 3},
+        maxcount: 2
+        items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 4 } } }`, 3},
 		// Unbounded: Encode takes the sink arm, which must pass the bound too.
 		{"unbounded string array", `s: { id: 0, type: array, items: { type: string } }`, 1},
 	} {

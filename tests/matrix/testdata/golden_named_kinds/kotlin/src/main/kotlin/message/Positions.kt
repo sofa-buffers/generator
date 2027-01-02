@@ -31,46 +31,46 @@ public class Positions {
     /** Deprecated: this field is deprecated and may be removed in a future version. */
     @Deprecated("This field is deprecated and may be removed in a future version.")
     public var b_in_old: ULong = 4096uL
-    /** Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
     public var ea_dflt: ByteArray = byteArrayOf((-128).toByte(), (127).toByte(), (0).toByte())
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var ea_wide: IntArray = intArrayOf(-2147483648, 2147483647)
-    /** Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it. */
     public var ea_short: ShortArray = Seq.EMPTY_SHORTS
-    /** Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
     public var ea_in: ShortArray = shortArrayOf((300).toShort())
-    /** Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it. */
     public var ba_dflt: ULongArray = ulongArrayOf(0uL, 1uL, 4294967296uL, 9223372036854775808uL)
-    /** Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it. */
     public var ba_16: UShortArray = ushortArrayOf(256u.toUShort(), 32768u.toUShort(), 33024u.toUShort())
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var ba_none: UByteArray = Seq.EMPTY_UBYTES
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var ba_in: UIntArray = uintArrayOf(1048578u)
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var e_rows: MutableList<ShortArray> = mutableListOf()
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var b_rows: MutableList<ULongArray> = mutableListOf()
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var e_cube: MutableList<MutableList<ByteArray>> = mutableListOf()
     public var holder: Holder = Holder()
     public var inline_s: Positions_InlineS = Positions_InlineS()
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var holders: MutableList<Holder> = mutableListOf()
     public var u_tiny: Choice__DefaultTiny = Choice__DefaultTiny()
     public var u_pick: Choice__DefaultPick = Choice__DefaultPick()
     public var u_flags: Choice__DefaultFlags = Choice__DefaultFlags()
     public var u_inline: Positions_UInline = Positions_UInline()
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var u_list: MutableList<Choice__DefaultShort> = mutableListOf()
     /** described, not deprecated */
     public var e_doc: Int = 1
     /** described, not deprecated */
     public var b_doc: ULong = 0uL
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var b_cube: MutableList<MutableList<UShortArray>> = mutableListOf()
     public var outer: Outer = Outer()
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var u_blist: MutableList<Choice__DefaultFlags> = mutableListOf()
 
     /** Write this object's fields into [os]. Streaming out: nothing is flushed -- see [encodeTo]. */
@@ -87,71 +87,71 @@ public class Positions {
         if ((this.b_in_old and 0xffffUL.inv()) != 0UL) throw SofabException(SofabError.ARGUMENT, "b_in_old: value outside declared bitfield width")
         if (this.b_in_old != 4096uL) os.writeUnsigned(6, this.b_in_old)
         if (!this.ea_dflt.contentEquals(_arrdef_ea_dflt)) {
-            if (this.ea_dflt.size > 4) throw SofabException(SofabError.ARGUMENT, "ea_dflt: more than count 4 elements")
+            if (this.ea_dflt.size > 4) throw SofabException(SofabError.ARGUMENT, "ea_dflt: more than maxcount 4 elements")
             os.writeArraySigned(7, this.ea_dflt)
         }
         if (!this.ea_wide.contentEquals(_arrdef_ea_wide)) {
-            if (this.ea_wide.size > 2) throw SofabException(SofabError.ARGUMENT, "ea_wide: more than count 2 elements")
+            if (this.ea_wide.size > 2) throw SofabException(SofabError.ARGUMENT, "ea_wide: more than maxcount 2 elements")
             os.writeArraySigned(8, this.ea_wide)
         }
         if (this.ea_short.isNotEmpty()) {
-            if (this.ea_short.size > 3) throw SofabException(SofabError.ARGUMENT, "ea_short: more than count 3 elements")
+            if (this.ea_short.size > 3) throw SofabException(SofabError.ARGUMENT, "ea_short: more than maxcount 3 elements")
             os.writeArraySigned(9, this.ea_short)
         }
         if (!this.ea_in.contentEquals(_arrdef_ea_in)) {
-            if (this.ea_in.size > 3) throw SofabException(SofabError.ARGUMENT, "ea_in: more than count 3 elements")
+            if (this.ea_in.size > 3) throw SofabException(SofabError.ARGUMENT, "ea_in: more than maxcount 3 elements")
             os.writeArraySigned(10, this.ea_in)
         }
         if (!this.ba_dflt.contentEquals(_arrdef_ba_dflt)) {
-            if (this.ba_dflt.size > 4) throw SofabException(SofabError.ARGUMENT, "ba_dflt: more than count 4 elements")
+            if (this.ba_dflt.size > 4) throw SofabException(SofabError.ARGUMENT, "ba_dflt: more than maxcount 4 elements")
             os.writeArrayUnsigned(11, this.ba_dflt.asLongArray())
         }
         if (!this.ba_16.contentEquals(_arrdef_ba_16)) {
-            if (this.ba_16.size > 3) throw SofabException(SofabError.ARGUMENT, "ba_16: more than count 3 elements")
+            if (this.ba_16.size > 3) throw SofabException(SofabError.ARGUMENT, "ba_16: more than maxcount 3 elements")
             os.writeArrayUnsigned(12, this.ba_16.asShortArray())
         }
         if (this.ba_none.isNotEmpty()) {
-            if (this.ba_none.size > 2) throw SofabException(SofabError.ARGUMENT, "ba_none: more than count 2 elements")
+            if (this.ba_none.size > 2) throw SofabException(SofabError.ARGUMENT, "ba_none: more than maxcount 2 elements")
             os.writeArrayUnsigned(13, this.ba_none.asByteArray())
         }
         if (!this.ba_in.contentEquals(_arrdef_ba_in)) {
-            if (this.ba_in.size > 2) throw SofabException(SofabError.ARGUMENT, "ba_in: more than count 2 elements")
+            if (this.ba_in.size > 2) throw SofabException(SofabError.ARGUMENT, "ba_in: more than maxcount 2 elements")
             os.writeArrayUnsigned(14, this.ba_in.asIntArray())
         }
         val _t0: MutableList<ShortArray> = this.e_rows
-        if (_t0.size > 2) throw SofabException(SofabError.ARGUMENT, "e_rows: more than count 2 elements")
+        if (_t0.size > 2) throw SofabException(SofabError.ARGUMENT, "e_rows: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(15)
         for (_i0 in 0 until _t0.size) {
             val _e0 = _t0[_i0]
             if (_e0.isNotEmpty() || _i0 == _t0.size - 1) {
-                if (_e0.size > 2) throw SofabException(SofabError.ARGUMENT, "e_rows[$_i0]: more than count 2 elements")
+                if (_e0.size > 2) throw SofabException(SofabError.ARGUMENT, "e_rows[$_i0]: more than maxcount 2 elements")
                 os.writeArraySigned(_i0, _e0)
             }
         }
         os.writeSequenceEnd()
         val _t1: MutableList<ULongArray> = this.b_rows
-        if (_t1.size > 2) throw SofabException(SofabError.ARGUMENT, "b_rows: more than count 2 elements")
+        if (_t1.size > 2) throw SofabException(SofabError.ARGUMENT, "b_rows: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(16)
         for (_i0 in 0 until _t1.size) {
             val _e0 = _t1[_i0]
             if (_e0.isNotEmpty() || _i0 == _t1.size - 1) {
-                if (_e0.size > 2) throw SofabException(SofabError.ARGUMENT, "b_rows[$_i0]: more than count 2 elements")
+                if (_e0.size > 2) throw SofabException(SofabError.ARGUMENT, "b_rows[$_i0]: more than maxcount 2 elements")
                 os.writeArrayUnsigned(_i0, _e0.asLongArray())
             }
         }
         os.writeSequenceEnd()
         val _t2: MutableList<MutableList<ByteArray>> = this.e_cube
-        if (_t2.size > 2) throw SofabException(SofabError.ARGUMENT, "e_cube: more than count 2 elements")
+        if (_t2.size > 2) throw SofabException(SofabError.ARGUMENT, "e_cube: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(17)
         for (_i0 in 0 until _t2.size) {
             val _e0 = _t2[_i0]
             val _t3: MutableList<ByteArray> = _e0
-            if (_t3.size > 2) throw SofabException(SofabError.ARGUMENT, "e_cube[$_i0]: more than count 2 elements")
+            if (_t3.size > 2) throw SofabException(SofabError.ARGUMENT, "e_cube[$_i0]: more than maxcount 2 elements")
             os.writeSequenceBeginLazy(_i0)
             for (_i1 in 0 until _t3.size) {
                 val _e1 = _t3[_i1]
                 if (_e1.isNotEmpty() || _i1 == _t3.size - 1) {
-                    if (_e1.size > 2) throw SofabException(SofabError.ARGUMENT, "e_cube[$_i0][$_i1]: more than count 2 elements")
+                    if (_e1.size > 2) throw SofabException(SofabError.ARGUMENT, "e_cube[$_i0][$_i1]: more than maxcount 2 elements")
                     os.writeArraySigned(_i1, _e1)
                 }
             }
@@ -161,7 +161,7 @@ public class Positions {
         os.writeSequenceBeginLazy(18); this.holder.serialize(os); os.writeSequenceEnd()
         os.writeSequenceBeginLazy(19); this.inline_s.serialize(os); os.writeSequenceEnd()
         val _t4: MutableList<Holder> = this.holders
-        if (_t4.size > 2) throw SofabException(SofabError.ARGUMENT, "holders: more than count 2 elements")
+        if (_t4.size > 2) throw SofabException(SofabError.ARGUMENT, "holders: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(20)
         for (_i0 in 0 until _t4.size) { os.writeSequenceBeginLazy(_i0); _t4[_i0].serialize(os); if (_i0 == _t4.size - 1) os.writeSequenceEndKeep() else os.writeSequenceEnd() }
         os.writeSequenceEnd()
@@ -170,7 +170,7 @@ public class Positions {
         os.writeSequenceBeginLazy(23); this.u_flags.serialize(os); os.writeSequenceEnd()
         os.writeSequenceBeginLazy(24); this.u_inline.serialize(os); os.writeSequenceEnd()
         val _t5: MutableList<Choice__DefaultShort> = this.u_list
-        if (_t5.size > 2) throw SofabException(SofabError.ARGUMENT, "u_list: more than count 2 elements")
+        if (_t5.size > 2) throw SofabException(SofabError.ARGUMENT, "u_list: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(25)
         for (_i0 in 0 until _t5.size) { os.writeSequenceBeginLazy(_i0); _t5[_i0].serialize(os); if (_i0 == _t5.size - 1) os.writeSequenceEndKeep() else os.writeSequenceEnd() }
         os.writeSequenceEnd()
@@ -179,17 +179,17 @@ public class Positions {
         if ((this.b_doc and 0xffUL.inv()) != 0UL) throw SofabException(SofabError.ARGUMENT, "b_doc: value outside declared bitfield width")
         if (this.b_doc != 0uL) os.writeUnsigned(27, this.b_doc)
         val _t6: MutableList<MutableList<UShortArray>> = this.b_cube
-        if (_t6.size > 2) throw SofabException(SofabError.ARGUMENT, "b_cube: more than count 2 elements")
+        if (_t6.size > 2) throw SofabException(SofabError.ARGUMENT, "b_cube: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(28)
         for (_i0 in 0 until _t6.size) {
             val _e0 = _t6[_i0]
             val _t7: MutableList<UShortArray> = _e0
-            if (_t7.size > 2) throw SofabException(SofabError.ARGUMENT, "b_cube[$_i0]: more than count 2 elements")
+            if (_t7.size > 2) throw SofabException(SofabError.ARGUMENT, "b_cube[$_i0]: more than maxcount 2 elements")
             os.writeSequenceBeginLazy(_i0)
             for (_i1 in 0 until _t7.size) {
                 val _e1 = _t7[_i1]
                 if (_e1.isNotEmpty() || _i1 == _t7.size - 1) {
-                    if (_e1.size > 2) throw SofabException(SofabError.ARGUMENT, "b_cube[$_i0][$_i1]: more than count 2 elements")
+                    if (_e1.size > 2) throw SofabException(SofabError.ARGUMENT, "b_cube[$_i0][$_i1]: more than maxcount 2 elements")
                     os.writeArrayUnsigned(_i1, _e1.asShortArray())
                 }
             }
@@ -198,7 +198,7 @@ public class Positions {
         os.writeSequenceEnd()
         os.writeSequenceBeginLazy(29); this.outer.serialize(os); os.writeSequenceEnd()
         val _t8: MutableList<Choice__DefaultFlags> = this.u_blist
-        if (_t8.size > 2) throw SofabException(SofabError.ARGUMENT, "u_blist: more than count 2 elements")
+        if (_t8.size > 2) throw SofabException(SofabError.ARGUMENT, "u_blist: more than maxcount 2 elements")
         os.writeSequenceBeginLazy(30)
         for (_i0 in 0 until _t8.size) { os.writeSequenceBeginLazy(_i0); _t8[_i0].serialize(os); if (_i0 == _t8.size - 1) os.writeSequenceEndKeep() else os.writeSequenceEnd() }
         os.writeSequenceEnd()
@@ -282,7 +282,7 @@ public class Positions {
      * and no flush can occur.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */
@@ -301,7 +301,7 @@ public class Positions {
      * than the message.
      *
      * @throws SofabException [SofabError.ARGUMENT] when a value is past its schema
-     *   bound -- a string or blob over `maxlen` bytes, an array over `count`, an enum
+     *   bound -- a string or blob over `maxlen` bytes, an array over `maxcount`, an enum
      *   or bitfield outside its declared width -- or a string holds an unpaired
      *   surrogate. Such a value is refused, never clamped.
      */
@@ -448,7 +448,7 @@ internal class _Positions__Visitor(private val m: Positions) : Visitor {
     private var _arowByte: ByteArray = Seq.EMPTY_BYTES  // primitive matrix row currently being filled
     private var _arowShort: ShortArray = Seq.EMPTY_SHORTS  // primitive matrix row currently being filled
     // Receiver-side decode limits, baked from the sofabgen config: caps on
-    // fields the schema left unbounded (no count / maxlen). Exceeding one
+    // fields the schema left unbounded (no maxcount / maxlen). Exceeding one
     // fails the decode with SofabError.LIMIT_EXCEEDED at the wire
     // count/length header, before any allocation or accumulation -- never a
     // clamp. Schema-bounded fields are not governed by these caps; they keep

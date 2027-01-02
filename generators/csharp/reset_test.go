@@ -32,9 +32,9 @@ messages:
         oneof:
           a: { id: 0, type: u8 }
           t: { id: 1, type: string }
-      nums:  { id: 6, type: array, items: { type: u16, count: 4 }, default: [1, 2] }
-      flags: { id: 7, type: array, items: { type: boolean, count: 4 }, default: [true, false] }
-      names: { id: 8, type: array, items: { type: string, count: 4 } }
+      nums:  { id: 6, type: array, maxcount: 4, items: { type: u16 }, default: [1, 2] }
+      flags: { id: 7, type: array, maxcount: 4, items: { type: boolean }, default: [true, false] }
+      names: { id: 8, type: array, maxcount: 4, items: { type: string } }
       rows:  { id: 9, type: array, items: { type: struct, fields: { $ref: '#/$defs/struct/Deep' } } }
 `
 

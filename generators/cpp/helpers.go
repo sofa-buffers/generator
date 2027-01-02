@@ -209,7 +209,7 @@ func cppWireGuard(fld *ir.Field) string {
 // wire type (numeric/enum/boolean/bitfield): those are read in one count-prefixed
 // call. String/blob/struct/union/nested-array elements lower to a wrapper
 // sequence and are collected element by element. Both kinds land in the same
-// length-carrying container (cppArrayContainer) -- `count` is a capacity for
+// length-carrying container (cppArrayContainer) -- `maxcount` is a capacity for
 // both, and the wire count is the length for both.
 func isNativeArrayElem(k ir.Kind) bool {
 	switch k {
@@ -224,10 +224,10 @@ func isNativeArrayElem(k ir.Kind) bool {
 // dynNativeArray reports whether a native scalar array is stored in a growable
 // std::vector rather than the corelib's heap-free sofab::InlineVector<T, N>.
 //
-// Since `count: N` became a CAPACITY and the wire count became the array's
+// Since `maxcount: N` became a CAPACITY and the wire count became the array's
 // LENGTH (MESSAGE_SPEC §3, documentation#29), EVERY native array has to carry a
 // logical length of its own: without one it cannot hold a value shorter than N,
-// so [1, 2] on a `count: 4` field would encode as four elements on one profile
+// so [1, 2] on a `maxcount: 4` field would encode as four elements on one profile
 // and two on another — the same schema, two different wire images. So the only
 // question left is WHERE the elements live, which is the heap-free decision and
 // nothing else: inline storage under static storage on either corelib, the heap
@@ -249,7 +249,7 @@ func (g *gen) dynNativeArray(elem ir.Kind, count int64) bool {
 // heap-free c-cpp storage mode, for a bounded array — the corelib's
 // InlineVector<T, count>, which is inline storage plus a separate logical
 // length. That is uniform across element kinds now: a native scalar array is
-// sized exactly like a wrapper array, because `count` is a capacity for both and
+// sized exactly like a wrapper array, because `maxcount` is a capacity for both and
 // the wire count is the length for both (MESSAGE_SPEC §3). A string/blob element
 // additionally needs its element maxlen to be sized inline; without it the array
 // stays std::vector.
@@ -415,9 +415,9 @@ func (g *gen) cppDefault(f *ir.Field) string {
 			return g.cppNativeArrayBraces(f)
 		}
 		// A composite-element array is a wrapper sequence, and its construction
-		// value is the EMPTY array — with or without a declared `count: N`.
+		// value is the EMPTY array — with or without a declared `maxcount: N`.
 		//
-		// `count` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches
+		// `maxcount` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches
 		// the wire and never adds an element, so a fresh count: N array holds
 		// nothing, exactly like a count-less one. Both std::vector and
 		// sofab::InlineVector<T,N> carry their own logical length, so both express
@@ -435,7 +435,7 @@ func (g *gen) cppDefault(f *ir.Field) string {
 // cppNativeArrayBraces renders a native scalar array's schema default as a braced
 // initializer ({v0, v1, ...}).
 //
-// It is NOT padded out to a declared `count: N`: that is a capacity, not a length
+// It is NOT padded out to a declared `maxcount: N`: that is a capacity, not a length
 // (MESSAGE_SPEC §3), so the default stands exactly as written — and so does the
 // value it is compared against, which is what keeps a shorter array distinct from
 // the padded one.
@@ -801,7 +801,7 @@ func cppLenCall(base string, hasMaxlen bool, maxlen int64, capHas bool, capMacro
 }
 
 // cppArrayCall is cppLenCall for a native COUNT-prefixed array: it picks between
-// sofab::readArray (the schema `count: N`, INVALID when exceeded) and
+// sofab::readArray (the schema `maxcount: N`, INVALID when exceeded) and
 // sofab::readArrayCapped (the configured max_dyn_array_count, LimitExceeded), and
 // renders the bound followed by the element-width argument.
 //
@@ -841,7 +841,7 @@ func (g *gen) cppArrayCall(count int64, hasCount bool, elemBound string) (string
 // The element-length cap is the second half of the same shape: an index cap
 // alone still admits two elements of a gigabyte each.
 //
-// Both are stated only where the SCHEMA states nothing — `count:` for the index,
+// Both are stated only where the SCHEMA states nothing — `maxcount:` for the index,
 // the element `maxlen:` for the length. §6.2.1 forbids a receiver cap on a field
 // the schema already bounds, so there the argument is -1 and corelib-cpp consults
 // the schema bound alone, answering INVALID (MESSAGE_SPEC §7.1) instead of
@@ -868,7 +868,7 @@ func (g *gen) cppSeqCaps(cap int64, elemMaxHas bool, elem ir.Kind) string {
 // cppSeqIndexCap is cppSeqCaps' index half for a collector that takes its bounds
 // as MEMBERS rather than constructor arguments — sofab::MessageSeq, whose
 // elements are objects or native rows and which therefore has no element-length
-// axis of its own. "" where the schema's `count:` governs the index instead, the
+// axis of its own. "" where the schema's `maxcount:` governs the index instead, the
 // member's own -1 default being what "no cap, because the schema bounds it"
 // spells.
 func (g *gen) cppSeqIndexCap(rv string, cap int64) string {
@@ -886,13 +886,13 @@ func (g *gen) cppSeqIndexCap(rv string, cap int64) string {
 // length (MESSAGE_SPEC §5.1); these state the row's own element COUNT, which the
 // row announces as a real count header. Reusing the index cap for both was
 // corelib-cpp#124, and it was wrong in both directions: where the OUTER array
-// carries a `count:` the index cap is (correctly) not stated at all, so the row
+// carries a `maxcount:` the index cap is (correctly) not stated at all, so the row
 // was read with no number and refused InvalidArgument, and where the outer array
-// was unbounded a row past the inner `count:` was accepted under the index cap --
+// was unbounded a row past the inner `maxcount:` was accepted under the index cap --
 // a §7.1 INVALID gone missing.
 //
 // Same exclusivity as everywhere else (§6.2.1): `rowCap` where the schema states
-// the inner `count:`, answering INVALID; `rowDynCap` only where it does not,
+// the inner `maxcount:`, answering INVALID; `rowDynCap` only where it does not,
 // answering LimitExceeded. Both are spelled out; the corelib refuses a row with
 // neither rather than reading the omission as unlimited. An INLINE row needs
 // neither -- its container capacity is the bound the corelib reads off the type.

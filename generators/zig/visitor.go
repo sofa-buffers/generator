@@ -353,7 +353,7 @@ func (g *gen) msgLimitGuards(fields []*ir.Field) bool {
 // A count:N field carries its own index, so its store needs none of the
 // visitor's: the wire count M IS the array's length (MESSAGE_SPEC §3), so the
 // length follows the elements that actually arrive, counting up from the
-// `clear` arrayBegin issued. `count` bounds them but adds none, and nothing is
+// `clear` arrayBegin issued. `maxcount` bounds them but adds none, and nothing is
 // filled in at [M, N).
 // Integer arrays only: float elements arrive in runs (emitFloatRunVisit).
 //
@@ -1009,7 +1009,7 @@ func (g *gen) emitFixlenBegin(f *zfile, fs []frame, name string) {
 		return
 	}
 	// Zig rejects an unused function parameter, and not every schema uses both:
-	// an array with a `count` but no element `maxlen` reads `id` and never
+	// an array with a `maxcount` but no element `maxlen` reads `id` and never
 	// `total`. Name each parameter only when some arm below actually reads it --
 	// the same rule emitPayloadVisit follows for its own `total`. The arms report
 	// it rather than being scanned for it: a field literally named `id` would make
@@ -1064,7 +1064,7 @@ func (g *gen) emitFixlenBegin(f *zfile, fs []frame, name string) {
 //
 // Which bound applies depends on whether the schema bounds the field, and the
 // two differ only in that and in what the failure is called (ARCHITECTURE §9.5):
-// `count: N` makes an over-index element INVALID (the bytes contradict the
+// `maxcount: N` makes an over-index element INVALID (the bytes contradict the
 // agreed schema, issue #142), no count makes it LimitExceeded against
 // max_dyn_array_count (the bytes are well formed and the same message decodes
 // under a looser cap, issue #387 -- folding the two together is forbidden by
@@ -1086,7 +1086,7 @@ func (g *gen) emitFixlenBegin(f *zfile, fs []frame, name string) {
 // apart all the way out to decode()'s status.
 //
 // A field the schema leaves unbounded always has a live cap: ir.Bounds sets
-// HasDynArray for any array without a `count`, so resolveLimits turns the cap on
+// HasDynArray for any array without a `maxcount`, so resolveLimits turns the cap on
 // for the whole schema. The panic is the invariant, not a fallback.
 func (g *gen) arrayBound(cap int64) (lit string, isCap bool) {
 	if cap >= 0 {
@@ -1099,7 +1099,7 @@ func (g *gen) arrayBound(cap int64) (lit string, isCap bool) {
 }
 
 // boundFlag is the sticky decoder flag a refused bound sets: INVALID for a
-// schema `count` (MESSAGE_SPEC §7.1), LimitExceeded for a receiver cap
+// schema `maxcount` (MESSAGE_SPEC §7.1), LimitExceeded for a receiver cap
 // (CORELIB_PLAN §6.2.1). Never both -- a cap is never applied to a field the
 // schema already bounds, so exactly one of the two is live per field.
 func boundFlag(isCap bool) string {
@@ -1292,7 +1292,7 @@ func (g *gen) emitPayloadVisit(f *zfile, fs []frame, name string, kind ir.Kind, 
 			// §6.2.1, "a corelib MAY take a limit as an argument and perform the
 			// check itself"). One implementation, in one place -- generated code
 			// emits no index test here, only the refusal, which is the sticky flag
-			// the bound's category names (INVALID for a schema `count`,
+			// the bound's category names (INVALID for a schema `maxcount`,
 			// LimitExceeded for a receiver cap).
 			bound, isCap := g.arrayBound(fr.cap)
 			set := fmt.Sprintf("sofab.arrays.placeElem([]const u8, %s, self.alloc, &(%s), id, \"\", chunk) catch { %s = true; }", bound, fr.path, boundFlag(isCap))
@@ -1465,7 +1465,7 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 			for _, fld := range fr.fields {
 				if _, n, ok := g.fixedNativeArray(fld); ok {
 					// Over-count reject at the count header (generator#216 / F-0032):
-					// a wire element count above the schema `count` N is INVALID
+					// a wire element count above the schema `maxcount` N is INVALID
 					// (MESSAGE_SPEC 3+7), and setting the sticky `inv` HERE — before
 					// the elements are read — makes INVALID dominate a truncated tail
 					// (§5.2), since decode() reads `inv` before surfacing `.incomplete`.
@@ -1558,7 +1558,7 @@ func (g *gen) emitArrayBegin(f *zfile, fs []frame, name string, arrSkip bool) {
 			// was unreachable while every row was framed; the §2 interior-sparse
 			// rule makes an omitted all-default row reachable, and an appending
 			// collector then shifts every later row down by one. The outer array's
-			// `count` bounds the id (an id >= N is INVALID, §5.1/§7), which also
+			// `maxcount` bounds the id (an id >= N is INVALID, §5.1/§7), which also
 			// bounds the id-keyed gap-fill against an over-index amplification.
 			inner := strings.TrimPrefix(fr.elemType, "[]const ")
 			// One call does the whole reservation: sofab.arrays.reserveRow bounds
@@ -1879,7 +1879,7 @@ func (g *gen) emitSequenceEnd(f *zfile, name string) {
 	// Nothing to fill in on the way out: the wire count M IS a compact array's
 	// length and the highest present element id IS a wrapper array's last index
 	// (MESSAGE_SPEC §3/§5.1), so what arrived is the whole value. A declared
-	// `count: N` is a capacity — it bounds the elements (see the id guards in
+	// `maxcount: N` is a capacity — it bounds the elements (see the id guards in
 	// sequenceBegin) and never adds any.
 	f.line("        if (self.sp > 0) {")
 	f.line("            self.sp -= 1;")

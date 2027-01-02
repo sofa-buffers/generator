@@ -158,9 +158,9 @@ func TestSparseWireOmitsDefaults(t *testing.T) {
 func TestArrayEnumUsesSignedArrayWire(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	enumDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: enum, count: 3, enum: {NEG: -1, ZERO: 0, POS: 5}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: enum, enum: {NEG: -1, ZERO: 0, POS: 5}}}\n"
 	sintDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: i32, count: 3}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: i32}}\n"
 	enumBin := buildGoHarnessCfg(t, corelib, enumDef, nil)
 	sintBin := buildGoHarnessCfg(t, corelib, sintDef, nil)
 	vals := `{"arr":[-1,0,5]}`
@@ -172,9 +172,9 @@ func TestArrayEnumUsesSignedArrayWire(t *testing.T) {
 func TestArrayBooleanUsesUnsignedArrayWire(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	boolDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: boolean, count: 3}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: boolean}}\n"
 	uintDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: u8, count: 3}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: u8}}\n"
 	boolBin := buildGoHarnessCfg(t, corelib, boolDef, nil)
 	uintBin := buildGoHarnessCfg(t, corelib, uintDef, nil)
 	if b, u := encHex(t, boolBin, "vec", `{"arr":[true,false,true]}`), encHex(t, uintBin, "vec", `{"arr":[1,0,1]}`); b != u {
@@ -185,9 +185,9 @@ func TestArrayBooleanUsesUnsignedArrayWire(t *testing.T) {
 func TestArrayBitfieldUsesUnsignedArrayWire(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	bfDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: bitfield, count: 2, bits: {X: {pos: 0}, Y: {pos: 1}}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 2, items: {type: bitfield, bits: {X: {pos: 0}, Y: {pos: 1}}}}\n"
 	uintDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: u8, count: 2}}\n"
+		"      arr: {id: 0, type: array, maxcount: 2, items: {type: u8}}\n"
 	bfBin := buildGoHarnessCfg(t, corelib, bfDef, nil)
 	uintBin := buildGoHarnessCfg(t, corelib, uintDef, nil)
 	vals := `{"arr":[1,3]}`
@@ -202,7 +202,7 @@ func TestArrayBitfieldUsesUnsignedArrayWire(t *testing.T) {
 func TestArrayOfStructWireRoundTrip(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: struct, count: 2, fields: {x: {id: 0, type: i32}, y: {id: 1, type: i32}}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 2, items: {type: struct, fields: {x: {id: 0, type: i32}, y: {id: 1, type: i32}}}}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 	in := `{"arr":[{"x":1,"y":-2},{"x":3,"y":4}]}`
 	if got := roundTrip(t, bin, "vec", in); got != normJSON(t, in) {
@@ -213,7 +213,7 @@ func TestArrayOfStructWireRoundTrip(t *testing.T) {
 func TestNestedArrayWireRoundTrip(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: array, count: 2, items: {type: u32, count: 3}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 2, items: {type: array, maxcount: 3, items: {type: u32}}}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 	in := `{"arr":[[1,2,3],[4,5,6]]}`
 	if got := roundTrip(t, bin, "vec", in); got != normJSON(t, in) {
@@ -227,14 +227,14 @@ func TestNestedArrayWireRoundTrip(t *testing.T) {
 // That is the canonical encoding precisely because the field's declared default is
 // the empty collection, so absence reconstructs the same value.
 //
-// A declared `count: 3` does not change this and does not change the decoded
-// length either: `count` is a capacity, not a length (§3), so the omitted field
+// A declared `maxcount: 3` does not change this and does not change the decoded
+// length either: `maxcount` is a capacity, not a length (§3), so the omitted field
 // and the legacy empty wrapper both decode to the EMPTY array -- length 0, not 3.
 // A one-element wire decodes at length 1.
 func TestEmptyArrayFieldWireIsOmitted(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: string, count: 3, maxlen: 8}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: string, maxlen: 8}}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 
 	empty := encHex(t, bin, "vec", `{"arr":[]}`)
@@ -282,11 +282,11 @@ func TestEmptyArrayFieldWireIsOmitted(t *testing.T) {
 // distinct values with three distinct encodings.
 func TestWireArrayElementSparsityIsPositional(t *testing.T) {
 	corelib := requireGoCorelib(t)
-	// count: 4 deliberately -- a capacity must change none of this (§3).
+	// maxcount: 4 deliberately -- a capacity must change none of this (§3).
 	strDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: string, count: 4, maxlen: 8}}\n"
+		"      arr: {id: 0, type: array, maxcount: 4, items: {type: string, maxlen: 8}}\n"
 	objDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: struct, count: 4, fields: {k: {id: 0, type: u32}}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 4, items: {type: struct, fields: {k: {id: 0, type: u32}}}}\n"
 
 	for _, probe := range []struct {
 		what  string
@@ -339,9 +339,9 @@ func TestWireArrayElementSparsityIsPositional(t *testing.T) {
 func TestWireNestedRowSparsityIsPositional(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	rowsDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: array, count: 3, items: {type: string, maxlen: 8}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: array, items: {type: string, maxlen: 8}}}\n"
 	matDef := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: array, count: 3, items: {type: u32, count: 3}}}\n"
+		"      arr: {id: 0, type: array, maxcount: 3, items: {type: array, maxcount: 3, items: {type: u32}}}\n"
 
 	rows := buildGoHarnessCfg(t, corelib, rowsDef, nil)
 	// [["a"],[]]: the empty row is LAST, so it keeps its frame and the outer array
@@ -399,7 +399,7 @@ func TestWireNestedRowSparsityIsPositional(t *testing.T) {
 func TestWireCompactArrayKeepsItsTail(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: u32, count: 4}}\n"
+		"      arr: {id: 0, type: array, maxcount: 4, items: {type: u32}}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 
 	for _, c := range []struct{ in, wantHex string }{
@@ -466,13 +466,13 @@ func decExpectErr(t *testing.T, bin, msg, hexBytes string) {
 // --- over-count scalar arrays (MESSAGE_SPEC §3+§7, generator#100) ----------
 
 // TestOverCountScalarArrayRejected: a count-prefixed scalar array whose wire
-// element count exceeds the schema `count` capacity N must fail the whole
+// element count exceeds the schema `maxcount` capacity N must fail the whole
 // decode (INVALID) — no clamp, no keep-all. `count == N` still decodes, and a
 // count-less (dynamic) array keeps every element.
 func TestOverCountScalarArrayRejected(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  vec:\n    payload:\n" +
-		"      arr: {id: 0, type: array, items: {type: u8, count: 5}}\n"
+		"      arr: {id: 0, type: array, maxcount: 5, items: {type: u8}}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 
 	// Control: exactly N elements decode (issue #100 reproducer, control).
@@ -481,7 +481,7 @@ func TestOverCountScalarArrayRejected(t *testing.T) {
 	if got := decJSON(t, bin, "vec", "03050102030405"); got != normJSON(t, `{"arr":"AQIDBAU="}`) {
 		t.Errorf("control (count == N) must decode: got %s", got)
 	}
-	// Over-count by one: 6 elements against count: 5 must reject.
+	// Over-count by one: 6 elements against maxcount: 5 must reject.
 	decExpectErr(t, bin, "vec", "0306010203040506")
 
 	// A dynamic (count-less) array has no N: keep-all stays correct. u16 keeps
@@ -495,8 +495,8 @@ func TestOverCountScalarArrayRejected(t *testing.T) {
 }
 
 // TestCountedArrayOmittedOnlyWhenItEqualsItsDefault: the field-level omit test for
-// a `count: N` native array is the ordinary != default test of MESSAGE_SPEC §2,
-// applied to the value exactly as it stands. `count` is a capacity, so nothing is
+// a `maxcount: N` native array is the ordinary != default test of MESSAGE_SPEC §2,
+// applied to the value exactly as it stands. `maxcount` is a capacity, so nothing is
 // padded to N on either side of that comparison (§3):
 //
 //   - the EMPTY array is the default when none is declared -> omitted;
@@ -509,12 +509,12 @@ func TestOverCountScalarArrayRejected(t *testing.T) {
 func TestCountedArrayOmittedOnlyWhenItEqualsItsDefault(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  probe:\n    payload:\n" +
-		"      u16s: {id: 0, type: array, items: {type: u16, count: 5}}\n" +
-		"      i8s:  {id: 1, type: array, items: {type: i8, count: 5}}\n" +
-		"      f32s: {id: 2, type: array, items: {type: fp32, count: 3}}\n" +
-		"      bls:  {id: 3, type: array, items: {type: boolean, count: 4}}\n" +
-		"      u32s: {id: 4, type: array, items: {type: u32, count: 5}}\n" +
-		"      withdef: {id: 5, type: array, items: {type: u32, count: 3}, default: [1, 2]}\n"
+		"      u16s: {id: 0, type: array, maxcount: 5, items: {type: u16}}\n" +
+		"      i8s:  {id: 1, type: array, maxcount: 5, items: {type: i8}}\n" +
+		"      f32s: {id: 2, type: array, maxcount: 3, items: {type: fp32}}\n" +
+		"      bls:  {id: 3, type: array, maxcount: 4, items: {type: boolean}}\n" +
+		"      u32s: {id: 4, type: array, maxcount: 5, items: {type: u32}}\n" +
+		"      withdef: {id: 5, type: array, maxcount: 3, items: {type: u32}, default: [1, 2]}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 
 	// (a) Every array at its default -> empty payload. The default is the EMPTY
@@ -566,7 +566,7 @@ func TestCountedArrayOmittedOnlyWhenItEqualsItsDefault(t *testing.T) {
 // header carries its element subtype in a fixlen_word AFTER the count, and that
 // subtype -- not the count -- decides whether the header is the declared field's
 // value at all. An array whose subtype contradicts the declaration is skipped
-// (MESSAGE_SPEC §7.3), so the schema `count` capacity must NOT be applied to its
+// (MESSAGE_SPEC §7.3), so the schema `maxcount` capacity must NOT be applied to its
 // count: the field was never that array's value.
 //
 // The wire bytes below are hand-built. `05`/`0d` are the field headers for id 0
@@ -576,8 +576,8 @@ func TestCountedArrayOmittedOnlyWhenItEqualsItsDefault(t *testing.T) {
 func TestFixlenArrayBoundAppliesOnlyToItsOwnSubtype(t *testing.T) {
 	corelib := requireGoCorelib(t)
 	def := "version: 1\nmessages:\n  probe:\n    payload:\n" +
-		"      f32s: {id: 0, type: array, items: {type: fp32, count: 5}}\n" +
-		"      f64s: {id: 1, type: array, items: {type: fp64, count: 5}}\n"
+		"      f32s: {id: 0, type: array, maxcount: 5, items: {type: fp32}}\n" +
+		"      f64s: {id: 1, type: array, maxcount: 5, items: {type: fp64}}\n"
 	bin := buildGoHarnessCfg(t, corelib, def, nil)
 
 	const (

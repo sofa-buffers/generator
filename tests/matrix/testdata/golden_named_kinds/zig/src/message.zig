@@ -279,9 +279,9 @@ pub const Choice__DefaultTiny = union(enum) {
     pick: i8,
     flags: u64,
     num: u8,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     e_arr: sofab.FixedArray(i8, 2),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     b_arr: sofab.FixedArray(u64, 2),
 
     /// The id of option `tiny`.
@@ -421,9 +421,9 @@ pub const Choice__DefaultShort = union(enum) {
     pick: i8,
     flags: u64,
     num: u8,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     e_arr: sofab.FixedArray(i8, 2),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     b_arr: sofab.FixedArray(u64, 2),
 
     /// The id of option `tiny`.
@@ -563,9 +563,9 @@ pub const Choice__DefaultPick = union(enum) {
     pick: i8,
     flags: u64,
     num: u8,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     e_arr: sofab.FixedArray(i8, 2),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     b_arr: sofab.FixedArray(u64, 2),
 
     /// The id of option `tiny`.
@@ -705,9 +705,9 @@ pub const Choice__DefaultFlags = union(enum) {
     pick: i8,
     flags: u64,
     num: u8,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     e_arr: sofab.FixedArray(i8, 2),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     b_arr: sofab.FixedArray(u64, 2),
 
     /// The id of option `tiny`.
@@ -933,7 +933,7 @@ pub const Names = struct {
     names_kind: i8 = 0,
     word: i8 = 4,
     opts: u8 = 0,
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     words: sofab.FixedArray(i8, 2) = .init(&.{ 1, 2 }),
 
     /// Worst-case encoded size of this message, derived from the schema.
@@ -1072,46 +1072,46 @@ pub const Positions = struct {
     b_old: u64 = 9223372039002259457,
     /// Deprecated.
     b_in_old: u16 = 4096,
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     ea_dflt: sofab.FixedArray(i8, 4) = .init(&.{ -128, 127, 0 }),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     ea_wide: sofab.FixedArray(i32, 2) = .init(&.{ -2147483648, 2147483647 }),
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ea_short: sofab.FixedArray(i16, 3) = .{},
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     ea_in: sofab.FixedArray(i16, 3) = .init(&.{300}),
-    /// Schema bound: count 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 4 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     ba_dflt: sofab.FixedArray(u64, 4) = .init(&.{ 0, 1, 4294967296, 9223372036854775808 }),
-    /// Schema bound: count 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 3 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     ba_16: sofab.FixedArray(u16, 3) = .init(&.{ 256, 32768, 33024 }),
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ba_none: sofab.FixedArray(u8, 2) = .{},
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at the declared default's length and is what reaches the wire.
     ba_in: sofab.FixedArray(u32, 2) = .init(&.{1048578}),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     e_rows: []const []const i16 = &.{},
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     b_rows: []const []const u64 = &.{},
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     e_cube: []const []const []const i8 = &.{},
     holder: Holder = .{},
     inline_s: Positions_InlineS = .{},
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     holders: []const Holder = &.{},
     u_tiny: Choice__DefaultTiny = .init,
     u_pick: Choice__DefaultPick = .init,
     u_flags: Choice__DefaultFlags = .init,
     u_inline: Positions_UInline = .init,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     u_list: []const Choice__DefaultShort = &.{},
     /// described, not deprecated
     e_doc: i8 = 1,
     /// described, not deprecated
     b_doc: u8 = 0,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     b_cube: []const []const []const u16 = &.{},
     outer: Outer = .{},
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     u_blist: []const Choice__DefaultFlags = &.{},
 
     /// Worst-case encoded size of this message, derived from the schema.
@@ -1306,7 +1306,7 @@ pub const Positions = struct {
 
     /// Encode into a fresh buffer allocated from `alloc`, sized to MAX_SIZE and
     /// trimmed to the bytes written. A value past its schema bound (a string or
-    /// blob over maxlen, an array over count) is refused with
+    /// blob over maxlen, an array over maxcount) is refused with
     /// error.InvalidArgument, nothing returned.
     pub fn encode(self: *const Positions, alloc: std.mem.Allocator) (sofab.Error || std.mem.Allocator.Error)![]u8 {
         const buf = try alloc.alloc(u8, MAX_SIZE);

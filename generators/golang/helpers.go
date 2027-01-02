@@ -297,7 +297,7 @@ func (g *gen) nativeArrayLiteral(f *ir.Field) (string, bool) {
 			parts[i] = scalarLit(v)
 		}
 	}
-	// Not padded to a declared `count: N`: that is a capacity, not a length
+	// Not padded to a declared `maxcount: N`: that is a capacity, not a length
 	// (MESSAGE_SPEC §3), so the default stands exactly as written -- and so does
 	// the value it is compared against, which is what keeps a length-N all-zero
 	// array distinct from the empty one.

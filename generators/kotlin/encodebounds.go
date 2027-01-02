@@ -11,7 +11,7 @@ import (
 //
 // The decoder refuses every value past its schema bound (MESSAGE_SPEC §7.1); the
 // encoder is the other half. A value past its bound -- a string or blob over
-// `maxlen` bytes, an array over `count` (nested rows and string/blob elements
+// `maxlen` bytes, an array over `maxcount` (nested rows and string/blob elements
 // included), an enum or bitfield outside its declared width -- is REFUSED with
 // SofabError.ARGUMENT, the corelib's category for a bad encode call
 // (CORELIB_PLAN §6.3), before the field writes a byte. It is never clamped.
@@ -30,7 +30,7 @@ import (
 // declaration implies, so they carry the explicit check -- the same comparison
 // the decode side emits for them (declaredWidthCond), on the member.
 
-// arrBound is the bound set of one array level: its own `count` and, for a
+// arrBound is the bound set of one array level: its own `maxcount` and, for a
 // string/blob element, the element `maxlen`. name labels the refusal, and rows
 // are the index variables of the enclosing row loops, outermost first, when the
 // level is a row of a nested array (ARCHITECTURE §9.6.1).
@@ -79,7 +79,7 @@ func overThrowAt(cond, name string, rows []string, suffix, detail string) string
 	return fmt.Sprintf("if (%s) throw SofabException(SofabError.ARGUMENT, %s)", cond, lit)
 }
 
-// countGuard is the refusal of an array value holding more than its `count`
+// countGuard is the refusal of an array value holding more than its `maxcount`
 // elements; "" for an array with no count. val must be cheap to re-read (a
 // member access or a local).
 func countGuard(b arrBound, val string) string {
@@ -87,7 +87,7 @@ func countGuard(b arrBound, val string) string {
 		return ""
 	}
 	return overThrowAt(fmt.Sprintf("%s.size > %d", val, b.count), b.name, b.rows, "",
-		fmt.Sprintf("more than count %d elements", b.count))
+		fmt.Sprintf("more than maxcount %d elements", b.count))
 }
 
 // stringWriteCall is the write of a string value: the bounded corelib overload

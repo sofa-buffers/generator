@@ -16,8 +16,8 @@ messages:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 }, default: 2 }
       ez:  { id: 1, type: enum, enum: { A: 0, B: 1 } }
       bf:  { id: 2, type: bitfield, bits: { A: { pos: 0, default: true }, B: { pos: 1 }, D: { pos: 3, default: true } } }
-      aen: { id: 3, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, Z: 10 } }, default: [1, 10] }
-      abf: { id: 4, type: array, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 } } } }
+      aen: { id: 3, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, Z: 10 } }, default: [1, 10] }
+      abf: { id: 4, type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 } } } }
       st:
         id: 5
         type: struct
@@ -31,7 +31,7 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, Z: 10 }, default: 1 }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1 } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1 } } } }
 `
 
 // TestPythonEnumAndBitfieldFieldsAreInt pins an enum or bitfield FIELD to `int`

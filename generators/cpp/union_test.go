@@ -29,12 +29,12 @@ messages:
           num:  { id: 0, type: u16, default: 5 }
           s:    { id: 1, type: string, maxlen: 8 }
           pt:   { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 } } }
-          arr:  { id: 3, type: array, items: { type: u16, count: 4 } }
-          strs: { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:  { id: 3, type: array, maxcount: 4, items: { type: u16 } }
+          strs: { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           bl:   { id: 5, type: blob, maxlen: 4 }
           f:    { id: 6, type: fp32, default: 1.5 }
           box:  { id: 7, type: struct, fields: { z: { id: 0, type: u8, default: 3 } } }
-      v: { id: 1, type: array, items: { type: union, count: 4, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
+      v: { id: 1, type: array, maxcount: 4, items: { type: union, default_id: 1, oneof: { i: { id: 0, type: i32 }, s: { id: 1, type: string, maxlen: 8 } } } }
       w: { id: 2, type: u8 }
 `
 
@@ -329,7 +329,7 @@ func TestCppUnionDecodeGateThenSelect(t *testing.T) {
 // options sharing a bind type (two fp32; an enum and an i8 of the same backing),
 // and array options whose read names the destination through a view or more
 // than once (enum, boolean, struct and row arrays), which keep the gate.
-const unionArmShapesYAML = `      k: { id: 5, type: union, oneof: { f1: { id: 0, type: fp32 }, f2: { id: 1, type: fp32, default: 2.5 }, ea: { id: 2, type: array, items: { type: enum, count: 2, enum: { X: 0, Y: 1 } } }, ba: { id: 3, type: array, items: { type: boolean, count: 2 } }, sa: { id: 4, type: array, items: { type: struct, count: 2, fields: { p: { id: 0, type: u8 } } } }, rows: { id: 5, type: array, items: { type: array, count: 2, items: { type: u16, count: 3 } } }, e1: { id: 6, type: enum, enum: { P: 0, Q: 1 } }, i1: { id: 7, type: i8 } } }
+const unionArmShapesYAML = `      k: { id: 5, type: union, oneof: { f1: { id: 0, type: fp32 }, f2: { id: 1, type: fp32, default: 2.5 }, ea: { id: 2, type: array, maxcount: 2, items: { type: enum, enum: { X: 0, Y: 1 } } }, ba: { id: 3, type: array, maxcount: 2, items: { type: boolean } }, sa: { id: 4, type: array, maxcount: 2, items: { type: struct, fields: { p: { id: 0, type: u8 } } } }, rows: { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u16 } } }, e1: { id: 6, type: enum, enum: { P: 0, Q: 1 } }, i1: { id: 7, type: i8 } } }
 `
 
 // TestCppUnionSameBindArmsShareOneCase: on c-cpp, scalar options bound through
@@ -404,7 +404,7 @@ messages:
   m:
     payload:
       s: { id: 0, type: union, oneof: { analog: { id: 0, type: fp32 }, digital: { id: 1, type: boolean }, counter: { id: 2, type: u32 } } }
-      t: { id: 1, type: union, oneof: { name: { id: 0, type: string, maxlen: 4 }, raw: { id: 1, type: array, items: { type: u8, count: 2 } } } }
+      t: { id: 1, type: union, oneof: { name: { id: 0, type: string, maxlen: 4 }, raw: { id: 1, type: array, maxcount: 2, items: { type: u8 } } } }
 `
 	for _, dyn := range []bool{false, true} {
 		h := unionFiles(t, src, map[string]any{"corelib": "c-cpp", "allow_dynamic": dyn})["m.hpp"]
@@ -544,7 +544,7 @@ func TestCppUnionCompilesOnEveryProfile(t *testing.T) {
 	}
 	src := unionShapeYAML + `
       q: { id: 3, type: union, default_id: 1, oneof: { big: { id: 0, type: u64 }, sig: { id: 1, type: i64, default: -3 } } }
-      n: { id: 4, type: union, oneof: { in: { id: 0, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: boolean, default: true } } }, c: { id: 1, type: array, items: { type: blob, count: 2, maxlen: 3 } } } }
+      n: { id: 4, type: union, oneof: { in: { id: 0, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: boolean, default: true } } }, c: { id: 1, type: array, maxcount: 2, items: { type: blob, maxlen: 3 } } } }
 ` + unionArmShapesYAML
 	for _, p := range unionProfiles {
 		dir := t.TempDir()

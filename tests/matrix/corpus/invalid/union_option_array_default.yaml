@@ -5,5 +5,5 @@ $defs:
   union:
     U:
       a: { id: 0, type: u8 }
-      arr: { id: 1, type: array, items: { type: u8, count: 2 }, default: [0, 0] }
+      arr: { id: 1, type: array, maxcount: 2, items: { type: u8 }, default: [0, 0] }
 messages: { M: { payload: { u: { id: 0, type: union, oneof: { $ref: "#/$defs/union/U" } } } } }

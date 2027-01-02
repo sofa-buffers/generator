@@ -12,8 +12,8 @@ const initWalkSrc = "version: 1\nmessages:\n" +
 	"      n: { id: 0, type: u32 }\n" +
 	"      s: { id: 1, type: string, maxlen: 8 }\n" +
 	"      b: { id: 2, type: blob, maxlen: 4 }\n" +
-	"      a: { id: 3, type: array, items: { type: u16, count: 3 } }\n" +
-	"      sa: { id: 4, type: array, items: { type: string, count: 2, maxlen: 4 } }\n" +
+	"      a: { id: 3, type: array, maxcount: 3, items: { type: u16 } }\n" +
+	"      sa: { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }\n" +
 	"  withdef:\n    payload:\n      n: { id: 0, type: u32, default: 4242 }\n" +
 	"  nesteddef:\n    payload:\n" +
 	"      s: { id: 0, type: struct, fields: { x: { id: 0, type: u8, default: 7 } } }\n" +

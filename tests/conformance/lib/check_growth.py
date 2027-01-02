@@ -41,7 +41,7 @@ literally rather than remapped:
     wstr -- a wrapper array of `string` at id 0   (element_type "string")
     wobj -- a wrapper array of a one-field struct at id 0 (element_type "struct")
 
-Both are deliberately **unbounded** (no `count`): a schema bound would be the
+Both are deliberately **unbounded** (no `maxcount`): a schema bound would be the
 field's own bound and would decide the outcome before any receiver cap could,
 which is the opposite of what these cases measure.
 
@@ -102,7 +102,7 @@ def emit_schema() -> int:
     print("# The sequence_growth messages (generator#449), printed by")
     print("# tests/conformance/lib/check_growth.py so the schema and the driver that")
     print("# replays CORELIB_PLAN S7.2 item 8 against it have one definition between them.")
-    print("# Both arrays are UNBOUNDED on purpose: a schema `count` would decide the")
+    print("# Both arrays are UNBOUNDED on purpose: a schema `maxcount` would decide the")
     print("# outcome before any receiver cap could, which is what these cases measure.")
     print("  wstr:")
     print("    payload:")

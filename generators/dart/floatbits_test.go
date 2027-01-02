@@ -47,7 +47,7 @@ func TestDartFloatScalarsAreGuardedByTheBitCompare(t *testing.T) {
 // omission test of fp32 and fp64 arrays, at top level and inside a nested struct.
 func TestDartFloatArrayDefaultUsesCorelibBitCompare(t *testing.T) {
 	const def = "version: 1\nmessages:\n  m:\n    payload:\n" +
-		"      a: { id: 0, type: array, items: { type: fp32, count: 3 }, default: [0.0, 1.5] }\n" +
+		"      a: { id: 0, type: array, maxcount: 3, items: { type: fp32 }, default: [0.0, 1.5] }\n" +
 		"      b: { id: 1, type: array, items: { type: fp64 }, default: [0.0, 1.5] }\n" +
 		"      n:\n        id: 2\n        type: struct\n        fields:\n" +
 		"          c: { id: 0, type: array, items: { type: fp32 }, default: [0.0] }\n"

@@ -431,8 +431,8 @@ func (g *gen) ktDefaultValue(f *ir.Field) string {
 			}
 			return emptyArrayExpr(primArrayType(f.Elem, f.ElemRef))
 		}
-		// A wrapper array starts EMPTY, with or without a declared `count: N`:
-		// `count` is a capacity, not a length (MESSAGE_SPEC §3), so a fresh
+		// A wrapper array starts EMPTY, with or without a declared `maxcount: N`:
+		// `maxcount` is a capacity, not a length (MESSAGE_SPEC §3), so a fresh
 		// count:N array holds no elements and an absent field decodes back to
 		// none.
 		return "mutableListOf()"
@@ -512,7 +512,7 @@ func ktIntLit(k ir.Kind, v string) string {
 // matching Kotlin primitive-array literal, exactly as the schema wrote it.
 // ("", false) when there is no default.
 //
-// A declared `count: N` contributes nothing: `count` is a CAPACITY, not a
+// A declared `maxcount: N` contributes nothing: `maxcount` is a CAPACITY, not a
 // length (MESSAGE_SPEC §3), so a short default is NOT tail-padded to N and a
 // count:N array with no default has no literal at all -- its value is the empty
 // array, which is also what an absent field decodes back to.

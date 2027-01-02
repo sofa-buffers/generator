@@ -42,7 +42,8 @@ messages:
       a:
         id: 0
         type: array
-        items: { type: fp32, count: 3 }
+        maxcount: 3
+        items: { type: fp32 }
         default: [0.0, 1.5]
       b:
         id: 1

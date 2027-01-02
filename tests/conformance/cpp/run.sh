@@ -76,7 +76,7 @@ messages:
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
-  vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
+  vecsa: { payload: { a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } } } }
 YAML
 # The decode-side message (generator#444). Printed by the driver that asserts
 # against it, so the ids it declares and the ids that driver expects to read
@@ -159,14 +159,13 @@ run_variant() {
     # example.yaml leaves `somemap` deliberately count-less to show the dynamic
     # form. The embedded profile cannot size that, so this leg gives it a capacity
     # — exactly what a schema author targeting an MCU does, and exactly what
-    # tests/conformance/c/run.sh already does for the C target. `count` never
+    # tests/conformance/c/run.sh already does for the C target. `maxcount` never
     # reaches the wire, so the round-trip and the shared vectors are unchanged.
     EXAMPLE="$ROOT/examples/messages/example.yaml"
     if [ -n "$corelib" ]; then
         EXAMPLE="$WORK/example-$label.yaml"
         awk '
-          /^      somemap:/ { inmap=1 }
-          inmap && /^          type: struct$/ { print; print "          count: 8"; inmap=0; next }
+          /^      somemap:/ { print; print "        maxcount: 8"; next }
           { print }
         ' "$ROOT/examples/messages/example.yaml" > "$EXAMPLE"
     fi
@@ -289,8 +288,8 @@ messages:
   reusechk:
     payload:
       name:     { id: 0, type: string, maxlen: 64 }
-      counts:   { id: 1, type: array, items: { type: u32, count: 8 } }
-      warnings: { id: 2, type: array, items: { type: string, maxlen: 64, count: 4 } }
+      counts:   { id: 1, type: array, maxcount: 8, items: { type: u32 } }
+      warnings: { id: 2, type: array, maxcount: 4, items: { type: string, maxlen: 64 } }
 YAML
         (cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-corpus-$label.yaml" --lang cpp \
             --in "$WORK/reuse-$label/reusechk.yaml" --out "$WORK/reuse-$label") >/dev/null
@@ -316,11 +315,11 @@ messages:
   boolchk:
     payload:
       flag:   { id: 0, type: boolean }
-      flags:  { id: 1, type: array, items: { type: boolean, count: 5 } }
-      rows:   { id: 2, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }
-      nested: { id: 3, type: struct, fields: { inner: { id: 0, type: array, items: { type: boolean, count: 3 } } } }
-      choice: { id: 4, type: union, oneof: { bits: { id: 0, type: array, items: { type: boolean, count: 3 } }, other: { id: 1, type: u8 } } }
-      cube:   { id: 5, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: boolean, count: 2 } } } }
+      flags:  { id: 1, type: array, maxcount: 5, items: { type: boolean } }
+      rows:   { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: boolean } } }
+      nested: { id: 3, type: struct, fields: { inner: { id: 0, type: array, maxcount: 3, items: { type: boolean } } } }
+      choice: { id: 4, type: union, oneof: { bits: { id: 0, type: array, maxcount: 3, items: { type: boolean } }, other: { id: 1, type: u8 } } }
+      cube:   { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: boolean } } } }
 YAML
     (cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-corpus-$label.yaml" --lang cpp \
         --in "$WORK/bool-$label/boolchk.yaml" --out "$WORK/bool-$label") >/dev/null
@@ -339,15 +338,15 @@ version: 1
 messages:
   independent:
     payload:
-      names: { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      blobs: { id: 1, type: array, items: { type: blob, count: 3, maxlen: 8 } }
-      items: { id: 2, type: array, items: { type: struct, count: 2, fields: { n: { id: 0, type: u32 }, tags: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } } } } }
-      rows:  { id: 3, type: array, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } }
-      flags: { id: 4, type: array, items: { type: array, count: 2, items: { type: boolean, count: 3 } } }
-      nums:  { id: 5, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
-      cube:  { id: 6, type: array, items: { type: array, count: 2, items: { type: array, count: 2, items: { type: string, count: 3, maxlen: 8 } } } }
-      pick:  { id: 7, type: union, oneof: { n: { id: 0, type: u32 }, list: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } } } }
-      picks: { id: 8, type: array, items: { type: union, count: 2, oneof: { n: { id: 0, type: u32 }, list: { id: 1, type: array, items: { type: string, count: 3, maxlen: 8 } } } } }
+      names: { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      blobs: { id: 1, type: array, maxcount: 3, items: { type: blob, maxlen: 8 } }
+      items: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { n: { id: 0, type: u32 }, tags: { id: 1, type: array, maxcount: 3, items: { type: string, maxlen: 8 } } } } }
+      rows:  { id: 3, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } }
+      flags: { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: boolean } } }
+      nums:  { id: 5, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      cube:  { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: string, maxlen: 8 } } } }
+      pick:  { id: 7, type: union, oneof: { n: { id: 0, type: u32 }, list: { id: 1, type: array, maxcount: 3, items: { type: string, maxlen: 8 } } } }
+      picks: { id: 8, type: array, maxcount: 2, items: { type: union, oneof: { n: { id: 0, type: u32 }, list: { id: 1, type: array, maxcount: 3, items: { type: string, maxlen: 8 } } } } }
 YAML
     (cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-corpus-$label.yaml" --lang cpp \
         --in "$WORK/indep-$label/independent.yaml" --out "$WORK/indep-$label") >/dev/null
@@ -463,7 +462,7 @@ YAML
     python3 "$ROOT/tests/conformance/lib/json_equal.py" "$RES_IN" "$RES_OUT" \
         --label "C++ [$label]: reserved.json round-trips through m" || exit 1
 
-    # Over-count scalar array (generator#100): someuintarray declares count: 4
+    # Over-count scalar array (generator#100): someuintarray declares maxcount: 4
     # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
     # INVALID per MESSAGE_SPEC 3+7 (pure cpp: the generated guard calls
     # is.invalidate(); c-cpp: the C runtime rejects the count/capacity
@@ -496,7 +495,7 @@ YAML
     echo "==> [$label] no-hang OK"
 
     # Over-index wrapper array (generator#142, #149): the sequence-form analogue of
-    # the over-count scalar reject above. somestringarray (id 18) declares count: 5;
+    # the over-count scalar reject above. somestringarray (id 18) declares maxcount: 5;
     # a well-formed string element at wire index 5 (>= N) is INVALID per MESSAGE_SPEC
     # S5.1/S7. BOTH profiles reject: the heap _StrSeq and the c-cpp fixed-capacity
     # _FixedStrSeq/_FixedBlobSeq both call is.invalidate() before growing (which also
@@ -1191,7 +1190,7 @@ YAML
     # Nested rows, DECODED (corelib-cpp#124). The loop above is -fsyntax-only, so
     # for nested_rows.yaml -- the one corpus definition carrying array<array<T>> --
     # "green" only ever meant "it compiles". It did not decode: a NATIVE nested row
-    # (array<array<u32>>) whose OUTER array carries a schema `count:` reached the
+    # (array<array<u32>>) whose OUTER array carries a schema `maxcount:` reached the
     # corelib collector with no bound for the ROW at all, because ARCHITECTURE §9.5
     # correctly states no receiver cap on an axis the schema bounds and the row had
     # no schema slot of its own. Every row was refused InvalidArgument and the
@@ -1218,7 +1217,7 @@ YAML
     # The decoded VALUES of every row kind are compared by the corpus round trip
     # above (generator#655), which runs nested_rows.yaml on this leg.
 
-    # §7.1 on the ROW axis: `numrows`' inner `count: 3` bounds the row's own
+    # §7.1 on the ROW axis: `numrows`' inner `maxcount: 3` bounds the row's own
     # element count, and 4 elements in a row is INVALID -- not LimitExceeded, the
     # schema being what states this bound (CORELIB_PLAN §6.2.1/§6.3). Before the
     # row carried its own number this went the other way on an unbounded outer
@@ -1233,7 +1232,7 @@ YAML
     fi
     "$WORK/rows-$label/harness/harness" decode NestedRows < "$WORK/rows-ok-$label.bin" >/dev/null \
         || { echo "FAIL: [$label] control (row count == 3) must decode"; exit 1; }
-    # ...and it is INVALID, not the policy category: the row's `count: 3` is the
+    # ...and it is INVALID, not the policy category: the row's `maxcount: 3` is the
     # SCHEMA's statement, and §6.2.1/§6.3 forbid answering a schema bound with
     # LimitExceeded.
     #
@@ -1291,7 +1290,7 @@ YAML
         -- "$WORK/union-$label/harness/harness"
 
     # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-    # the schema `count` is skipped, a correctly typed one is INVALID. The corelib
+    # the schema `maxcount` is skipped, a correctly typed one is INVALID. The corelib
     # collectors order the two tests themselves; a row of an array of arrays goes
     # through a GENERATED collector on this target, which has to order them too.
     # Every profile -- the collector's bound is cap on the growable ones and the
@@ -1397,7 +1396,7 @@ YAML
     done
 
     # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-    # string or blob past `maxlen`, an array past `count`, a scalar past its width.
+    # string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
     # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
     ENCBND_OPTS=""
     if [ -n "$corelib" ]; then ENCBND_OPTS="--bounded-only"; fi
@@ -1695,7 +1694,7 @@ echo "==> [cpp] field-span cap exclusivity OK (skipped over-budget fields stay C
 # operator new and reads the counter around each decode: the assertion is that
 # the allocation NEVER HAPPENED, not merely that an error came back afterwards.
 # It also pins the two things the cap must NOT do -- reach a schema-bounded array
-# (its own `count:` governs, INVALID) and reject anything under the cap.
+# (its own `maxcount:` governs, INVALID) and reject anything under the cap.
 echo "==> [cpp] a wrapper array's element index is capped, and nothing is allocated (generator#402)"
 cat > "$WORK/dyn402.yaml" <<'YAML'
 version: 1
@@ -1705,7 +1704,7 @@ messages:
       w: { id: 0, type: array, items: { type: string } }
       p: { id: 1, type: array, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }
       n: { id: 2, type: array, items: { type: array, items: { type: string } } }
-      b: { id: 3, type: array, items: { type: string, count: 4 } }
+      b: { id: 3, type: array, maxcount: 4, items: { type: string } }
 YAML
 cat > "$WORK/cfg-402.yaml" <<'YAML'
 generic: { emit: project, max_dyn_array_count: 64, max_dyn_string_len: 32, max_dyn_blob_len: 32 }
@@ -1814,7 +1813,7 @@ int main()
     hdr(n, 2, 6); hdr(n, big, 6); hdr(n, 0, 7); hdr(n, 0, 7);
     run("array<array<string>> over-index", n, "LimitExceeded");
 
-    /* The schema bounds this one, so the cap must not touch it: its own `count: 4`
+    /* The schema bounds this one, so the cap must not touch it: its own `maxcount: 4`
      * governs and an over-index element is INVALID (MESSAGE_SPEC §7.1). */
     std::vector<std::uint8_t> b;
     hdr(b, 3, 6); hdr(b, big, 2); putVarint(b, (1 << 3) | 2); b.push_back('A'); hdr(b, 0, 7);
@@ -1901,7 +1900,7 @@ YAML
     messages:
       m:
         payload:
-          sa: { id: 0, type: array, items: { type: string, count: 5, maxlen: 16 } }
+          sa: { id: 0, type: array, maxcount: 5, items: { type: string, maxlen: 16 } }
           s:  { id: 1, type: string }
 YAML
     ( cd "$ROOT" && go run ./cmd/sofabgen --config "$WORK/cfg-lim228b-$st.yaml" --lang cpp --in "$WORK/bnd228.yaml" --out "$WORK/lim228b-$st" )
@@ -2046,7 +2045,7 @@ done
 # Definitions that USE the disabled feature must fail to compile.
 subset_cpp use_array fail "-DSOFAB_DISABLE_ARRAY_SUPPORT" \
     'version: 1
-messages: { m: { payload: { arr: {id: 0, type: array, items: {type: u8, count: 4}} } } }'
+messages: { m: { payload: { arr: {id: 0, type: array, maxcount: 4, items: {type: u8}} } } }'
 subset_cpp use_fp64 fail "-DSOFAB_DISABLE_FP64_SUPPORT" \
     'version: 1
 messages: { m: { payload: { g: {id: 0, type: fp64} } } }'

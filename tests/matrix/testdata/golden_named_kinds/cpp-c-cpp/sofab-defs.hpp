@@ -42,7 +42,7 @@ namespace sofabgen {
  *
  * The view forwards `resize()`/`size()` to the member and exposes `data()`
  * as the wire element type, which is all `IStreamImpl::readArray` needs: it
- * keeps the tag check, the schema-count check, the reset and the bind, in
+ * keeps the tag check, the maxcount check, the reset and the bind, in
  * that order. The view itself is never used after readArray returns -- only
  * the member's storage stays bound.
  *
@@ -217,7 +217,7 @@ struct Holder : sofab::Message {
      * The exact negation of @ref serialize: an object is default when
      * serialize would write nothing at all for it, tested per field and
      * recursively. Used to find the last non-default element of an array
-     * declared with a `count`, whose encoding stops one past it.
+     * declared with a `maxcount`, whose encoding stops one past it.
      */
     bool _isDefault() const noexcept {
         if (!(level == Level::ALSOHIGH)) { return false; }
@@ -234,7 +234,7 @@ struct Holder : sofab::Message {
      * stream you own. Fields equal to their default are omitted.
      *
      * A value past its schema bound in a growable member -- a std::string or
-     * std::vector longer than its `maxlen` or `count` -- is refused: the
+     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the
      * stream latches InvalidArgument (@c ok() turns false) and this returns
      * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)
      * carries its bound as its capacity and clamps on assignment instead.
@@ -387,7 +387,7 @@ struct Choice_default_Tiny : sofab::Message {
     ///@}
 
     /// @name Option `e_arr` (id 6)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_e_arr() const noexcept { return _which == Which::e_arr; }
     const sofab::InlineVector<Tiny, 2> &e_arr() const noexcept {
@@ -406,7 +406,7 @@ struct Choice_default_Tiny : sofab::Message {
     ///@}
 
     /// @name Option `b_arr` (id 7)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_b_arr() const noexcept { return _which == Which::b_arr; }
     const sofab::InlineVector<std::uint64_t, 2> &b_arr() const noexcept {
@@ -621,7 +621,7 @@ struct Choice_default_Pick : sofab::Message {
     ///@}
 
     /// @name Option `e_arr` (id 6)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_e_arr() const noexcept { return _which == Which::e_arr; }
     const sofab::InlineVector<Tiny, 2> &e_arr() const noexcept {
@@ -640,7 +640,7 @@ struct Choice_default_Pick : sofab::Message {
     ///@}
 
     /// @name Option `b_arr` (id 7)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_b_arr() const noexcept { return _which == Which::b_arr; }
     const sofab::InlineVector<std::uint64_t, 2> &b_arr() const noexcept {
@@ -855,7 +855,7 @@ struct Choice_default_Flags : sofab::Message {
     ///@}
 
     /// @name Option `e_arr` (id 6)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_e_arr() const noexcept { return _which == Which::e_arr; }
     const sofab::InlineVector<Tiny, 2> &e_arr() const noexcept {
@@ -874,7 +874,7 @@ struct Choice_default_Flags : sofab::Message {
     ///@}
 
     /// @name Option `b_arr` (id 7)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_b_arr() const noexcept { return _which == Which::b_arr; }
     const sofab::InlineVector<std::uint64_t, 2> &b_arr() const noexcept {
@@ -1089,7 +1089,7 @@ struct Choice_default_Short : sofab::Message {
     ///@}
 
     /// @name Option `e_arr` (id 6)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_e_arr() const noexcept { return _which == Which::e_arr; }
     const sofab::InlineVector<Tiny, 2> &e_arr() const noexcept {
@@ -1108,7 +1108,7 @@ struct Choice_default_Short : sofab::Message {
     ///@}
 
     /// @name Option `b_arr` (id 7)
-    /// Schema bound: count 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
+    /// Schema bound: maxcount 2 -- the capacity is in the type; the LENGTH starts at 0 and is what reaches the wire.
     ///@{
     bool has_b_arr() const noexcept { return _which == Which::b_arr; }
     const sofab::InlineVector<std::uint64_t, 2> &b_arr() const noexcept {
@@ -1255,7 +1255,7 @@ struct Outer : sofab::Message {
      * The exact negation of @ref serialize: an object is default when
      * serialize would write nothing at all for it, tested per field and
      * recursively. Used to find the last non-default element of an array
-     * declared with a `count`, whose encoding stops one past it.
+     * declared with a `maxcount`, whose encoding stops one past it.
      */
     bool _isDefault() const noexcept {
         if (!(holder._isDefault())) { return false; }
@@ -1270,7 +1270,7 @@ struct Outer : sofab::Message {
      * stream you own. Fields equal to their default are omitted.
      *
      * A value past its schema bound in a growable member -- a std::string or
-     * std::vector longer than its `maxlen` or `count` -- is refused: the
+     * std::vector longer than its `maxlen` or `maxcount` -- is refused: the
      * stream latches InvalidArgument (@c ok() turns false) and this returns
      * at once. A fixed-capacity member (FixedString, FixedBytes, InlineVector)
      * carries its bound as its capacity and clamps on assignment instead.

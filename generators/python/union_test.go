@@ -30,18 +30,18 @@ messages:
           num:   { id: 0, type: u16, default: 5 }
           s:     { id: 1, type: string, maxlen: 8, default: "" }
           pt:    { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } } }
-          arr:   { id: 3, type: array, items: { type: u16, count: 4 }, default: [] }
-          strs:  { id: 4, type: array, items: { type: string, count: 3, maxlen: 4 } }
+          arr:   { id: 3, type: array, maxcount: 4, items: { type: u16 }, default: [] }
+          strs:  { id: 4, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }
           bl:    { id: 5, type: blob, maxlen: 4 }
           inner: { id: 6, type: union, default_id: 1, oneof: { a: { id: 0, type: u8 }, b: { id: 1, type: i8, default: -2 } } }
-          fa:    { id: 7, type: array, items: { type: fp32, count: 2 } }
+          fa:    { id: 7, type: array, maxcount: 2, items: { type: fp32 } }
           bo:    { id: 8, type: boolean, default: true }
       v:
         id: 1
         type: array
+        maxcount: 4
         items:
           type: union
-          count: 4
           default_id: 1
           oneof:
             i: { id: 0, type: i32 }
@@ -155,7 +155,7 @@ func TestPythonUnionEncodeArms(t *testing.T) {
 		"        elif _w == 1:\n            e.write_string_bounded(1, _v, 8)\n",
 		"        elif _w == 2:\n            e.write_sequence_begin_lazy(2)\n            _v.serialize(e)\n            e.write_sequence_end()\n",
 		"        elif _w == 3:\n            e.write_u16_array(3, _v, 4)\n",
-		"        elif _w == 4:\n            _n0 = len(_v)\n            if _n0 > 3:\n                raise _SofaArgumentError(\"strs: array over count 3\")\n            e.write_sequence_begin_lazy(4)\n",
+		"        elif _w == 4:\n            _n0 = len(_v)\n            if _n0 > 3:\n                raise _SofaArgumentError(\"strs: array over maxcount 3\")\n            e.write_sequence_begin_lazy(4)\n",
 		"                    e.write_string_bounded(_i0, _e0, 4)\n            e.write_sequence_end_keep()\n",
 		"        elif _w == 5:\n            e.write_bytes_bounded(5, _v, 4)\n",
 		"        elif _w == 6:\n            e.write_sequence_begin_lazy(6)\n            _v.serialize(e)\n            e.write_sequence_end_keep()\n",
@@ -270,7 +270,7 @@ messages:
           n:  { id: 0, type: u16, default: 5 }
           s:  { id: 1, type: string, maxlen: 8 }
           bl: { id: 2, type: blob, maxlen: 4 }
-          ar: { id: 3, type: array, items: { type: i8, count: 2 } }
+          ar: { id: 3, type: array, maxcount: 2, items: { type: i8 } }
           f:  { id: 4, type: fp64 }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
@@ -363,12 +363,12 @@ messages:
       a: { id: 0, type: u64 }
       b: { id: 1, type: u64 }
       c: { id: 2, type: u64 }
-      uw: { id: 3, type: union, oneof: { x: { id: 0, type: u64 }, w: { id: 1, type: array, items: { type: string, count: 2, maxlen: 4 } } } }
+      uw: { id: 3, type: union, oneof: { x: { id: 0, type: u64 }, w: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } } } }
       ud: { id: 4, type: union, oneof: { x: { id: 0, type: u64 }, d: { id: 1, type: array, items: { type: u8 } } } }
-      ui: { id: 5, type: union, oneof: { x: { id: 0, type: u64 }, i: { id: 1, type: union, oneof: { q: { id: 0, type: u8 }, w: { id: 1, type: array, items: { type: string, count: 2, maxlen: 4 } } } } } }
-      st: { id: 6, type: struct, fields: { k: { id: 0, type: u64 }, w: { id: 1, type: union, oneof: { p: { id: 0, type: struct, fields: { z: { id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } } } } } } } }
+      ui: { id: 5, type: union, oneof: { x: { id: 0, type: u64 }, i: { id: 1, type: union, oneof: { q: { id: 0, type: u8 }, w: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } } } } } }
+      st: { id: 6, type: struct, fields: { k: { id: 0, type: u64 }, w: { id: 1, type: union, oneof: { p: { id: 0, type: struct, fields: { z: { id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } } } } } } } }
       us: { id: 7, type: union, oneof: { x: { id: 0, type: u64 }, p: { id: 1, type: struct, fields: { s: { id: 0, type: string, maxlen: 4, default: "ab" } } } } }
-      ua: { id: 8, type: union, oneof: { x: { id: 0, type: u64 }, p: { id: 1, type: struct, fields: { r: { id: 0, type: array, items: { type: u8, count: 2 }, default: [1] } } } } }
+      ua: { id: 8, type: union, oneof: { x: { id: 0, type: u64 }, p: { id: 1, type: struct, fields: { r: { id: 0, type: array, maxcount: 2, items: { type: u8 }, default: [1] } } } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	if !strings.Contains(mod, "_M__Bind = (_Binding()\n    .unsigned(0, at=0, count_at=1)") {
@@ -405,7 +405,7 @@ messages:
   M:
     payload:
       a: { id: 0, type: u64 }
-      us: { id: 1, type: union, oneof: { x: { id: 0, type: u64 }, p: { id: 1, type: struct, fields: { s: { id: 0, type: string, maxlen: 4, default: "" }, r: { id: 1, type: array, items: { type: u8, count: 2 }, default: [] } } } } }
+      us: { id: 1, type: union, oneof: { x: { id: 0, type: u64 }, p: { id: 1, type: struct, fields: { s: { id: 0, type: string, maxlen: 4, default: "" }, r: { id: 1, type: array, maxcount: 2, items: { type: u8 }, default: [] } } } } }
 `
 	okMod := string(genPy(t, schema(t, ok), map[string]any{})["message.py"])
 	if !strings.Contains(okMod, "    .sequence(1, child=_M__Bind__us)\n") {
@@ -573,7 +573,7 @@ messages:
     payload:
       a: { id: 0, type: u64 }
       lf: { id: 1, type: union, default_id: 1, oneof: { x: { id: 0, type: u32 }, p: { id: 1, type: struct, fields: { k: { id: 0, type: u8 } } } } }
-      sq: { id: 2, type: union, oneof: { x: { id: 0, type: u32 }, w: { id: 1, type: array, items: { type: string, count: 2, maxlen: 4 } } } }
+      sq: { id: 2, type: union, oneof: { x: { id: 0, type: u32 }, w: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, want := range []string{
@@ -609,7 +609,7 @@ messages:
       a: { id: 0, type: u64 }
       b: { id: 1, type: u64 }
       st: { id: 2, type: struct, fields: { k: { id: 0, type: u64 }, w: { id: 1, type: union, oneof: { p: { id: 0, type: u8 }, q: { id: 1, type: fp32 } } } } }
-      ws: { id: 3, type: array, items: { type: string, count: 2, maxlen: 4 } }
+      ws: { id: 3, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, want := range []string{
@@ -648,7 +648,7 @@ messages:
   M:
     payload:
       pf: { id: 0, type: union, default_id: 1, oneof: { $ref: "#/$defs/union/Pick" } }
-      pe: { id: 1, type: array, items: { type: union, count: 3, default_id: 0, oneof: { $ref: "#/$defs/union/Pick" } } }
+      pe: { id: 1, type: array, maxcount: 3, items: { type: union, default_id: 0, oneof: { $ref: "#/$defs/union/Pick" } } }
 `
 	mod := string(genPy(t, schema(t, src), map[string]any{})["message.py"])
 	for _, want := range []string{

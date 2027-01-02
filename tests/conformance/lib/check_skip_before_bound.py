@@ -11,7 +11,7 @@ Usage:
 ## The rule
 
 An array wrapper's element id IS its index (§5.1), and an index at or past the
-schema `count` is INVALID (§7.1). But an element whose wire type contradicts the
+schema `maxcount` is INVALID (§7.1). But an element whose wire type contradicts the
 array's element type is not an element of that array at all: §7.3 skips it like
 an unknown id. When both apply, §7.3 wins -- "the subtype is therefore decided
 first and the schema bound applied only to a field that survives it". So the
@@ -40,7 +40,7 @@ C++ backend routes the same way (`erows`, `brows`).
 
 ## The table
 
-Per field F (outer `count: 2`), with R(i) a correctly typed row at element id i
+Per field F (outer `maxcount: 2`), with R(i) a correctly typed row at element id i
 and W(i) a mistyped one:
 
     F_read        R(0) R(1)    reads back both rows
@@ -87,15 +87,15 @@ def emit_schema() -> int:
     print("messages:")
     print(f"  {MSG}:")
     print("    payload:")
-    print(f"      list:  {{ id: {LIST}, type: array, items: {{ type: string, count: 2, maxlen: 8 }} }}")
-    print(f"      grid:  {{ id: {GRID}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: string, count: 3, maxlen: 8 } } }")
-    print(f"      erows: {{ id: {EROWS}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: enum, count: 3, enum: { A: 0, B: 1 } } } }")
-    print(f"      brows: {{ id: {BROWS}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: boolean, count: 3 } } }")
-    print(f"      deep:  {{ id: {DEEP}, type: array, items: {{ type: array, count: 2,"
-          " items: { type: array, count: 2, items: { type: string, count: 2, maxlen: 8 } } } }")
+    print(f"      list:  {{ id: {LIST}, type: array, maxcount: 2, items: {{ type: string, maxlen: 8 }} }}")
+    print(f"      grid:  {{ id: {GRID}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 3, items: { type: string, maxlen: 8 } } }")
+    print(f"      erows: {{ id: {EROWS}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 3, items: { type: enum, enum: { A: 0, B: 1 } } } }")
+    print(f"      brows: {{ id: {BROWS}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 3, items: { type: boolean } } }")
+    print(f"      deep:  {{ id: {DEEP}, type: array, maxcount: 2, items: {{ type: array,"
+          " maxcount: 2, items: { type: array, maxcount: 2, items: { type: string, maxlen: 8 } } } }")
     print(f"      tail:  {{ id: {TAIL}, type: u32 }}")
     return 0
 

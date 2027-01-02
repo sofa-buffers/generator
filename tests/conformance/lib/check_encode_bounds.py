@@ -249,7 +249,7 @@ _RS_WIDTH = ("the storage type guarantees the width: a u8/i16 field, an enum's i
 _block(("rust",), SCALARS, _RS_WIDTH)
 _block(("rs-no-std-dynamic",), SCALARS, _RS_WIDTH)
 _HEAPLESS = ("the storage type guarantees the bound: a heapless::String<N> / heapless::Vec<T, N> "
-             "cannot hold more than its schema maxlen/count (serde refuses the value at assignment, "
+             "cannot hold more than its schema maxlen/maxcount (serde refuses the value at assignment, "
              "harness panic), so no over-bound value exists to encode")
 _block(("rust-static",), STRINGS_AND_ARRAYS, _HEAPLESS)
 _block(("rust-static",), SCALARS, _RS_WIDTH)
@@ -343,19 +343,19 @@ def emit_schema(bounded_only=False) -> int:
     print("      b: { id: 1, type: blob, maxlen: 4 }")
     print("      u8: { id: 2, type: u8 }")
     print("      i16: { id: 3, type: i16 }")
-    print("      au: { id: 4, type: array, items: { type: u32, count: 3 } }")
-    print("      as: { id: 5, type: array, items: { type: string, count: 3, maxlen: 4 } }")
+    print("      au: { id: 4, type: array, maxcount: 3, items: { type: u32 } }")
+    print("      as: { id: 5, type: array, maxcount: 3, items: { type: string, maxlen: 4 } }")
     print("      e: { id: 6, type: enum, enum: { A: 0, B: 1, C: 2 } }")
     print("      f: { id: 7, type: bitfield, bits: { x: { pos: 0 }, y: { pos: 1 }, z: { pos: 2 } } }")
     print("      n:")
     print("        id: 8")
     print("        type: struct")
     print("        fields:")
-    print("          arr: { id: 0, type: array, items: { type: u16, count: 2 } }")
-    print("      a8: { id: 9, type: array, items: { type: u8, count: 3 } }")
-    print("      a16: { id: 10, type: array, items: { type: i16, count: 3 } }")
-    print("      ea: { id: 11, type: array, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2 } } }")
-    print("      fa: { id: 12, type: array, items: { type: bitfield, count: 3, "
+    print("          arr: { id: 0, type: array, maxcount: 2, items: { type: u16 } }")
+    print("      a8: { id: 9, type: array, maxcount: 3, items: { type: u8 } }")
+    print("      a16: { id: 10, type: array, maxcount: 3, items: { type: i16 } }")
+    print("      ea: { id: 11, type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2 } } }")
+    print("      fa: { id: 12, type: array, maxcount: 3, items: { type: bitfield, "
           "bits: { x: { pos: 0 }, y: { pos: 1 }, z: { pos: 2 } } } }")
     if not bounded_only:
         print(f"  {CTRL}:")

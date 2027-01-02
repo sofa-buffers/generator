@@ -18,7 +18,7 @@ messages:
   Bools:
     payload:
       flag:  { id: 0, type: boolean }
-      few:   { id: 1, type: array, items: { type: boolean, count: 8 } }
-      many:  { id: 2, type: array, items: { type: boolean, count: 64 } }
+      few:   { id: 1, type: array, maxcount: 8, items: { type: boolean } }
+      many:  { id: 2, type: array, maxcount: 64, items: { type: boolean } }
       pad1:  { id: 3, type: u32 }
       pad2:  { id: 4, type: u32 }

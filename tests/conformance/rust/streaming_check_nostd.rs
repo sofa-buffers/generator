@@ -83,11 +83,11 @@ fn main() {
 
     // 3. a wrapper array of heapless strings: element boundaries and payload
     //    boundaries both fall inside chunks.
-    // `a` is `count: 8` — a CAPACITY, not a length (S3), so its Default is the
+    // `a` is `maxcount: 8` — a CAPACITY, not a length (S3), so its Default is the
     // EMPTY array: the heapless::Vec holding it has capacity 8 and length 0, which
     // is exactly how a fixed-storage target expresses 0..N. Fill it by pushing.
     let mut arr = Vecsa::default();
-    assert_eq!(arr.a.len(), 0, "a count: 8 wrapper array defaults to empty");
+    assert_eq!(arr.a.len(), 0, "a maxcount: 8 wrapper array defaults to empty");
     for i in 0..8 {
         arr.a
             .push(

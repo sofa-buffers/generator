@@ -49,13 +49,13 @@ typedef struct {
     int8_t i8min;
     uint8_t flag;
     /**
-     * Schema bound: count 4 is a capacity; flags__len carries the length -- elements set without it encode an EMPTY array; encode clamps flags__len to at most 4. Over 4 on the wire is INVALID.
+     * Schema bound: maxcount 4 is a capacity; flags__len carries the length -- elements set without it encode an EMPTY array; encode clamps flags__len to at most 4. Over 4 on the wire is INVALID.
      */
     uint8_t flags__len; uint8_t flags[4];
     uint8_t u8min;
 } message_Scalars_t;
 
-/*! Worst-case serialized size of Scalars (every field present, all maxlen/count). */
+/*! Worst-case serialized size of Scalars (every field present, all maxlen/maxcount). */
 #define MESSAGE_SCALARS__MAX_SIZE 55
 
 /*! Initialize a Scalars with its schema defaults (non-default fields zeroed). */

@@ -177,7 +177,7 @@ func limitThrow(name, noun string, limit int64) string {
 
 // seqCap renders the schema half of a wrapper array's index bound as the
 // argument the corelib's Seq.placeElem / Seq.reserveElem / Seq.checkIndex /
-// Seq.reserveRow* take: the schema `count`, or -1 where the schema declares
+// Seq.reserveRow* take: the schema `maxcount`, or -1 where the schema declares
 // none.
 //
 // A wrapper array carries no count HEADER: its elements are keyed by an
@@ -186,7 +186,7 @@ func limitThrow(name, noun string, limit int64) string {
 // 16384-slot list). It is therefore the INDEX that is bounded, before the list
 // grows (CORELIB_PLAN §7.2 item 8). The corelib compares it against exactly one
 // of two numbers, both passed in beside each other (ARCHITECTURE §9.5): a
-// schema `count: N` makes id >= N INVALID_MSG, no count makes
+// schema `maxcount: N` makes id >= N INVALID_MSG, no count makes
 // id >= MAX_DYN_ARRAY_COUNT LIMIT_EXCEEDED (§6.2.1 -- never both, never folded).
 // Generated code emits no index compare of its own.
 func seqCap(fr frame) string {
@@ -457,7 +457,7 @@ func (g *gen) emitVisitor(f *kfile, name, vis string, fields []*ir.Field) {
 	}
 	if limArr || limStr || limBlob {
 		f.line("    // Receiver-side decode limits, baked from the sofabgen config: caps on")
-		f.line("    // fields the schema left unbounded (no count / maxlen). Exceeding one")
+		f.line("    // fields the schema left unbounded (no maxcount / maxlen). Exceeding one")
 		f.line("    // fails the decode with SofabError.LIMIT_EXCEEDED at the wire")
 		f.line("    // count/length header, before any allocation or accumulation -- never a")
 		f.line("    // clamp. Schema-bounded fields are not governed by these caps; they keep")
@@ -1002,7 +1002,7 @@ func (g *gen) emitArrayBegin(f *kfile, fs []frame, limArr, hasArray bool) {
 			// can reject a row that was never this array's row at all.
 			//
 			// The row's INDEX is bounded by Seq.reserveRow* itself, which takes the
-			// outer array's schema `count` and the receiver cap and rejects the id
+			// outer array's schema `maxcount` and the receiver cap and rejects the id
 			// before it grows the outer list (CORELIB_PLAN §6.2.1) -- the same call
 			// that reserves the row, so nothing new is called to carry the check.
 			// Its element COUNT stays here: the count header arrives in this
@@ -1033,7 +1033,7 @@ func (g *gen) emitArrayBegin(f *kfile, fs []frame, limArr, hasArray bool) {
 			// MIS-TYPED array is skipped, not a false INVALID.
 			guard := ""
 			if fld.HasCount {
-				// A wire element count above the schema `count` capacity is
+				// A wire element count above the schema `maxcount` capacity is
 				// INVALID per MESSAGE_SPEC §3+§7 -- reject up front, never clamp
 				// or keep-all.
 				guard = fmt.Sprintf("if (count > %d) %s; ", fld.Count,
@@ -1047,7 +1047,7 @@ func (g *gen) emitArrayBegin(f *kfile, fs []frame, limArr, hasArray bool) {
 			}
 			// The wire count M IS the array's length (MESSAGE_SPEC §3): the M
 			// elements that arrived are the whole value, so the container is
-			// grown as they come and ends exactly M long. A declared `count: N`
+			// grown as they come and ends exactly M long. A declared `maxcount: N`
 			// is a CAPACITY and bounds M (the guard above); it never adds
 			// elements, so there is nothing to materialize at [M, N).
 			// In a union the property setter below selects the option -- behind the
@@ -1232,7 +1232,7 @@ func (g *gen) emitSequenceCbs(f *kfile, fs []frame) {
 			// replaces the row rather than merging into it (§7.4).
 			//
 			// The index bound rides the reservation, as it does for a native
-			// matrix row: reserveRowList takes the schema `count` and the receiver
+			// matrix row: reserveRowList takes the schema `maxcount` and the receiver
 			// cap and rejects the id before it grows the outer list (§6.2.1).
 			f.line("            %d -> { Seq.reserveRowList(%s, id, %s, MAX_DYN_ARRAY_COUNT); %s = id; cur = %d }",
 				fr.idx, fr.listExpr, seqCap(fr), elemIdxVar(fr.loc), locIndex(fs, fr.childLoc))
@@ -1282,7 +1282,7 @@ func (g *gen) emitSequenceCbs(f *kfile, fs []frame) {
 	f.blank()
 	// A wrapper array's decoded length is *highest present id + 1* (MESSAGE_SPEC
 	// §5.1) -- the elements that arrived are the whole value. A declared
-	// `count: N` is a CAPACITY (§3): it bounds the element ids but never adds
+	// `maxcount: N` is a CAPACITY (§3): it bounds the element ids but never adds
 	// elements the wire did not carry, so there is nothing to fill in when the
 	// scope closes.
 	f.line("    override fun sequenceEnd() {")

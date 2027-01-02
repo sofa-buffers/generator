@@ -1,6 +1,8 @@
 # Shared definitions referenced from other files via cross-file $ref.
 version: 1
 $defs:
+  type:
+    Voltage: { type: fp32, unit: V, decimals: 2 }
   struct:
     Vec3: { x: { id: 0, type: fp32 }, y: { id: 1, type: fp32 }, z: { id: 2, type: fp32 } }
     Bounds:                       # depends on Vec3 via a same-file local $ref

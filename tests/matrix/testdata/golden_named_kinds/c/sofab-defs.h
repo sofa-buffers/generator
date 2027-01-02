@@ -57,11 +57,11 @@ typedef struct {
         uint64_t flags;
         uint8_t num;
         /**
-         * Schema bound: count 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint8_t len; int8_t items[2]; } e_arr;
         /**
-         * Schema bound: count 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint64_t len; uint64_t items[2]; } b_arr;
     } u;
@@ -77,11 +77,11 @@ typedef struct {
         uint64_t flags;
         uint8_t num;
         /**
-         * Schema bound: count 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint8_t len; int8_t items[2]; } e_arr;
         /**
-         * Schema bound: count 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint64_t len; uint64_t items[2]; } b_arr;
     } u;
@@ -97,11 +97,11 @@ typedef struct {
         uint64_t flags;
         uint8_t num;
         /**
-         * Schema bound: count 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint8_t len; int8_t items[2]; } e_arr;
         /**
-         * Schema bound: count 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint64_t len; uint64_t items[2]; } b_arr;
     } u;
@@ -117,11 +117,11 @@ typedef struct {
         uint64_t flags;
         uint8_t num;
         /**
-         * Schema bound: count 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; e_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps e_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint8_t len; int8_t items[2]; } e_arr;
         /**
-         * Schema bound: count 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
+         * Schema bound: maxcount 2 is a capacity; b_arr.len carries the length -- elements set without it encode an EMPTY array; encode clamps b_arr.len to at most 2. Over 2 on the wire is INVALID.
          */
         struct { uint64_t len; uint64_t items[2]; } b_arr;
     } u;

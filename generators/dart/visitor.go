@@ -20,7 +20,7 @@ import (
 // field is whole, so there is nothing to allocate per message either.
 //
 // The header call is also where every bound on the field is judged, and the only
-// place: a schema `maxlen`/`count` is refused with invalidate(), a receiver cap
+// place: a schema `maxlen`/`maxcount` is refused with invalidate(), a receiver cap
 // on a schema-unbounded field with limitExceeded() (CORELIB_PLAN §6.2.1) -- both
 // BEFORE the destination is handed over, which is the allocation they exist to
 // prevent, and both ahead of a truncated payload (MESSAGE_SPEC §5.2,
@@ -156,7 +156,7 @@ func (g *gen) emitVisitor(f *dfile, typeName, raw string, fields []*ir.Field, u 
 // or count `n`, then hand over the destination `acc`.
 //
 // TWO bounds land here and they are mutually exclusive by rule (§6.2.1): a field
-// the schema bounds is governed by its own `maxlen`/`count` and is INVALID above
+// the schema bounds is governed by its own `maxlen`/`maxcount` and is INVALID above
 // it (§7.1); a field the schema leaves unbounded is governed by the receiver's
 // configured cap and is limitExceeded() above it. The two categories must not be
 // folded -- a cap rejects well-formed bytes that decode under a looser cap -- and
@@ -360,7 +360,7 @@ func elemRange(k ir.Kind, ref *ir.TypeRef) (lo, hi int64, ok bool) {
 // length -- and neither that index nor an element's length word ever reaches the
 // generated visitor. The collector is therefore where this shape's receiver
 // bounds land, and corelib-dart keeps each pair exclusive per §6.2.1: where the
-// schema declares a `count`/`maxlen` the cap beside it is inert and the
+// schema declares a `maxcount`/`maxlen` the cap beside it is inert and the
 // violation is INVALID, where it does not the cap governs and the violation is
 // limitExceeded.
 //
@@ -408,7 +408,7 @@ func (g *gen) collector(out string, elem ir.Kind, ref *ir.TypeRef, items *ir.Arr
 		}
 		// Array of wrapper arrays: each element opens a sequence collected into the
 		// inner list its element id names, by a recursively-built collector. The
-		// inner one takes its OWN index cap: the row's schema `count` bounds the
+		// inner one takes its OWN index cap: the row's schema `maxcount` bounds the
 		// row's elements, and where the row declares none the receiver cap does.
 		innerT := g.dartArrayElemType(items.Elem, items.ElemRef, items.ElemItems)
 		inner := g.collector("p", items.Elem, items.ElemRef, items.ElemItems, capOf(items.HasCount, items.Count), emaxOf(items.ElemMaxHas, items.ElemMax))

@@ -308,7 +308,7 @@ impl Default for Holder {
 
 impl Holder {
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     /// The `disable_encode_bounds` feature compiles that check out.
@@ -341,7 +341,7 @@ impl Default for Outer {
 
 impl Outer {
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     /// The `disable_encode_bounds` feature compiles that check out.
@@ -371,10 +371,10 @@ pub enum Choice__DefaultTiny {
     Flags(u64),
     #[cfg_attr(feature = "serde", serde(rename = "num"))]
     Num(u8),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "e_arr"))]
     EArr(alloc::vec::Vec<i8>),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "b_arr"))]
     BArr(alloc::vec::Vec<u64>),
 }
@@ -544,10 +544,10 @@ pub enum Choice__DefaultShort {
     Flags(u64),
     #[cfg_attr(feature = "serde", serde(rename = "num"))]
     Num(u8),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "e_arr"))]
     EArr(alloc::vec::Vec<i8>),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "b_arr"))]
     BArr(alloc::vec::Vec<u64>),
 }
@@ -717,10 +717,10 @@ pub enum Choice__DefaultPick {
     Flags(u64),
     #[cfg_attr(feature = "serde", serde(rename = "num"))]
     Num(u8),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "e_arr"))]
     EArr(alloc::vec::Vec<i8>),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "b_arr"))]
     BArr(alloc::vec::Vec<u64>),
 }
@@ -890,10 +890,10 @@ pub enum Choice__DefaultFlags {
     Flags(u64),
     #[cfg_attr(feature = "serde", serde(rename = "num"))]
     Num(u8),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "e_arr"))]
     EArr(alloc::vec::Vec<i8>),
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     #[cfg_attr(feature = "serde", serde(rename = "b_arr"))]
     BArr(alloc::vec::Vec<u64>),
 }
@@ -1065,7 +1065,7 @@ impl Default for Positions_InlineS {
 
 impl Positions_InlineS {
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     /// The `disable_encode_bounds` feature compiles that check out.
@@ -1165,7 +1165,7 @@ pub struct Names {
     pub names_kind: i8,
     pub word: i8,
     pub opts: u8,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     pub words: alloc::vec::Vec<i8>,
 }
 
@@ -1187,7 +1187,7 @@ impl Names {
     /// Worst-case encoded size of this message, derived from the schema.
     pub const MAX_SIZE: usize = 47;
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     /// The `disable_encode_bounds` feature compiles that check out.
@@ -1255,7 +1255,7 @@ mod _Names__Decode {
             overflow = v.err;
             invalid = v.inv;
         }
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }
@@ -1452,46 +1452,46 @@ pub struct Positions {
     /// **Deprecated.**
     #[deprecated]
     pub b_in_old: u16,
-    /// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
     pub ea_dflt: alloc::vec::Vec<i8>,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     pub ea_wide: alloc::vec::Vec<i32>,
-    /// Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
     pub ea_short: alloc::vec::Vec<i16>,
-    /// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
     pub ea_in: alloc::vec::Vec<i16>,
-    /// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
     pub ba_dflt: alloc::vec::Vec<u64>,
-    /// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
     pub ba_16: alloc::vec::Vec<u16>,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub ba_none: alloc::vec::Vec<u8>,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     pub ba_in: alloc::vec::Vec<u32>,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub e_rows: alloc::vec::Vec<alloc::vec::Vec<i16>>,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub b_rows: alloc::vec::Vec<alloc::vec::Vec<u64>>,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub e_cube: alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<i8>>>,
     pub holder: Holder,
     pub inline_s: Positions_InlineS,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub holders: alloc::vec::Vec<Holder>,
     pub u_tiny: Choice__DefaultTiny,
     pub u_pick: Choice__DefaultPick,
     pub u_flags: Choice__DefaultFlags,
     pub u_inline: Positions_UInline,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub u_list: alloc::vec::Vec<Choice__DefaultShort>,
     /// described, not deprecated
     pub e_doc: i8,
     /// described, not deprecated
     pub b_doc: u8,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub b_cube: alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<u16>>>,
     pub outer: Outer,
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     pub u_blist: alloc::vec::Vec<Choice__DefaultFlags>,
 }
 
@@ -1540,7 +1540,7 @@ impl Positions {
     /// Worst-case encoded size of this message, derived from the schema.
     pub const MAX_SIZE: usize = 853;
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     /// The `disable_encode_bounds` feature compiles that check out.
@@ -1714,7 +1714,7 @@ mod _Positions__Decode {
             overflow = v.err;
             invalid = v.inv;
         }
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }
@@ -2170,7 +2170,7 @@ impl Widths {
     /// Worst-case encoded size of this message, derived from the schema.
     pub const MAX_SIZE: usize = 207;
     /// Write every field into `os`. A value past its schema bound -- a string or
-    /// blob over its `maxlen` in UTF-8 bytes, an array over its `count` -- is
+    /// blob over its `maxlen` in UTF-8 bytes, an array over its `maxcount` -- is
     /// refused with `sofab::Error::Argument` before any of it is written; a flush
     /// sink may already hold the fields written ahead of it.
     /// The `disable_encode_bounds` feature compiles that check out.
@@ -2253,7 +2253,7 @@ mod _Widths__Decode {
             overflow = v.err;
             invalid = v.inv;
         }
-        // A scalar array carried more elements than its schema `count`, an
+        // A scalar array carried more elements than its schema `maxcount`, an
         // invalid-UTF-8 string, an over-length string/blob, or an over-index
         // wrapper element: INVALID, and it dominates a truncated tail (S5.2).
         if invalid { return Err(DecodeError::Sofab(sofab::Error::InvalidMsg)); }

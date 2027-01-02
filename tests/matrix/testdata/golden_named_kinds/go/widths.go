@@ -392,7 +392,7 @@ func Widths__EncodeOptions() []sofab.Option {
 // Encode serializes the message into a buffer this call allocates and owns.
 //
 // The buffer is exactly Widths__MaxSize bytes -- the schema's worst case -- so a
-// conformant value always fits. A value filled past a declared count/maxlen
+// conformant value always fits. A value filled past a declared maxcount/maxlen
 // is refused with sofab.ErrArgument before any byte is returned.
 func (m *Widths) Encode() ([]byte, error) {
 	buf := make([]byte, Widths__MaxSize)

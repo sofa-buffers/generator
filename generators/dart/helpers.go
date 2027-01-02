@@ -253,12 +253,12 @@ func (g *gen) dartInit(f *ir.Field) string {
 // cost: the header call just hands the storage over, and a reused object never
 // allocates again. Past it, sizing up front would make every fresh object --
 // every one-shot decode() -- zero the schema MAXIMUM whether the field is on the
-// wire or not (an `array<i32, count: 100000>` is 800 KB), so such a field starts
+// wire or not (an `array<i32, maxcount: 100000>` is 800 KB), so such a field starts
 // empty like an unbounded one and is grown to the count at its header.
 const eagerDestBytes = 1024
 
 // destBound is a destination field's schema bound -- `maxlen` for a string or
-// blob, `count` for a native array -- and whether the schema declares one.
+// blob, `maxcount` for a native array -- and whether the schema declares one.
 func destBound(f *ir.Field) (int64, bool) {
 	if f.Kind == ir.KindArray {
 		return f.Count, f.HasCount
@@ -411,7 +411,7 @@ func hasDestDefault(f *ir.Field) bool {
 // array (a bool array's as 0/1, the integers it is stored as). ("", false)
 // exactly where hasDestDefault is false.
 //
-// It is NOT padded to a declared `count: N`: that is a capacity, not a length
+// It is NOT padded to a declared `maxcount: N`: that is a capacity, not a length
 // (MESSAGE_SPEC §3), so the default stands exactly as written -- and so does the
 // value it is compared against, which is what keeps a length-N all-zero array
 // distinct from the empty one.

@@ -247,9 +247,9 @@ messages:
 // check is emitted. A dynamic array keeps every index the receiver cap allows.
 func TestJavaOverIndexWrapperArray(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      bs: { id: 0, type: array, items: { type: string, count: 4, maxlen: 16 } }\n" +
-		"      bb: { id: 1, type: array, items: { type: blob,   count: 3, maxlen: 16 } }\n" +
-		"      bp: { id: 2, type: array, items: { type: struct, count: 2, fields: { x: { id: 0, type: i32 } } } }\n" +
+		"      bs: { id: 0, type: array, maxcount: 4, items: { type: string, maxlen: 16 } }\n" +
+		"      bb: { id: 1, type: array, maxcount: 3, items: { type: blob,   maxlen: 16 } }\n" +
+		"      bp: { id: 2, type: array, maxcount: 2, items: { type: struct, fields: { x: { id: 0, type: i32 } } } }\n" +
 		"      ds: { id: 3, type: array, items: { type: string } }\n"
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
 	for _, want := range []string{
@@ -338,7 +338,7 @@ messages:
     payload:
       s:    { id: 0, type: string }
       arr:  { id: 1, type: array, items: { type: u64 } }
-      barr: { id: 2, type: array, items: { type: i32, count: 6 } }
+      barr: { id: 2, type: array, maxcount: 6, items: { type: i32 } }
 `
 	cfg := map[string]any{
 		"max_dyn_array_count": 4,
@@ -480,9 +480,9 @@ func TestJavaArrayAtScalarIdSkipped(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
 		"      u:  { id: 0, type: u8, default: 7 }\n" +
 		"      i:  { id: 1, type: i8, default: 10 }\n" +
-		"      ua: { id: 2, type: array, items: { type: u32, count: 4 } }\n" +
-		"      ia: { id: 3, type: array, items: { type: i32, count: 4 } }\n" +
-		"      fa: { id: 4, type: array, items: { type: fp32, count: 3 } }\n"
+		"      ua: { id: 2, type: array, maxcount: 4, items: { type: u32 } }\n" +
+		"      ia: { id: 3, type: array, maxcount: 4, items: { type: i32 } }\n" +
+		"      fa: { id: 4, type: array, maxcount: 3, items: { type: fp32 } }\n"
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
 	for _, want := range []string{
 		// The counters themselves (askip: generator#183; afill: generator#188).
@@ -566,11 +566,11 @@ $defs:
 messages:
   M:
     payload:
-      ua: { id: 0, type: array, items: { type: u8, count: 5 } }
-      ia: { id: 1, type: array, items: { type: i8, count: 5 } }
-      fa: { id: 2, type: array, items: { type: fp32, count: 3 } }
-      ba: { id: 3, type: array, items: { type: boolean, count: 2 } }
-      ea: { id: 4, type: array, items: { type: enum, count: 2, enum: { $ref: "#/$defs/enum/E" } } }
+      ua: { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+      ia: { id: 1, type: array, maxcount: 5, items: { type: i8 } }
+      fa: { id: 2, type: array, maxcount: 3, items: { type: fp32 } }
+      ba: { id: 3, type: array, maxcount: 2, items: { type: boolean } }
+      ea: { id: 4, type: array, maxcount: 2, items: { type: enum, enum: { $ref: "#/$defs/enum/E" } } }
       da: { id: 5, type: array, items: { type: u16 } }
 `
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
@@ -625,9 +625,9 @@ messages:
 //     rejected as a false INVALID.
 func TestJavaFixlenArrayKindPerSubtype(t *testing.T) {
 	src := "version: 1\nmessages:\n  M:\n    payload:\n" +
-		"      fa: { id: 0, type: array, items: { type: fp32, count: 3 } }\n" +
-		"      da: { id: 1, type: array, items: { type: fp64, count: 4 } }\n" +
-		"      ua: { id: 2, type: array, items: { type: u32, count: 5 } }\n"
+		"      fa: { id: 0, type: array, maxcount: 3, items: { type: fp32 } }\n" +
+		"      da: { id: 1, type: array, maxcount: 4, items: { type: fp64 } }\n" +
+		"      ua: { id: 2, type: array, maxcount: 5, items: { type: u32 } }\n"
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
 	for _, want := range []string{
 		// One arm per subtype, each arming the discard counter for every id that
@@ -659,7 +659,7 @@ func TestJavaFixlenArrayKindPerSubtype(t *testing.T) {
 	}
 }
 
-// A `count: N` array is FIXED-LENGTH (MESSAGE_SPEC §3, finding F-0010): the
+// A `maxcount: N` array is FIXED-LENGTH (MESSAGE_SPEC §3, finding F-0010): the
 // encoder elides the trailing run of default elements and the decoder rebuilds
 // it from the schema count, so the decoded value always has exactly N elements.
 // A dynamic (count-less) array has no N to refill from — a trailing default
@@ -687,9 +687,9 @@ func TestJavaStringGoesThroughTheCorelibAccumulator(t *testing.T) {
 	}
 }
 
-// documentation#29: `count: N` is a CAPACITY, never a length. The wire count M IS
+// documentation#29: `maxcount: N` is a CAPACITY, never a length. The wire count M IS
 // a compact array's length, so nothing that carries it may be elided -- the
-// trim-on-encode / fill-on-decode pair this backend shipped for a `count: N`
+// trim-on-encode / fill-on-decode pair this backend shipped for a `maxcount: N`
 // native array was correct only under the superseded fixed-length reading and is
 // gone. [1,2,0,0] and [1,2] are different values with different bytes, and a
 // count:N array decodes to exactly the M elements that arrived.
@@ -706,18 +706,18 @@ $defs:
 messages:
   m:
     payload:
-      fu:   { id: 0, type: array, items: { type: u32, count: 5 } }
-      fi:   { id: 1, type: array, items: { type: i32, count: 5 } }
-      ff32: { id: 2, type: array, items: { type: fp32, count: 5 } }
-      ff64: { id: 3, type: array, items: { type: fp64, count: 5 } }
-      fb:   { id: 4, type: array, items: { type: boolean, count: 5 } }
-      fe:   { id: 5, type: array, items: { type: enum, count: 5, enum: { $ref: "#/$defs/enum/Color" } } }
-      fbf:  { id: 6, type: array, items: { type: bitfield, count: 5, bits: { $ref: "#/$defs/bitfield/Flags" } } }
+      fu:   { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      fi:   { id: 1, type: array, maxcount: 5, items: { type: i32 } }
+      ff32: { id: 2, type: array, maxcount: 5, items: { type: fp32 } }
+      ff64: { id: 3, type: array, maxcount: 5, items: { type: fp64 } }
+      fb:   { id: 4, type: array, maxcount: 5, items: { type: boolean } }
+      fe:   { id: 5, type: array, maxcount: 5, items: { type: enum, enum: { $ref: "#/$defs/enum/Color" } } }
+      fbf:  { id: 6, type: array, maxcount: 5, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Flags" } } }
       du:   { id: 7, type: array, items: { type: u32 } }
       df32: { id: 8, type: array, items: { type: fp32 } }
       db:   { id: 9, type: array, items: { type: boolean } }
       ds:   { id: 10, type: array, items: { type: string } }
-      mat:  { id: 11, type: array, items: { type: array, count: 2, items: { type: u32, count: 3 } } }
+      mat:  { id: 11, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u32 } } }
 `
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
 
@@ -781,7 +781,7 @@ messages:
 	}
 }
 
-// A `count: N` array's VALUE is bounded by N, never sized to it (MESSAGE_SPEC §3,
+// A `maxcount: N` array's VALUE is bounded by N, never sized to it (MESSAGE_SPEC §3,
 // documentation#29): a fresh count:N array is EMPTY, a declared default shorter
 // than N stands exactly as written, and an all-zero N-element value is a length-N
 // array that differs from the empty one and stays on the wire. Padding either side
@@ -800,19 +800,19 @@ messages:
   m:
     payload:
       # count: N, NO schema default -> the EMPTY array.
-      fu:   { id: 0, type: array, items: { type: u32, count: 5 } }
-      ff32: { id: 1, type: array, items: { type: fp32, count: 4 } }
-      ff64: { id: 2, type: array, items: { type: fp64, count: 2 } }
-      fb:   { id: 3, type: array, items: { type: boolean, count: 3 } }
-      fe:   { id: 4, type: array, items: { type: enum, count: 3, enum: { $ref: "#/$defs/enum/Color" } } }
-      fbf:  { id: 5, type: array, items: { type: bitfield, count: 2, bits: { $ref: "#/$defs/bitfield/Flags" } } }
+      fu:   { id: 0, type: array, maxcount: 5, items: { type: u32 } }
+      ff32: { id: 1, type: array, maxcount: 4, items: { type: fp32 } }
+      ff64: { id: 2, type: array, maxcount: 2, items: { type: fp64 } }
+      fb:   { id: 3, type: array, maxcount: 3, items: { type: boolean } }
+      fe:   { id: 4, type: array, maxcount: 3, items: { type: enum, enum: { $ref: "#/$defs/enum/Color" } } }
+      fbf:  { id: 5, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Flags" } } }
       # count: N with a SHORT schema default -> exactly as written, not padded.
-      pu:   { id: 6, type: array, items: { type: u32, count: 4 }, default: [1, 2] }
-      pb:   { id: 7, type: array, items: { type: boolean, count: 4 }, default: [true, true] }
-      pf32: { id: 8, type: array, items: { type: fp32, count: 3 }, default: [1.5] }
+      pu:   { id: 6, type: array, maxcount: 4, items: { type: u32 }, default: [1, 2] }
+      pb:   { id: 7, type: array, maxcount: 4, items: { type: boolean }, default: [true, true] }
+      pf32: { id: 8, type: array, maxcount: 3, items: { type: fp32 }, default: [1.5] }
       # wrapper elements: a count:N one starts empty just like a count-less one.
-      fstr: { id: 9, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      fobj: { id: 10, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
+      fstr: { id: 9, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      fobj: { id: 10, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       # dynamic -> unchanged, shared zero-length default.
       du:   { id: 11, type: array, items: { type: u32 } }
       df32: { id: 12, type: array, items: { type: fp32 } }
@@ -955,8 +955,8 @@ messages:
       name: { id: 1, type: string, maxlen: 8, default: "dflt" }
       strs: { id: 2, type: array, items: { type: string, maxlen: 8 } }
       dyn:  { id: 3, type: array, items: { type: u32 } }
-      fixd: { id: 4, type: array, items: { type: u32, count: 3 }, default: [7, 8, 9] }
-      bools: { id: 5, type: array, items: { type: boolean, count: 2 }, default: [true, false] }
+      fixd: { id: 4, type: array, maxcount: 3, items: { type: u32 }, default: [7, 8, 9] }
+      bools: { id: 5, type: array, maxcount: 2, items: { type: boolean }, default: [true, false] }
       st:   { id: 6, type: struct, fields: { inner: { id: 0, type: array, items: { type: string, maxlen: 8 } } } }
 `
 	files := genJavaFromYAML(t, src, map[string]any{})
@@ -1038,13 +1038,13 @@ version: 1
 messages:
   Vec:
     payload:
-      fixed:   { id: 0, type: array, items: { type: struct, count: 5, fields: { k: { id: 0, type: u32 } } } }
+      fixed:   { id: 0, type: array, maxcount: 5, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dynamic: { id: 1, type: array, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
-      fstrs:   { id: 2, type: array, items: { type: string, count: 3, maxlen: 8 } }
+      fstrs:   { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
       dstrs:   { id: 3, type: array, items: { type: string, maxlen: 8 } }
       dblbs:   { id: 4, type: array, items: { type: blob, maxlen: 8 } }
-      mat:     { id: 5, type: array, items: { type: array, count: 4, items: { type: u32, count: 3 } } }
-      smat:    { id: 6, type: array, items: { type: array, count: 4, items: { type: string, maxlen: 8 } } }
+      mat:     { id: 5, type: array, maxcount: 4, items: { type: array, maxcount: 3, items: { type: u32 } } }
+      smat:    { id: 6, type: array, maxcount: 4, items: { type: array, items: { type: string, maxlen: 8 } } }
 `
 
 // documentation#29 leaves ONE sparse rule for both element kinds, the same with
@@ -1117,7 +1117,7 @@ func TestJavaWrapperArrayInteriorSparseLastAlwaysWritten(t *testing.T) {
 // sparsity (documentation#29) is what makes an interior gap reachable at all, so
 // this now matters for every element kind, matrix rows included.
 //
-// The other half: `count: N` is a CAPACITY, so it bounds the element id and
+// The other half: `maxcount: N` is a CAPACITY, so it bounds the element id and
 // nothing more -- sequenceEnd fills NOTHING back in, because the elements that
 // arrived are the whole value.
 func TestJavaWrapperElementsArePlacedByID(t *testing.T) {
@@ -1217,8 +1217,8 @@ func TestJavaMatrixRowsArePlacedByID(t *testing.T) {
 	}
 }
 
-// A `count: N` wrapper array is NOT materialized to N elements anywhere:
-// `count` is a capacity, so a fresh one is empty, reset() leaves it empty, and an
+// A `maxcount: N` wrapper array is NOT materialized to N elements anywhere:
+// `maxcount` is a capacity, so a fresh one is empty, reset() leaves it empty, and an
 // absent field decodes back to empty -- which is exactly what a count-less one
 // does. The filler factory that used to add N element defaults is gone with the
 // fill-to-N it existed to match.
@@ -1228,10 +1228,10 @@ version: 1
 messages:
   M:
     payload:
-      strs:  { id: 0, type: array, items: { type: string, count: 3, maxlen: 8 } }
-      nums:  { id: 1, type: array, items: { type: u32, count: 3 } }
-      blobs: { id: 2, type: array, items: { type: blob, count: 2, maxlen: 4 } }
-      objs:  { id: 3, type: array, items: { type: struct, count: 2, fields: { k: { id: 0, type: u32 } } } }
+      strs:  { id: 0, type: array, maxcount: 3, items: { type: string, maxlen: 8 } }
+      nums:  { id: 1, type: array, maxcount: 3, items: { type: u32 } }
+      blobs: { id: 2, type: array, maxcount: 2, items: { type: blob, maxlen: 4 } }
+      objs:  { id: 3, type: array, maxcount: 2, items: { type: struct, fields: { k: { id: 0, type: u32 } } } }
       dyn:   { id: 4, type: array, items: { type: string, maxlen: 8 } }
 `
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
@@ -1281,7 +1281,7 @@ messages:
         type: struct
         fields:
           t: { id: 2, type: string, maxlen: 8 }
-      sa: { id: 3, type: array, items: { type: string, count: 4, maxlen: 8 } }
+      sa: { id: 3, type: array, maxcount: 4, items: { type: string, maxlen: 8 } }
 `, map[string]any{})
 	fn := javaMethod(t, files["src/main/java/message/M.java"], "    public void string(int id,")
 
@@ -1339,7 +1339,7 @@ messages:
         type: struct
         fields:
           t: { id: 2, type: blob, maxlen: 8 }
-      ba: { id: 3, type: array, items: { type: blob, count: 4, maxlen: 8 } }
+      ba: { id: 3, type: array, maxcount: 4, items: { type: blob, maxlen: 8 } }
 `, map[string]any{})
 	fn := javaMethod(t, files["src/main/java/message/M.java"], "    public void blob(int id,")
 
@@ -1466,7 +1466,7 @@ messages:
       e_i8:   { id: 4, type: i8 }
       g_i32:  { id: 6, type: i32 }
       h_i64:  { id: 7, type: i64 }
-      arr_u8: { id: 8, type: array, items: { type: u8, count: 4 } }
+      arr_u8: { id: 8, type: array, maxcount: 4, items: { type: u8 } }
 `
 	got := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/W.java"]
 	for _, want := range []string{
@@ -1506,7 +1506,7 @@ messages:
     payload:
       a:            { id: 3, type: i16 }
       known:        { id: 10, type: struct, fields: { k: { id: 0, type: u32 } } }
-      string_array: { id: 200, type: array, items: { type: string, count: 5, maxlen: 64 } }
+      string_array: { id: 200, type: array, maxcount: 5, items: { type: string, maxlen: 64 } }
 `
 	got := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/Probe.java"]
 	for _, want := range []string{
@@ -1610,7 +1610,7 @@ messages:
     payload:
       s:  { id: 0, type: string, maxlen: 8 }
       b:  { id: 1, type: blob, maxlen: 4 }
-      sa: { id: 2, type: array, items: { type: string, count: 3, maxlen: 6 } }
+      sa: { id: 2, type: array, maxcount: 3, items: { type: string, maxlen: 6 } }
 `, map[string]any{})
 	var m string
 	for path, src := range files {
@@ -1666,9 +1666,9 @@ messages:
   M:
     payload:
       dyn: { id: 0, type: array, items: { type: u32 } }
-      bnd: { id: 1, type: array, items: { type: u32, count: 8 } }
+      bnd: { id: 1, type: array, maxcount: 8, items: { type: u32 } }
       fps: { id: 2, type: array, items: { type: fp32 } }
-      mat: { id: 3, type: array, items: { type: array, count: 3, items: { type: u32, count: 4 } } }
+      mat: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }
 `
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
 
@@ -1729,7 +1729,7 @@ messages:
       dblbs: { id: 1, type: array, items: { type: blob } }
       dobjs: { id: 2, type: array, items: { type: struct, fields: { x: { id: 0, type: u32 } } } }
       dmat:  { id: 3, type: array, items: { type: array, items: { type: u32 } } }
-      bstrs: { id: 4, type: array, items: { type: string, count: 4 } }
+      bstrs: { id: 4, type: array, maxcount: 4, items: { type: string } }
 `
 	m := genJavaFromYAML(t, src, map[string]any{})["src/main/java/message/M.java"]
 
@@ -2273,7 +2273,7 @@ messages:
     payload:
       big:    { id: 0, type: u64, default: 18446744073709551615 }
       small:  { id: 1, type: u64, default: 42 }
-      bigarr: { id: 2, type: array, items: { type: u64, count: 3 }, default: ["18446744073709551615", 1, "9223372036854775808"] }
+      bigarr: { id: 2, type: array, maxcount: 3, items: { type: u64 }, default: ["18446744073709551615", 1, "9223372036854775808"] }
 `
 	var out string
 	for p, c := range genJavaFromYAML(t, src, map[string]any{"package": "messages"}) {
@@ -2434,7 +2434,7 @@ version: 1
 messages:
   Oct:
     payload:
-      arr: { id: 0, type: array, items: { type: u64, count: 3 }, default: ["010", "09", 1] }
+      arr: { id: 0, type: array, maxcount: 3, items: { type: u64 }, default: ["010", "09", 1] }
 `
 	var out string
 	for p, c := range genJavaFromYAMLNoValidate(t, src, map[string]any{"package": "messages"}) {
@@ -2496,8 +2496,8 @@ messages:
     payload:
       en:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
       bf:  { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      ea:  { id: 2, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
-      bfa: { id: 3, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
+      ea:  { id: 2, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } }
+      bfa: { id: 3, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } }
       st:
         id: 4
         type: struct
@@ -2507,9 +2507,9 @@ messages:
       sa:
         id: 5
         type: array
+        maxcount: 2
         items:
           type: struct
-          count: 2
           fields:
             se:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
             sbf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
@@ -2520,8 +2520,8 @@ messages:
         oneof:
           ue:  { id: 0, type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } }
           ubf: { id: 1, type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } }
-      mat: { id: 7, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
-      mbf: { id: 8, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
+      mat: { id: 7, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: { A: 0, B: 1, C: 2, Z: 10 } } } }
+      mbf: { id: 8, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: { A: { pos: 0 }, B: { pos: 1 }, D: { pos: 3 } } } } }
 `
 
 // MESSAGE_SPEC §1 binds an `enum` to the width of the smallest SIGNED type
@@ -2693,31 +2693,31 @@ func TestJavaEnumBitfieldArrayElementWidth(t *testing.T) {
 	}{
 		// enum: the extremes decide, so one constant at the edge of a width is
 		// enough to take the array up to it.
-		{"enum_i8", `{ type: enum, count: 4, enum: { A: -128, B: 127 } }`, "byte"},
-		{"enum_i16", `{ type: enum, count: 4, enum: { A: 0, B: 128 } }`, "short"},
-		{"enum_i16_low", `{ type: enum, count: 4, enum: { A: -129, B: 0 } }`, "short"},
-		{"enum_i32", `{ type: enum, count: 4, enum: { A: 0, B: 32768 } }`, "int"},
-		{"enum_i32_max", `{ type: enum, count: 4, enum: { A: 0, B: 2147483647 } }`, "int"},
+		{"enum_i8", `{ type: enum, enum: { A: -128, B: 127 } }`, "byte"},
+		{"enum_i16", `{ type: enum, enum: { A: 0, B: 128 } }`, "short"},
+		{"enum_i16_low", `{ type: enum, enum: { A: -129, B: 0 } }`, "short"},
+		{"enum_i32", `{ type: enum, enum: { A: 0, B: 32768 } }`, "int"},
+		{"enum_i32_max", `{ type: enum, enum: { A: 0, B: 2147483647 } }`, "int"},
 		// bitfield: the highest declared position decides.
-		{"bf_u8", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "byte"},
-		{"bf_u16", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "short"},
-		{"bf_u32", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "int"},
+		{"bf_u8", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 7 } } }`, "byte"},
+		{"bf_u16", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 8 } } }`, "short"},
+		{"bf_u32", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 16 } } }`, "int"},
 		// u64 is the accumulator's own width: `long[]` states it, and there is no
 		// bound left for the offer to lose — the position array<u64> is in.
-		{"bf_u64", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "long"},
-		{"bf_u64_top", `{ type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "long"},
+		{"bf_u64", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 32 } } }`, "long"},
+		{"bf_u64_top", `{ type: bitfield, bits: { A: { pos: 0 }, H: { pos: 63 } } }`, "long"},
 		// The references the derivation has to match, narrow and wide.
-		{"i8_ref", `{ type: i8, count: 4 }`, "byte"},
-		{"u8_ref", `{ type: u8, count: 4 }`, "byte"},
-		{"u64_ref", `{ type: u64, count: 4 }`, "long"},
+		{"i8_ref", `{ type: i8 }`, "byte"},
+		{"u8_ref", `{ type: u8 }`, "byte"},
+		{"u64_ref", `{ type: u64 }`, "long"},
 		// A float array has no width to state; the corelib copies its payload into
 		// the destination.
-		{"fp32_ref", `{ type: fp32, count: 4 }`, "float"},
-		{"fp64_ref", `{ type: fp64, count: 4 }`, "double"},
+		{"fp32_ref", `{ type: fp32 }`, "float"},
+		{"fp64_ref", `{ type: fp64 }`, "double"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := genJavaFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
-				"      a: { id: 0, type: array, items: "+tc.decl+" }\n",
+				"      a: { id: 0, type: array, maxcount: 4, items: "+tc.decl+" }\n",
 				map[string]any{})["src/main/java/message/W.java"]
 			if want := "public " + tc.want + "[] a = "; !strings.Contains(m, want) {
 				t.Errorf("the field is not backed by %s[]; missing %q:\n%s", tc.want, want, m)
@@ -2737,11 +2737,11 @@ func TestJavaEnumBitfieldArrayElementWidth(t *testing.T) {
 // is the signed counterpart that needs nothing, exactly like an array<i8>.
 func TestJavaNarrowBitfieldArrayIsWidenedForJSON(t *testing.T) {
 	files := genJavaFromYAML(t, "version: 1\nmessages:\n  W:\n    payload:\n"+
-		"      bf:   { id: 0, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 7 } } } }\n"+
-		"      bf16: { id: 1, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 8 } } } }\n"+
-		"      wide: { id: 2, type: array, items: { type: bitfield, count: 4, bits: { A: { pos: 0 }, H: { pos: 63 } } } }\n"+
-		"      en:   { id: 3, type: array, items: { type: enum, count: 4, enum: { A: 0, B: 1 } } }\n"+
-		"      u8:   { id: 4, type: array, items: { type: u8, count: 4 } }\n",
+		"      bf:   { id: 0, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, H: { pos: 7 } } } }\n"+
+		"      bf16: { id: 1, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, H: { pos: 8 } } } }\n"+
+		"      wide: { id: 2, type: array, maxcount: 4, items: { type: bitfield, bits: { A: { pos: 0 }, H: { pos: 63 } } } }\n"+
+		"      en:   { id: 3, type: array, maxcount: 4, items: { type: enum, enum: { A: 0, B: 1 } } }\n"+
+		"      u8:   { id: 4, type: array, maxcount: 4, items: { type: u8 } }\n",
 		map[string]any{"emit": "project"})
 	j := files["src/main/java/message/harness/Json.java"]
 	if j == "" {
@@ -2871,7 +2871,7 @@ func TestJavaVisitorAllocatesOnlyWhatTheMessageNeeds(t *testing.T) {
 		{"flat", "{ id: 0, type: fp32 }", "stk = new int[1];", false},
 		{"string", "{ id: 0, type: string, maxlen: 4 }", "stk = new int[1];", true},
 		{"blob", "{ id: 0, type: blob, maxlen: 4 }", "stk = new int[1];", true},
-		{"strings", "{ id: 0, type: array, items: { type: string, count: 2, maxlen: 4 } }", "stk = new int[16];", true},
+		{"strings", "{ id: 0, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }", "stk = new int[16];", true},
 		{"nested", "{ id: 0, type: struct, fields: { b: { id: 0, type: fp32 } } }", "stk = new int[16];", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

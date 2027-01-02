@@ -111,7 +111,7 @@ messages:
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
-  vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
+  vecsa: { payload: { a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } } } }
 YAML
 # The decode-side message (generator#444). Printed by the driver that asserts
 # against it, so the ids it declares and the ids that driver expects to read
@@ -352,13 +352,13 @@ fi
 # it were complete. So the encode must FAIL and write nothing — the corelib-grown
 # stream used to silently emit an over-bound message every receiver then rejects
 # as INVALID. This is also the only encode-side bound the TS backend has: it
-# emits no maxlen/count validation of its own.
+# emits no maxlen/maxcount validation of its own.
 echo "==> [$VL] an over-filled bounded value must be refused, not truncated (§5.1)"
 SOFAB_MAXSIZE_OVERFILL_BASE="$FILLJSON"
 check_maxsize_overfill typescript fill_encode
 echo "==> [$VL] encode-buffer ownership OK"
 
-# Over-count scalar array (generator#100): someuintarray declares count: 4
+# Over-count scalar array (generator#100): someuintarray declares maxcount: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
 # INVALID per MESSAGE_SPEC 3+7 (decode exits non-zero); exactly 4 still decode.
 echo "==> [$VL] over-count scalar array must reject (generator#100)"
@@ -408,7 +408,7 @@ ST=$( (cd "$VW/ex" && "$TH" status myfirstmessage) < "$WORK/inwidth_trunc.bin" |
 [ "$ST" = "INCOMPLETE" ] || { echo "FAIL: in-range element + truncated -> $ST (want INCOMPLETE)"; exit 1; }
 echo "==> [$VL] element-width/truncation ordering OK"
 
-# Over-index wrapper array (generator#142): somestringarray declares count: 5
+# Over-index wrapper array (generator#142): somestringarray declares maxcount: 5
 # (id 18). A string element with a wire index >= 5 is INVALID for every target
 # (MESSAGE_SPEC S5.1/S7), never grown-into -- which also bounds an over-index
 # heap-amplification DoS. Wire: 96 01 (sequence_begin id 18) 2a (string id 5,
@@ -1084,9 +1084,9 @@ version: 1
 messages:
   m64:
     payload:
-      us: { id: 0, type: array, items: { type: u64, count: 8 } }
-      is: { id: 1, type: array, items: { type: i64, count: 8 } }
-      ud: { id: 2, type: array, items: { type: u64, count: 2 }, default: [1, "18446744073709551615"] }
+      us: { id: 0, type: array, maxcount: 8, items: { type: u64 } }
+      is: { id: 1, type: array, maxcount: 8, items: { type: i64 } }
+      ud: { id: 2, type: array, maxcount: 2, items: { type: u64 }, default: [1, "18446744073709551615"] }
       u:  { id: 3, type: u64 }
       i:  { id: 4, type: i64 }
       # A 64-bit pair one level down. Every other 64-bit field in the corpus sits
@@ -1106,7 +1106,7 @@ messages:
       # A native matrix of 64-bit rows — the _MatSeq collector, whose element
       # converter is shared with the fp32/fp64 hooks and therefore narrows
       # differently from every other arm on the Long channel (generator#344).
-      rows: { id: 8, type: array, items: { type: array, count: 3, items: { type: u64, count: 3 } } }
+      rows: { id: 8, type: array, maxcount: 3, items: { type: array, maxcount: 3, items: { type: u64 } } }
 YAML
 for mode in bigint long number; do
     gen "$WORK/i64.yaml" "$WORK/i64-$mode" "$WORK/cfg_$mode.yaml"
@@ -1562,7 +1562,7 @@ for mode in long number; do
 done
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-# string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 echo "==> an over-bound value is refused at encode (generator#656)"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --self-test
@@ -1716,7 +1716,7 @@ for mode in bigint long number; do
 done
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.

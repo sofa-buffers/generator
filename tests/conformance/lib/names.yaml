@@ -47,7 +47,7 @@ messages:
       new: { id: 3, type: bitfield, bits: { x: { pos: 0 }, y: { pos: 1 } } }
       # an array's inline element takes the field's path; `arr_elem` is the
       # old suffix
-      arr: { id: 4, type: array, items: { type: struct, count: 2, fields: { v: { id: 0, type: u8 } } } }
+      arr: { id: 4, type: array, maxcount: 2, items: { type: struct, fields: { v: { id: 0, type: u8 } } } }
       arr_elem: { id: 5, type: struct, fields: { w: { id: 0, type: u16 } } }
       u: { id: 6, type: union, oneof: { id: { id: 0, type: u8 }, default: { id: 1, type: struct, fields: { z: { id: 0, type: u8 } } } } }
       s1: { id: 7, type: union, default_id: 0, oneof: { $ref: '#/$defs/union/shape' } }
@@ -60,7 +60,7 @@ messages:
       x: { id: 0, type: u8 }
       # every $defs type a second time, the split union with both defaults, and
       # point as an array element here and a plain field in struct_point
-      pa: { id: 1, type: array, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/point' } } }
+      pa: { id: 1, type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/point' } } }
       s1: { id: 2, type: union, default_id: 0, oneof: { $ref: '#/$defs/union/shape' } }
       s2: { id: 3, type: union, default_id: 1, oneof: { $ref: '#/$defs/union/shape' } }
       sd: { id: 4, type: union, oneof: { $ref: '#/$defs/union/shape_default' } }

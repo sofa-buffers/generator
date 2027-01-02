@@ -72,7 +72,7 @@ typedef struct {
 #define MESSAGE_WIDTHS___IN_U64___B ((uint64_t)1 << 32)
 
 
-/*! Worst-case serialized size of Widths (every field present, all maxlen/count). */
+/*! Worst-case serialized size of Widths (every field present, all maxlen/maxcount). */
 #define MESSAGE_WIDTHS__MAX_SIZE 207
 
 /*! Initialize a Widths with its schema defaults (non-default fields zeroed). */

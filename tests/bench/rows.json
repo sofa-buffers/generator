@@ -3,7 +3,7 @@
   "//schema": "The DEFAULT schema, payload and message name. A row may override all three",
   "//schema ": "with its own `schema`/`payload`/`message`, and the *-unbounded rows are the",
   "//schema  ": "only ones that do. Why a second schema exists at all: vehicle_telemetry",
-  "//schema   ": "bounds every array (`count`) and every string/blob (`maxlen`), so no field in",
+  "//schema   ": "bounds every array (`maxcount`) and every string/blob (`maxlen`), so no field in",
   "//schema    ": "it is schema-UNBOUNDED -- and a receiver cap (ARCHITECTURE 9.5, CORELIB_PLAN",
   "//schema     ": "6.2.1) governs unbounded fields ONLY. Every row measured on it therefore emits",
   "//schema      ": "not one max_dyn_* constant, cap argument or guard, so the whole cap machinery",

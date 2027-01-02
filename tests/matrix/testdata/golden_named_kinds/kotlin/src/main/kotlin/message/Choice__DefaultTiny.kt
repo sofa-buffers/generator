@@ -49,13 +49,13 @@ public class Choice__DefaultTiny {
         set(v) { which = NUM_ID; _num = v }
     public fun hasNum(): Boolean = which == NUM_ID
 
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var e_arr: ByteArray
         get() = if (which == E_ARR_ID) this._e_arr else Seq.EMPTY_BYTES
         set(v) { which = E_ARR_ID; _e_arr = v }
     public fun hasEArr(): Boolean = which == E_ARR_ID
 
-    /** Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it. */
     public var b_arr: ULongArray
         get() = if (which == B_ARR_ID) this._b_arr else Seq.EMPTY_ULONGS
         set(v) { which = B_ARR_ID; _b_arr = v }
@@ -86,11 +86,11 @@ public class Choice__DefaultTiny {
                 os.writeUnsigned(5, this._num.toLong())
             }
             E_ARR_ID -> {
-                if (this._e_arr.size > 2) throw SofabException(SofabError.ARGUMENT, "e_arr: more than count 2 elements")
+                if (this._e_arr.size > 2) throw SofabException(SofabError.ARGUMENT, "e_arr: more than maxcount 2 elements")
                 os.writeArraySigned(6, this._e_arr)
             }
             B_ARR_ID -> {
-                if (this._b_arr.size > 2) throw SofabException(SofabError.ARGUMENT, "b_arr: more than count 2 elements")
+                if (this._b_arr.size > 2) throw SofabException(SofabError.ARGUMENT, "b_arr: more than maxcount 2 elements")
                 os.writeArrayUnsigned(7, this._b_arr.asLongArray())
             }
         }

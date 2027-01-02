@@ -1,0 +1,9 @@
+# A $ref names a definition in $defs, not one written in another message.
+version: 1
+messages:
+  a:
+    payload:
+      pos: { id: 0, type: struct, fields: { x: { id: 0, type: i32 } } }
+  b:
+    payload:
+      pos: { id: 0, type: struct, fields: { $ref: '#/messages/a/payload/pos/fields' } }

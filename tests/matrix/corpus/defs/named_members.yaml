@@ -51,9 +51,9 @@ messages:
       # union arm
       pick:     { id: 2, type: union, default_id: 0, oneof: { $ref: '#/$defs/union/Pick' } }
       # struct-ARRAY element member: the position an element id indexes into
-      rows:     { id: 3, type: array, items: { type: struct, count: 3, fields: { $ref: '#/$defs/struct/Rated' } } }
+      rows:     { id: 3, type: array, maxcount: 3, items: { type: struct, fields: { $ref: '#/$defs/struct/Rated' } } }
       # a struct inside a matrix row -- array<array<struct>>, which the corpus
       # carried for no element type at all
-      grid:     { id: 4, type: array, items: { type: array, count: 2, items: { type: struct, count: 2, fields: { $ref: '#/$defs/struct/Rated' } } } }
+      grid:     { id: 4, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: struct, fields: { $ref: '#/$defs/struct/Rated' } } } }
       # union as an array element, carrying the named kinds through the arm
-      picks:    { id: 5, type: array, items: { type: union, count: 2, default_id: 0, oneof: { $ref: '#/$defs/union/Pick' } } }
+      picks:    { id: 5, type: array, maxcount: 2, items: { type: union, default_id: 0, oneof: { $ref: '#/$defs/union/Pick' } } }

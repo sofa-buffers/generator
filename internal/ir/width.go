@@ -10,7 +10,7 @@ package ir
 // the destination was declared `u8`. Per MESSAGE_SPEC §7 — "the corelib cannot
 // know the schema, so schema-bound violations are detected, and reported, by
 // generated code" — the check belongs in the emitted store arm, beside the
-// `count`, wrapper-element-id and `maxlen` guards the backends already carry.
+// `maxcount`, wrapper-element-id and `maxlen` guards the backends already carry.
 //
 // NarrowRange returns the inclusive range a declared integer Kind may carry and
 // whether that range is narrower than the accumulator the value arrives in. The

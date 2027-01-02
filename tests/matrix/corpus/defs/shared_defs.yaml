@@ -12,7 +12,7 @@ $defs:
       c: { id: 1, type: enum, enum: { $ref: '#/$defs/enum/color' } }
     line:
       a:    { id: 0, type: struct, fields: { $ref: '#/$defs/struct/point' } }
-      tags: { id: 1, type: array, items: { type: string, maxlen: 4, count: 2 } }
+      tags: { id: 1, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
   enum:
     color: { red: 0, green: 1 }
   bitfield:
@@ -32,7 +32,7 @@ messages:
       f:  { id: 5, type: bitfield, bits: { $ref: '#/$defs/bitfield/flags' } }
   second:
     payload:
-      ps:  { id: 0, type: array, items: { type: struct, count: 3, fields: { $ref: '#/$defs/struct/point' } } }
+      ps:  { id: 0, type: array, maxcount: 3, items: { type: struct, fields: { $ref: '#/$defs/struct/point' } } }
       c:   { id: 1, type: enum, enum: { $ref: '#/$defs/enum/color' } }
       l:   { id: 2, type: struct, fields: { $ref: '#/$defs/struct/line' } }
       s:   { id: 3, type: union, default_id: 1, oneof: { $ref: '#/$defs/union/shape' } }

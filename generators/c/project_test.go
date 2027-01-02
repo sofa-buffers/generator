@@ -27,7 +27,7 @@ messages:
   kw:
     payload:
       int:    { id: 0, type: u32 }
-      for:    { id: 1, type: array, items: { type: u8, count: 3 } }
+      for:    { id: 1, type: array, maxcount: 3, items: { type: u8 } }
       struct: { id: 2, type: string, maxlen: 8 }
       double: { id: 3, type: fp64 }
       nested: { id: 4, type: struct, fields: { $ref: '#/$defs/struct/Nested' } }

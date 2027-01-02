@@ -111,11 +111,11 @@ $defs:
     color: { red: 0, green: 1, blue: 2 }
   struct:
     Inner:
-%s      arr:   { id: %d, type: array, items: { type: u8, count: 2 } }
+%s      arr:   { id: %d, type: array, maxcount: 2, items: { type: u8 } }
 messages:
   m:
     payload:
-%s      arr:   { id: %d, type: array, items: { type: u8, count: 2 } }
+%s      arr:   { id: %d, type: array, maxcount: 2, items: { type: u8 } }
       inner: { id: %d, type: struct, fields: { $ref: '#/$defs/struct/Inner' } }
       u:     { id: %d, type: union, oneof: { %s } }
       Color: { id: %d, type: u8 }
@@ -427,8 +427,8 @@ func importNamesYAML(names []string) string {
       e:  { id: 0, type: enum, enum: { a: 0, b: 1 } }
       bf: { id: 1, type: bitfield, bits: { x: { pos: 0 }, y: { pos: 3 } } }
       u:  { id: 2, type: union, oneof: { n: { id: 0, type: u8 }, s: { id: 1, type: string, maxlen: 8 } } }
-      fa: { id: 3, type: array, items: { type: fp32, count: 3 }, default: [0.0, 1.5] }
-      ws: { id: 4, type: array, items: { type: string, maxlen: 4, count: 2 } }
+      fa: { id: 3, type: array, maxcount: 3, items: { type: fp32 }, default: [0.0, 1.5] }
+      ws: { id: 4, type: array, maxcount: 2, items: { type: string, maxlen: 4 } }
       wu: { id: 5, type: array, items: { type: string } }
       s:  { id: 6, type: string, maxlen: 8 }
       x:  { id: 7, type: u16 }

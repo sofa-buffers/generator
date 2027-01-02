@@ -14,7 +14,7 @@ public class Scalars {
     public float f32 = 3.14f;
     public double f64 = -2.5;
     public boolean flag = true;
-    /** Schema bound: count 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it. */
+    /** Schema bound: maxcount 4 is a CAPACITY, not a length -- starts empty; over 4 elements is INVALID, never truncated: encode refuses it. */
     public List<Boolean> flags = new ArrayList<>();
 
     /**
@@ -22,7 +22,7 @@ public class Scalars {
      *
      * @throws SofabException with {@code ARGUMENT} when a field holds a value
      *         past its schema bound (a string or blob over its maxlen in
-     *         UTF-8 bytes, an array over its count, an integer, enum or
+     *         UTF-8 bytes, an array over its maxcount, an integer, enum or
      *         bitfield outside its declared width); the value is never
      *         written, clamped or masked
      * @throws IOException on buffer overflow or sink failure

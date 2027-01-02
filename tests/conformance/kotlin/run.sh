@@ -93,7 +93,7 @@ messages:
   vecf32: { payload: { a: { id: 0, type: fp32 } } }
   vecf64: { payload: { a: { id: 0, type: fp64 } } }
   vecs: { payload: { a: { id: 0, type: string, maxlen: 4096 } } }
-  vecsa: { payload: { a: { id: 0, type: array, items: { type: string, count: 8, maxlen: 16 } } } }
+  vecsa: { payload: { a: { id: 0, type: array, maxcount: 8, items: { type: string, maxlen: 16 } } } }
 YAML
 # The decode-side message (generator#444). Printed by the driver that asserts
 # against it, so the ids it declares and the ids that driver expects to read
@@ -162,7 +162,7 @@ echo "==> streaming OK"
 # The OTHER encode arm of the same §5.1 table (ARCHITECTURE §9.6,
 # generator#415). The streaming row just above is the UNBOUNDED shape -- a
 # scratch window plus a flush sink. A schema whose every field carries a
-# count/maxlen has a worst case instead, and the backend emits a genuinely
+# maxcount/maxlen has a worst case instead, and the backend emits a genuinely
 # different body for it: one `ByteArray(MAX_SIZE)`, no sink, no flush.
 #
 # That bounded body already RUNS here -- $WORK/conf's vecu/vecs/vecsa are all
@@ -211,7 +211,7 @@ cp "$ROOT/tests/conformance/kotlin/OwnershipCheck.kt" "$WORK/ex/src/main/kotlin/
     || { echo "FAIL: a decoded field aliased the buffer it was decoded from"; exit 1; }
 echo "==> decode ownership OK"
 
-# Over-count scalar array (generator#100): someuintarray declares count: 4
+# Over-count scalar array (generator#100): someuintarray declares maxcount: 4
 # (id 15 -> header 0x7b = 15<<3 | unsigned-array). 5 wire elements MUST be
 # INVALID per MESSAGE_SPEC 3+7 (decode exits non-zero); exactly 4 still decode.
 echo "==> over-count scalar array must reject (generator#100)"
@@ -225,8 +225,8 @@ echo "==> over-count reject OK"
 
 # Fixlen-array element subtype decides BEFORE the schema count bound
 # (CORELIB_PLAN S4.8, generator#259 / Crucible F-0042). somefloatarray declares
-# fp32 with count: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
-# array carries a fixlen_word after its count: 20 = 4-byte elements (fp32),
+# fp32 with maxcount: 3 at id 17 -> array-fixlen header 8d 01 (17<<3 | 5). A fixlen
+# array carries a fixlen_word after its maxcount: 20 = 4-byte elements (fp32),
 # 41 = 8-byte elements (fp64).
 #
 #   fp64 header, count 5 at the fp32-declared id: the subtype contradicts the
@@ -273,7 +273,7 @@ for surface in decode streamdecode; do
         -- "$H"
 done
 
-# Over-index wrapper array (generator#142): somestringarray declares count: 5
+# Over-index wrapper array (generator#142): somestringarray declares maxcount: 5
 # (id 18). A string element with a wire index >= 5 is INVALID for every target
 # (MESSAGE_SPEC S5.1/S7), never grown-into -- which also bounds an over-index
 # heap-amplification DoS. Wire: 96 01 (sequence_begin id 18) 2a (string id 5,
@@ -1158,7 +1158,7 @@ python3 "$ROOT/tests/conformance/lib/check_union.py" "Kotlin" \
     -- "$WORK/union/build/install/harness/bin/harness"
 
 # MESSAGE_SPEC §7.3 before §7.1 (generator#627): a mistyped array element past
-# the schema `count` is SKIPPED and a correctly typed one is INVALID, at a
+# the schema `maxcount` is SKIPPED and a correctly typed one is INVALID, at a
 # one-level array and at a row of an array of arrays (wrapper, enum, boolean,
 # depth 3). The corelib collectors order the two tests themselves; the driver
 # keeps every backend's row path to the same order. It prints its own schema.
@@ -1243,7 +1243,7 @@ for surface in decode streamdecode; do
 done
 
 # An over-bound value is refused at encode (ARCHITECTURE §9.6; generator#656): a
-# string or blob past `maxlen`, an array past `count`, a scalar past its width.
+# string or blob past `maxlen`, an array past `maxcount`, a scalar past its width.
 # The shared driver prints its own schema; its KNOWN_GAP lists what still fails.
 echo "==> an over-bound value is refused at encode (generator#656)"
 python3 "$ROOT/tests/conformance/lib/check_encode_bounds.py" --self-test

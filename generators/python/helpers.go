@@ -158,7 +158,7 @@ func (g *gen) pyDefault(f *ir.Field) string {
 		return fmt.Sprintf("field(default_factory=lambda: %s())", g.refName(f.Ref))
 	case ir.KindArray:
 		// An array field gets exactly its declared `default` and nothing else. A
-		// declared `count: N` is a CAPACITY, not a length (MESSAGE_SPEC §3), so a
+		// declared `maxcount: N` is a CAPACITY, not a length (MESSAGE_SPEC §3), so a
 		// fresh count:N array is the EMPTY list -- not N element defaults -- and a
 		// `default` shorter than N stands for itself rather than being padded out to
 		// N. That is also what the field's omit test compares against, and what an
@@ -193,7 +193,7 @@ func isNativeArrayElem(elem ir.Kind) bool {
 // shared by the dataclass field default and marshal's omit-when-default compare,
 // which must agree exactly.
 //
-// A declared `count: N` does not create a default: it is a capacity, not a length
+// A declared `maxcount: N` does not create a default: it is a capacity, not a length
 // (MESSAGE_SPEC §3), so a fresh count:N array is the empty list.
 func (g *gen) pyNativeArrayDefault(f *ir.Field) (string, bool) {
 	if !isNativeArrayElem(f.Elem) || f.Default == nil {
@@ -225,7 +225,7 @@ func (g *gen) pyNativeArrayLiteral(f *ir.Field) (string, bool) {
 		}
 		parts[i] = scalarLit(v)
 	}
-	// Not padded to a declared `count: N`: that is a capacity, not a length
+	// Not padded to a declared `maxcount: N`: that is a capacity, not a length
 	// (MESSAGE_SPEC §3), so the default stands exactly as written -- and so does
 	// the value it is compared against, which is what keeps a length-N all-zero
 	// array distinct from the empty one.
@@ -301,7 +301,7 @@ func (g *gen) emitCodec(f *pyfile, name string, ms generator.MessageSize) {
 	if ms.Bounded {
 		// One exactly-sized buffer, no sink: MAX_SIZE comes from the schema, so
 		// every schema-conformant value fits. A value the caller filled past its
-		// own declared count/maxlen/width never reaches the buffer: serialize()
+		// own declared maxcount/maxlen/width never reaches the buffer: serialize()
 		// refuses it with SofaArgumentError (backend.go, "Encode-side bounds"),
 		// which propagates out rather than a short message being handed back as
 		// if it were whole (§5.1 forbids returning partial output as complete).
@@ -310,7 +310,7 @@ func (g *gen) emitCodec(f *pyfile, name string, ms generator.MessageSize) {
 		f.line("")
 		f.line("        The buffer is exactly ``MAX_SIZE`` bytes -- the schema's worst case --")
 		f.line("        so any conformant value fits. A value past its declared bound -- a")
-		f.line("        string or blob over ``maxlen``, an array over ``count``, an integer,")
+		f.line("        string or blob over ``maxlen``, an array over ``maxcount``, an integer,")
 		f.line("        enum or bitfield (a field or an array element) outside its declared")
 		f.line("        width -- raises :class:`sofab.SofaArgumentError` instead of being")
 		f.line("        truncated, and nothing is returned. Should a value still not fit,")

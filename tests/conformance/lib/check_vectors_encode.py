@@ -261,11 +261,9 @@ def schema_of(t):
     if k in ("string", "blob"):
         return {"type": k, "maxlen": t[1]}
     if k == "narray":
-        return {"type": "array", "items": {"type": t[1], "count": t[2]}}
+        return {"type": "array", "maxcount": t[2], "items": {"type": t[1]}}
     if k == "warray":
-        item = schema_of(t[1])
-        item["count"] = t[2]
-        return {"type": "array", "items": item}
+        return {"type": "array", "maxcount": t[2], "items": schema_of(t[1])}
     return {"type": "struct",
             "fields": {f"f{i}": {"id": i, **schema_of(ty)} for i, ty in t[1]}}
 

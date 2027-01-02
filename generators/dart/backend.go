@@ -128,7 +128,7 @@ func (l limitSet) any() bool { return l.arrayHas || l.stringHas || l.blobHas }
 // schema bound of their kind, because the caps rode into the corelib as a
 // DecoderLimits that applies GLOBALLY per decode: corelib-dart measured every
 // fixlen length and every array count against them with no schema exemption, so
-// a cap below a sibling's `maxlen`/`count` would have rejected a field the
+// a cap below a sibling's `maxlen`/`maxcount` would have rejected a field the
 // schema declares perfectly legal. Keeping those decodable cost every UNBOUNDED
 // field in the message exactly that much tightness — which is why the wrapper
 // index cap needed a second, unraised constant of its own. Enforced per field,
@@ -379,7 +379,7 @@ func (g *gen) emitLimits(f *dfile) {
 	}
 	f.line("// Receiver-side decode limits baked from the sofabgen config")
 	f.line("// (max_dyn_array_count / max_dyn_string_len / max_dyn_blob_len). They govern")
-	f.line("// ONLY the fields the schema left unbounded: a field with its own count/maxlen")
+	f.line("// ONLY the fields the schema left unbounded: a field with its own maxcount/maxlen")
 	f.line("// is judged against that alone, and its violation is INVALID. The numbers")
 	f.line("// travel AS CONFIGURED -- nothing raises them to a sibling's schema bound,")
 	f.line("// because no cap can reach a bounded field to begin with. Exceeding one fails")
@@ -502,7 +502,7 @@ func (g *gen) emitClass(f *dfile, name, raw, summary string, fields []*ir.Field,
 		if ms.Bounded {
 			// One exactly-sized buffer, no sink. maxSize comes from the schema, so
 			// every schema-conformant value fits; a value the caller filled past its
-			// own declared count/maxlen/width never reaches the buffer, because
+			// own declared maxcount/maxlen/width never reaches the buffer, because
 			// serialize refuses it first (encodeGuard).
 			//
 			// No sink means MIN_OUTPUT_BUFFER does not apply, so a field-less message
@@ -676,7 +676,7 @@ func (g *gen) emitResetField(f *dfile, fld *ir.Field) {
 		f.line("    %s.reset();", acc)
 	case isDest(fld):
 		// The storage stays: only the length in use goes back, or the default is
-		// copied into it. A declared `count: N` adds nothing here: N is a
+		// copied into it. A declared `maxcount: N` adds nothing here: N is a
 		// CAPACITY, never a length (MESSAGE_SPEC §3), so a fresh count:N array
 		// holds no elements at all -- which is exactly what an absent field
 		// decodes back to.
@@ -699,7 +699,7 @@ func (g *gen) emitResetField(f *dfile, fld *ir.Field) {
 // `length` elements against the declared default, or `length == 0` when none is
 // declared. The storage beyond `length` is capacity and takes no part.
 //
-// A native array's declared `count: N` is a CAPACITY, never a length
+// A native array's declared `maxcount: N` is a CAPACITY, never a length
 // (MESSAGE_SPEC §3), so it takes no part in this test either: the value is
 // compared against the declared default exactly as written. A count:N array is
 // therefore default only when it is EMPTY -- an all-zero N-element value is a
@@ -833,7 +833,7 @@ func (g *gen) emitMarshalArray(f *dfile, ind string, fld *ir.Field, acc string, 
 	// lazily and closed with the dropping end at field level, so an EMPTY one is
 	// omitted rather than framed empty (MESSAGE_SPEC §2).
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to N
 	// -- and against the empty collection when no default is declared. Every
@@ -888,7 +888,7 @@ func encodeRefusal(name, why string) string {
 
 // encodeRefusalAt is encodeRefusal for a value inside the rows of a nested
 // array: rows are the index variables of the enclosing row loops, outermost
-// first, and the text names each (`srows[1]: over count 2`). Such a text is an
+// first, and the text names each (`srows[1]: over maxcount 2`). Such a text is an
 // interpolated string, so it is not const: the exception and its message are
 // built only on the throw, and the guard that does not fire costs nothing more.
 func encodeRefusalAt(name string, rows []string, why string) string {
@@ -907,7 +907,7 @@ func encodeRefusalAt(name string, rows []string, why string) string {
 
 // encodeGuard is the bound check written in front of the write of field fld,
 // held in acc: a string's or blob's `maxlen` in bytes (the storage holds the
-// UTF-8 bytes, so its length IS the byte length), a native array's `count`, a
+// UTF-8 bytes, so its length IS the byte length), a native array's `maxcount`, a
 // narrow integer's declared width and the width an enum or bitfield
 // declaration implies. The width comparison is the one the decode side applies
 // to the same field (widthCond / declaredWidthCond), so both directions agree
@@ -924,7 +924,7 @@ func (g *gen) encodeGuard(fld *ir.Field, acc string) string {
 		if !fld.HasCount {
 			return ""
 		}
-		return fmt.Sprintf("if (%s.length > %d) %s ", acc, fld.Count, encodeRefusal(fld.Name, fmt.Sprintf("over count %d", fld.Count)))
+		return fmt.Sprintf("if (%s.length > %d) %s ", acc, fld.Count, encodeRefusal(fld.Name, fmt.Sprintf("over maxcount %d", fld.Count)))
 	}
 	cond := widthCond(acc, fld.Kind)
 	if cond == "" {
@@ -937,7 +937,7 @@ func (g *gen) encodeGuard(fld *ir.Field, acc string) string {
 }
 
 // arrBound is what the schema declares for one level of a wrapper array: its
-// own `count` and its string/blob elements' `maxlen` (a native row's `count`
+// own `maxcount` and its string/blob elements' `maxlen` (a native row's `maxcount`
 // is the next level's count). name is the field and rows the index variables of
 // the enclosing row loops, outermost first, for the refusal message.
 type arrBound struct {
@@ -949,13 +949,13 @@ type arrBound struct {
 	emax     int64
 }
 
-// countGuard is the `count` check of a wrapper array level held in val, as a
+// countGuard is the `maxcount` check of a wrapper array level held in val, as a
 // statement of its own line; "" for an unbounded level.
 func (b arrBound) countGuard(val string) string {
 	if !b.hasCount {
 		return ""
 	}
-	return fmt.Sprintf("if (%s.length > %d) %s", val, b.count, encodeRefusalAt(b.name, b.rows, fmt.Sprintf("over count %d", b.count)))
+	return fmt.Sprintf("if (%s.length > %d) %s", val, b.count, encodeRefusalAt(b.name, b.rows, fmt.Sprintf("over maxcount %d", b.count)))
 }
 
 // inner is the bound of the next level down, an array element described by
@@ -969,7 +969,7 @@ func (b arrBound) inner(items *ir.ArrayElem, iv string) arrBound {
 // (encodeGuard).
 func emitEncodeRefusalDoc(f *dfile) {
 	f.line("  /// A value past what the schema declares -- a string or blob longer than its")
-	f.line("  /// `maxlen` in UTF-8 bytes, an array longer than its `count`, an integer,")
+	f.line("  /// `maxlen` in UTF-8 bytes, an array longer than its `maxcount`, an integer,")
 	f.line("  /// enum or bitfield (a field or an array element) outside its declared")
 	f.line("  /// width -- throws")
 	f.line("  /// [sofab.SofabException] (`invalidArgument`); nothing is returned, and the")
@@ -1038,7 +1038,7 @@ func arrayWriteCall(writer string, elem ir.Kind, ref *ir.TypeRef, idExpr, acc st
 // an absent id from that same default. Hence: interior sparse, last always
 // written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length
 // (§3), so it can never restore an elided tail -- the same test applies with or
 // without one.
 func lastElemExpr(iv, val string) string {
@@ -1130,7 +1130,7 @@ func (g *gen) marshalWrapperArray(f *dfile, ind, idExpr, val string, elem ir.Kin
 			// so the rule lands on the WRITE rather than on a closer: an interior row
 			// equal to the element default (the empty row) is not written at all, and
 			// the last row always is.
-			g.emitDestElemLoop(f, ind, iv, val, ir.KindArray, items.Elem, items.ElemRef, b, items.HasCount, items.Count, "count")
+			g.emitDestElemLoop(f, ind, iv, val, ir.KindArray, items.Elem, items.ElemRef, b, items.HasCount, items.Count, "maxcount")
 			emitSeqEnd(f, ind, keepIf)
 			return
 		}
@@ -1151,7 +1151,7 @@ func (g *gen) marshalWrapperArray(f *dfile, ind, idExpr, val string, elem ir.Kin
 // length are two field loads rather than two list indexings each.
 //
 // hasBound/bound is what the schema declares for ONE element -- a string's or
-// blob's `maxlen` (what = "maxlen"), a native row's `count` (what = "count") --
+// blob's `maxlen` (what = "maxlen"), a native row's `maxcount` (what = "count") --
 // and is refused at encode before the element is written (encodeGuard): one
 // compare per element, on the length already loaded for the default test.
 func (g *gen) emitDestElemLoop(f *dfile, ind, iv, val string, kind, elem ir.Kind, ref *ir.TypeRef, b arrBound, hasBound bool, bound int64, what string) {

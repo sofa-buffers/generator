@@ -11,7 +11,7 @@
 # Needs $ROOT from the sourcing suite.
 
 # stream_encode_schema <out-file> [bounded]
-#   The shared schema; `bounded` is the variant with large maxlen/count bounds
+#   The shared schema; `bounded` is the variant with large maxlen/maxcount bounds
 #   for the targets that cannot hold an unbounded field.
 stream_encode_schema() {
     printf 'version: 1\nmessages:\n' > "$1"

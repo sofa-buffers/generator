@@ -200,7 +200,7 @@ func numCsType(k ir.Kind) string {
 	return "byte"
 }
 
-// presizeMaxCount is the largest schema `count` a List<T> field is presized to.
+// presizeMaxCount is the largest schema `maxcount` a List<T> field is presized to.
 // 64 references are 512 bytes of backing array: small enough to pay on every
 // construction of an empty message, large enough for the counts real schemas
 // declare for wrapper arrays.
@@ -225,8 +225,8 @@ func (g *gen) csInit(f *ir.Field) string {
 		if lit, ok := g.csNativeArrayLiteral(f); ok {
 			return " = " + lit
 		}
-		// A WRAPPER array starts EMPTY, with or without a declared `count: N`.
-		// `count` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches the
+		// A WRAPPER array starts EMPTY, with or without a declared `maxcount: N`.
+		// `maxcount` is a CAPACITY, not a length (MESSAGE_SPEC §3): it never reaches the
 		// wire and never adds elements, so a fresh count:N array is the empty array —
 		// which is also what its omit test compares against and what an absent field
 		// decodes back to.
@@ -329,7 +329,7 @@ func (g *gen) csNativeArrayLiteral(f *ir.Field) (string, bool) {
 			parts[i] = scalarLit(v)
 		}
 	}
-	// Not padded to a declared `count: N`: that is a capacity, not a length
+	// Not padded to a declared `maxcount: N`: that is a capacity, not a length
 	// (MESSAGE_SPEC §3), so the default stands exactly as written — and so does the
 	// value it is compared against, which is what keeps a length-N all-zero array
 	// distinct from the empty one.
@@ -366,7 +366,7 @@ func (g *gen) csPrimArrayLiteral(f *ir.Field) (string, bool) {
 			parts[i] = scalarLit(v)
 		}
 	}
-	// Not padded to a declared `count: N` (see csNativeArrayLiteral).
+	// Not padded to a declared `maxcount: N` (see csNativeArrayLiteral).
 	return fmt.Sprintf("new %s[]{%s}", elemType, strings.Join(parts, ", ")), true
 }
 

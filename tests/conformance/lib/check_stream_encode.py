@@ -43,7 +43,7 @@ kind of boundary (mid-varint, mid-length-word, mid-payload, mid-frame).
 `--emit-schema` prints it: an unbounded string and blob, an unbounded u32 native
 array (mixed varint widths) and fp64 native array, an unbounded wrapper array of
 strings, and a struct holding a large blob, so a sequence frame spans drains.
-`--emit-bounded-schema` is the same message with large `maxlen`/`count` bounds,
+`--emit-bounded-schema` is the same message with large `maxlen`/`maxcount` bounds,
 for the targets that cannot hold an unbounded field (c, cpp `corelib: c-cpp`,
 rust `no_std`): the drain path is what is under test, not the allocator.
 """
@@ -102,9 +102,9 @@ def emit_bounded_schema() -> int:
     print("    payload:")
     print(f"      s: {{ id: 0, type: string, maxlen: {STR_LEN + 100} }}")
     print(f"      b: {{ id: 1, type: blob, maxlen: {BLOB_LEN + 100} }}")
-    print(f"      u: {{ id: 2, type: array, items: {{ type: u32, count: {U32_COUNT + 100} }} }}")
-    print(f"      f: {{ id: 3, type: array, items: {{ type: fp64, count: {FP64_COUNT + 20} }} }}")
-    print(f"      w: {{ id: 4, type: array, items: {{ type: string, count: {WRAP_COUNT + 2}, maxlen: {WRAP_LEN + 20} }} }}")
+    print(f"      u: {{ id: 2, type: array, maxcount: {U32_COUNT + 100}, items: {{ type: u32 }} }}")
+    print(f"      f: {{ id: 3, type: array, maxcount: {FP64_COUNT + 20}, items: {{ type: fp64 }} }}")
+    print(f"      w: {{ id: 4, type: array, maxcount: {WRAP_COUNT + 2}, items: {{ type: string, maxlen: {WRAP_LEN + 20} }} }}")
     print("      st:")
     print("        id: 5")
     print("        type: struct")

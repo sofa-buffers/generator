@@ -26,7 +26,7 @@ see the [generic config](README.md).
 The two produce **identical wire bytes**.
 
 **`rs-no-std` requires a fully bounded schema.** Every `string`, `blob` and
-`array` must carry a `maxlen` or `count`; an unbounded field fails generation
+`array` must carry a `maxlen` or `maxcount`; an unbounded field fails generation
 rather than falling back to the heap.
 
 ## `no_std`
@@ -57,7 +57,7 @@ built from the same generated code.
 
 `corelib: rs-no-std` has no receiver-side limit to stand in for a schema bound,
 so it requires every field to be bounded by the schema whatever `no_std` says:
-a `maxlen` on each string and blob, a `count` on each array, and `items.maxlen`
+a `maxlen` on each string and blob, a `maxcount` on each array, and `items.maxlen`
 on string and blob arrays. A schema that leaves one open is rejected at
 generation time with an error naming the field; use `corelib: rs` for genuinely
 unbounded fields.
@@ -153,7 +153,7 @@ with `?`, so an encode that fails never returns bytes. Ignoring the result of
 `serialize` is a `#[must_use]` warning.
 
 A value that holds more than its schema allows -- a string or blob over its
-`maxlen` (counted in UTF-8 bytes), an array over its `count`, an array element
+`maxlen` (counted in UTF-8 bytes), an array over its `maxcount`, an array element
 over its element `maxlen`, in the message or in any nested struct or union -- is
 refused: `serialize` and `encode()` return `Err(sofab::Error::Argument)` before
 that field is written, so `encode()` never returns a message a decoder would

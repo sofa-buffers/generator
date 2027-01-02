@@ -144,7 +144,7 @@ func (l limitSet) any() bool { return l.arrayHas || l.stringHas || l.blobHas }
 // schema bound of their kind, because the caps rode into the corelib as
 // sofab.WithMax* options that apply GLOBALLY per decode: corelib-go measured
 // every fixlen length and every array count against them with no schema
-// exemption, so a cap below a sibling's `maxlen`/`count` would have rejected a
+// exemption, so a cap below a sibling's `maxlen`/`maxcount` would have rejected a
 // field the schema declares perfectly legal. Keeping those decodable cost every
 // UNBOUNDED field in the message exactly that much tightness. Enforced per
 // field, where the schema is known, no raise is needed anywhere: the corelib
@@ -193,7 +193,7 @@ func (g *gen) capsDecl() string {
 }
 
 // boundsExpr renders the sofab.Bounds value carrying what the SCHEMA declared
-// about one array axis -- `count:` and, for string/blob elements, `maxlen:`.
+// about one array axis -- `maxcount:` and, for string/blob elements, `maxlen:`.
 // A bound the schema omits is left at the zero value, which is how Bounds
 // spells "none"; the cap in Caps governs there instead, and the two are
 // mutually exclusive (§6.2.1).
@@ -292,7 +292,7 @@ type _isDefaulter interface{ isDefault() bool }`)
 		f.blank()
 		f.line("// Receiver-side decode limits, baked from the sofabgen config")
 		f.line("// (max_dyn_array_count / max_dyn_string_len / max_dyn_blob_len). They govern")
-		f.line("// ONLY the fields the schema left unbounded: a field with its own count/maxlen")
+		f.line("// ONLY the fields the schema left unbounded: a field with its own maxcount/maxlen")
 		f.line("// is judged against that alone, and its violation is sofab.ErrInvalidMsg. The")
 		f.line("// numbers travel AS CONFIGURED -- nothing raises them to a sibling's schema")
 		f.line("// bound, because no cap can reach a bounded field to begin with.")
@@ -554,7 +554,7 @@ func (g *gen) fieldIsDefaultExprAt(f *gofile, fld *ir.Field, acc string) string 
 	return fmt.Sprintf("%s == %s", acc, g.defaultCompare(fld))
 }
 
-// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `count: N` is
+// arrayIsDefaultExpr mirrors emitMarshalArray. An array's declared `maxcount: N` is
 // a CAPACITY, never a length (MESSAGE_SPEC §3), so it takes no part in this test:
 // the value is compared against the declared default exactly as written, with no
 // padding to N on either side, and against the empty collection when none is
@@ -857,7 +857,7 @@ func (g *gen) emitMarshalArray(f *gofile, fld *ir.Field, acc, ind string, forced
 	// array is a wrapper sequence, opened lazily and closed with the dropping end
 	// (MESSAGE_SPEC §2), so an empty one is omitted rather than framed empty.
 	//
-	// A declared `count: N` takes no part in either test. `count` is a CAPACITY,
+	// A declared `maxcount: N` takes no part in either test. `maxcount` is a CAPACITY,
 	// never a length (§3): it never reaches the wire, so the value is compared
 	// against the declared default exactly as written -- neither side padded to N
 	// -- and against the empty collection when no default is declared.
@@ -908,7 +908,7 @@ const keepAlways = "true"
 // is indistinguishable from an absent one, because the decoder restores an absent
 // id from that same default. Hence: interior sparse, last always written.
 //
-// A declared `count: N` changes nothing here. N is a capacity, not a length (§3),
+// A declared `maxcount: N` changes nothing here. N is a capacity, not a length (§3),
 // so it can never restore an elided tail -- the same test applies with or without
 // one.
 func lastElemExpr(iv, val string) string {
@@ -1316,7 +1316,7 @@ func (g *gen) emitVisitorMethods(f *gofile, typeName string, fields []*ir.Field,
 			seq = append(seq, arm(fld.ID, descend))
 		case ir.KindArray:
 			// The wire count M IS the array's length (MESSAGE_SPEC §3): the M
-			// elements that arrived are the whole value. A declared `count: N` is a
+			// elements that arrived are the whole value. A declared `maxcount: N` is a
 			// capacity and bounds M at the header (arrayBeginBody); it never adds
 			// elements, so there is nothing to fill in at [M, N).
 			switch {
@@ -1464,7 +1464,7 @@ func (g *gen) fixlenBeginBody(sub string, fld *ir.Field) string {
 // as a nil slice, which Go's zero value would render as JSON `null`.
 //
 // It is sized from the wire count, which is bounded on the line above before the
-// make, in one of two mutually exclusive ways: by the schema `count:` where one
+// make, in one of two mutually exclusive ways: by the schema `maxcount:` where one
 // is declared (ErrInvalidMsg, MESSAGE_SPEC §7.1), and by the receiver's
 // configured cap where none is (ErrLimitExceeded, CORELIB_PLAN §6.2.1). The
 // corelib holds no cap of its own to fall back on (corelib-go#133) -- "the
@@ -1565,7 +1565,7 @@ func emitIDSwitch(f *gofile, recv, sig string, arms []string) {
 // wrapper array's elements never reach the generated visitor -- neither their
 // index nor their length word -- so the collector is where this shape's receiver
 // caps are compared, and corelib-go keeps the two exclusive per §6.2.1: where
-// the schema declares a `count`/`maxlen` the cap beside it is never consulted
+// the schema declares a `maxcount`/`maxlen` the cap beside it is never consulted
 // and the violation is ErrInvalidMsg, where it does not the cap governs and the
 // violation is ErrLimitExceeded.
 //
@@ -1604,7 +1604,7 @@ func (g *gen) arrayCollector(ptr string, elem ir.Kind, ref *ir.TypeRef, items *i
 }
 
 // fieldBounds / elemBounds render the sofab.Bounds of an array declared as a
-// field and of one declared as another array's element type. `count:` is a
+// field and of one declared as another array's element type. `maxcount:` is a
 // CAPACITY: the collector uses it only to reject an out-of-range element id,
 // never to size the result.
 func fieldBounds(f *ir.Field) string {
@@ -1645,7 +1645,7 @@ func goArrayWireKind(elem ir.Kind) string {
 // ROW ID, as on every collector above. The second bounds a row's OWN element
 // count, which the row announces as a real count header because a row IS a
 // native array -- and which nothing bounded before: `items` (the inner array's
-// `count:`) was dropped on the floor here, and the codec's cap that used to
+// `maxcount:`) was dropped on the floor here, and the codec's cap that used to
 // stand in for it is gone. One sofab.Caps serves both axes: §6.2.1 states one
 // max_dyn_array_count and both axes are arrays.
 func (g *gen) matrixCollector(ptr string, items *ir.ArrayElem, bounds string) string {
@@ -1656,7 +1656,7 @@ func (g *gen) matrixCollector(ptr string, items *ir.ArrayElem, bounds string) st
 	// the zero bound switches the scan off rather than emitting one that can
 	// never fire.
 	lo, hi, _ := ir.NarrowRange(elem)
-	// The row axis carries only its `count:`; a row's ELEMENTS are numbers, so
+	// The row axis carries only its `maxcount:`; a row's ELEMENTS are numbers, so
 	// the ElemLen half of Bounds is not a thing a matrix has.
 	rows := fmt.Sprintf("%s, %s, %s", bounds, boundsExpr(items.HasCount, items.Count, false, 0), g.capsExpr())
 	switch elem {
@@ -1819,7 +1819,7 @@ func (g *gen) messageFile(m *ir.Message) []byte {
 		f.line("// Encode serializes the message into a buffer this call allocates and owns.")
 		f.line("//")
 		f.line("// The buffer is exactly %s bytes -- the schema's worst case -- so a", maxSize)
-		f.line("// conformant value always fits. A value filled past a declared count/maxlen")
+		f.line("// conformant value always fits. A value filled past a declared maxcount/maxlen")
 		f.line("// is refused with sofab.ErrArgument before any byte is returned.")
 		f.line("func (m *%s) Encode() ([]byte, error) {", typeName)
 		f.line("\tbuf := make([]byte, %s)", maxSize)
@@ -2078,7 +2078,7 @@ func (g *gen) emitDecoder(f *gofile, typeName, newFn, decFn, decFromFn, decType,
 const wireMaxDepth = 255
 
 // emitDefaults applies the schema defaults <Msg>__New starts from. An array field
-// gets exactly its declared `default` and nothing else: a declared `count: N` is
+// gets exactly its declared `default` and nothing else: a declared `maxcount: N` is
 // a CAPACITY, not a length (MESSAGE_SPEC §3), so a fresh count:N array is the
 // EMPTY array -- not N element defaults -- and a `default` shorter than N stands
 // for itself rather than being padded out to N. That is also what the field's

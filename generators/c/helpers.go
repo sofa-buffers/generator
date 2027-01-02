@@ -82,7 +82,7 @@ func blobDefaultRawLen(f *ir.Field) (int64, bool) {
 }
 
 // arrayDefaultLen returns the element count of a compact array field's declared
-// default, and whether it is worth materializing. MESSAGE_SPEC §3 makes `count`
+// default, and whether it is worth materializing. MESSAGE_SPEC §3 makes `maxcount`
 // a capacity and the wire count the length, so a short `default` stays short —
 // it is NOT padded out to N. The length is the value here, so unlike
 // cArrayDefaultInit this reports an all-zero default too ([0,0,0] is a

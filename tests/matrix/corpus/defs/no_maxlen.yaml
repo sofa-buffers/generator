@@ -6,4 +6,4 @@ messages:
     payload:
       s:     { id: 0, type: string }
       b:     { id: 1, type: blob }
-      names: { id: 2, type: array, items: { type: string, count: 2 } }
+      names: { id: 2, type: array, maxcount: 2, items: { type: string } }

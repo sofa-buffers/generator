@@ -105,7 +105,7 @@ func reservedYAML() string {
 		fmt.Sprintf(`x: { id: %d, type: u8 }`, k+2),
 		fmt.Sprintf(`hasX: { id: %d, type: u8 }`, k+3),
 		fmt.Sprintf(`Inner: { id: %d, type: u8 }`, k+4),
-		fmt.Sprintf(`bools01: { id: %d, type: array, items: { type: boolean, count: 4 } }`, k+5),
+		fmt.Sprintf(`bools01: { id: %d, type: array, maxcount: 4, items: { type: boolean } }`, k+5),
 		fmt.Sprintf(`has: { id: %d, type: u8 }`, k+6),
 		fmt.Sprintf(`id: { id: %d, type: u8 }`, k+7),
 		fmt.Sprintf(`mutable: { id: %d, type: u8 }`, k+8),

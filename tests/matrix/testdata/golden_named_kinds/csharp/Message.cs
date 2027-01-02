@@ -378,7 +378,7 @@ public sealed class Choice__DefaultTiny {
     public bool Has_Num => _which == Id_Num;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public sbyte[] EArr {
         get { if (_which == Id_EArr) return _e_arr; return global::System.Array.Empty<sbyte>(); }
@@ -387,7 +387,7 @@ public sealed class Choice__DefaultTiny {
     public bool Has_EArr => _which == Id_EArr;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public ulong[] BArr {
         get { if (_which == Id_BArr) return _b_arr; return global::System.Array.Empty<ulong>(); }
@@ -503,7 +503,7 @@ public sealed class Choice__DefaultShort {
     public bool Has_Num => _which == Id_Num;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public sbyte[] EArr {
         get { if (_which == Id_EArr) return _e_arr; return global::System.Array.Empty<sbyte>(); }
@@ -512,7 +512,7 @@ public sealed class Choice__DefaultShort {
     public bool Has_EArr => _which == Id_EArr;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public ulong[] BArr {
         get { if (_which == Id_BArr) return _b_arr; return global::System.Array.Empty<ulong>(); }
@@ -628,7 +628,7 @@ public sealed class Choice__DefaultPick {
     public bool Has_Num => _which == Id_Num;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public sbyte[] EArr {
         get { if (_which == Id_EArr) return _e_arr; return global::System.Array.Empty<sbyte>(); }
@@ -637,7 +637,7 @@ public sealed class Choice__DefaultPick {
     public bool Has_EArr => _which == Id_EArr;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public ulong[] BArr {
         get { if (_which == Id_BArr) return _b_arr; return global::System.Array.Empty<ulong>(); }
@@ -753,7 +753,7 @@ public sealed class Choice__DefaultFlags {
     public bool Has_Num => _which == Id_Num;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public sbyte[] EArr {
         get { if (_which == Id_EArr) return _e_arr; return global::System.Array.Empty<sbyte>(); }
@@ -762,7 +762,7 @@ public sealed class Choice__DefaultFlags {
     public bool Has_EArr => _which == Id_EArr;
 
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public ulong[] BArr {
         get { if (_which == Id_BArr) return _b_arr; return global::System.Array.Empty<ulong>(); }
@@ -907,7 +907,7 @@ public sealed class Names {
     public Word word = (Word)(4);
     public Opts opts;
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public sbyte[] words = new sbyte[]{1, 2};
     private static readonly sbyte[] _arrdef_words = new sbyte[]{1, 2};
@@ -1192,53 +1192,53 @@ public sealed class Positions {
     [global::System.Obsolete]
     public Positions_BInOld b_in_old = (Positions_BInOld)4096;
     /// <summary>
-    /// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public sbyte[] ea_dflt = new sbyte[]{-128, 127, 0};
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public int[] ea_wide = new int[]{-2147483648, 2147483647};
     /// <summary>
-    /// Schema bound: count 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts empty; over 3 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public short[] ea_short = global::System.Array.Empty<short>();
     /// <summary>
-    /// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public short[] ea_in = new short[]{300};
     /// <summary>
-    /// Schema bound: count 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 4 is a CAPACITY, not a length -- starts at its declared default; over 4 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public ulong[] ba_dflt = new ulong[]{0, 1, 4294967296, 9223372036854775808};
     /// <summary>
-    /// Schema bound: count 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 3 is a CAPACITY, not a length -- starts at its declared default; over 3 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public ushort[] ba_16 = new ushort[]{256, 32768, 33024};
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public byte[] ba_none = global::System.Array.Empty<byte>();
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts at its declared default; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public uint[] ba_in = new uint[]{1048578};
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<global::System.Collections.Generic.List<Short>> e_rows = new(2);
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<global::System.Collections.Generic.List<Bits64>> b_rows = new(2);
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<global::System.Collections.Generic.List<global::System.Collections.Generic.List<Positions_ECube>>> e_cube = new(2);
     public Holder holder = new();
     public Positions_InlineS inline_s = new();
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<Holder> holders = new(2);
     public Choice__DefaultTiny u_tiny = new();
@@ -1246,7 +1246,7 @@ public sealed class Positions {
     public Choice__DefaultFlags u_flags = new();
     public Positions_UInline u_inline = new();
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<Choice__DefaultShort> u_list = new(2);
     /// <summary>
@@ -1258,12 +1258,12 @@ public sealed class Positions {
     /// </summary>
     public Bits8 b_doc;
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<global::System.Collections.Generic.List<global::System.Collections.Generic.List<Positions_BCube>>> b_cube = new(2);
     public Outer outer = new();
     /// <summary>
-    /// Schema bound: count 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
+    /// Schema bound: maxcount 2 is a CAPACITY, not a length -- starts empty; over 2 elements is INVALID, never truncated: encode refuses it.
     /// </summary>
     public global::System.Collections.Generic.List<Choice__DefaultFlags> u_blist = new(2);
     private static readonly sbyte[] _arrdef_ea_dflt = new sbyte[]{-128, 127, 0};

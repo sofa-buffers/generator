@@ -297,9 +297,9 @@ def emit_schema(live) -> int:
     if on("scalar", "bitfield"):
         print("      cbf:  { id: %d, type: bitfield, bits: %s }" % (CBF, b))
     if on("array", "enum"):
-        print("      cena: { id: %d, type: array, items: { type: enum, count: 4, enum: %s } }" % (CENA, e))
+        print("      cena: { id: %d, type: array, maxcount: 4, items: { type: enum, enum: %s } }" % (CENA, e))
     if on("array", "bitfield"):
-        print("      cbfa: { id: %d, type: array, items: { type: bitfield, count: 4, bits: %s } }" % (CBFA, b))
+        print("      cbfa: { id: %d, type: array, maxcount: 4, items: { type: bitfield, bits: %s } }" % (CBFA, b))
     if on("struct", "enum") or on("struct", "bitfield"):
         print("      cst:")
         print("        id: %d" % CST)
@@ -313,9 +313,9 @@ def emit_schema(live) -> int:
         print("      csa:")
         print("        id: %d" % CSA)
         print("        type: array")
+        print("        maxcount: 2")
         print("        items:")
         print("          type: struct")
-        print("          count: 2")
         print("          fields:")
         if on("structarray", "enum"):
             print("            sa_en: { id: 0, type: enum, enum: %s }" % e)
@@ -332,9 +332,9 @@ def emit_schema(live) -> int:
         if on("union", "bitfield"):
             print("          un_bf: { id: 1, type: bitfield, bits: %s }" % b)
     if on("matrix", "enum"):
-        print("      cmat: { id: %d, type: array, items: { type: array, count: 2, items: { type: enum, count: 3, enum: %s } } }" % (CMAT, e))
+        print("      cmat: { id: %d, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: enum, enum: %s } } }" % (CMAT, e))
     if on("matrix", "bitfield"):
-        print("      cmbf: { id: %d, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 3, bits: %s } } }" % (CMBF, b))
+        print("      cmbf: { id: %d, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: bitfield, bits: %s } } }" % (CMBF, b))
     return 0
 
 

@@ -26,8 +26,8 @@ messages:
       perm:  { id: 2, type: bitfield, bits: { $ref: "#/$defs/bitfield/Perm" } }
       wide:  { id: 3, type: bitfield, bits: { $ref: "#/$defs/bitfield/Wide" }, deprecated: true }
       mode:  { id: 4, type: enum, enum: { idle: 0, run: { value: 1, description: "running" } } }
-      levels: { id: 5, type: array, items: { type: enum, count: 4, enum: { $ref: "#/$defs/enum/Level" } } }
-      grid:  { id: 6, type: array, items: { type: array, count: 2, items: { type: bitfield, count: 2, bits: { a: { pos: 0 }, b: { pos: 5 } } } } }
+      levels: { id: 5, type: array, maxcount: 4, items: { type: enum, enum: { $ref: "#/$defs/enum/Level" } } }
+      grid:  { id: 6, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: bitfield, bits: { a: { pos: 0 }, b: { pos: 5 } } } } }
       u:     { id: 7, type: union, oneof: { st: { id: 0, type: enum, enum: { none: 0, up: 1, down: -1 } }, n: { id: 1, type: u8 } } }
       s:     { id: 8, type: struct, fields: { fl: { id: 0, type: bitfield, bits: { k: { pos: 2 } } } } }
 `
