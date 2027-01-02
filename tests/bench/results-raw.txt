@@ -29,8 +29,8 @@ rust-rs-no-std     footprint  toggle    10225         30138
 rust-rs-no-std-dyn footprint  toggle    10638         38139
 rust-rs-static     maxspeed   toggle    9726          15463
 rust-rs-unbounded  maxspeed   toggle    6856          12755
-ts-bigint          maxspeed   subtract  609319        671197
-ts-long            maxspeed   subtract  600723        670758
-ts-number          maxspeed   subtract  618539        666272
+ts-bigint          maxspeed   subtract  601169        671108
+ts-long            maxspeed   subtract  592496        670772
+ts-number          maxspeed   subtract  610386        666267
 zig                maxspeed   toggle    9408          21960
 zig-unbounded      maxspeed   toggle    8246          18572
